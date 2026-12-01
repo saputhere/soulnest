@@ -4,18 +4,21 @@ import { MembershipCard } from "@/components/community/MembershipCard";
 import { NameSetup } from "@/components/community/NameSetup";
 import { NewPostForm } from "@/components/community/NewPostForm";
 import { PostCard } from "@/components/community/PostCard";
+import { CommunitySettings } from "@/components/social/CommunitySettings";
 import { siteContent } from "@/content/siteContent";
 import { getMemberName, listVisiblePosts } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
 import { getMembership } from "@/lib/members/membershipRepository";
+import { getSocialSettings, listIncomingRequests } from "@/lib/social/socialRepository";
 
-/** Reads the visitor's session, name, membership, and posts on each request. */
 export async function CommunityContent() {
   await connection();
 
   const viewer = await getViewer();
   const displayName = viewer ? await getMemberName(viewer.id) : null;
   const membership = viewer ? await getMembership(viewer.id) : null;
+  const settings = viewer ? await getSocialSettings(viewer.id) : null;
+  const requests = viewer ? await listIncomingRequests(viewer.id) : [];
   const posts = await listVisiblePosts(viewer);
 
   return (
@@ -25,7 +28,7 @@ export async function CommunityContent() {
           <div className="rounded-[2rem] border border-white/10 bg-[#241a40]/80 p-8 shadow-xl backdrop-blur">
             <p className="font-serif text-2xl text-white">Come share a little of your heart.</p>
             <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/65">
-              Sign in with Patreon or create a SoulNest account to post, like, and reply.
+              Sign in with Patreon or create a SoulNest account to post, follow, and chat.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <AuthDialog redirectTo="/community" />
@@ -42,6 +45,7 @@ export async function CommunityContent() {
         ) : (
           <>
             {membership && <MembershipCard membership={membership} />}
+            {settings && <CommunitySettings settings={settings} requests={requests} />}
             {displayName ? <NewPostForm displayName={displayName} /> : <NameSetup />}
           </>
         )}

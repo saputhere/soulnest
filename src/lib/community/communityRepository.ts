@@ -25,6 +25,7 @@ export interface FeedPost {
   readonly imageUrl: string | null;
   readonly displayName: string;
   readonly createdAt: string;
+  readonly authorId: string;
   /** Only populated for admins. */
   readonly realName: string | null;
   readonly likeCount: number;
@@ -111,7 +112,7 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
       p.id,
       p.kind,
       p.body,
-      p.image_url,
+      COALESCE(p.image_data, p.image_url) AS image_url,
       COALESCE(u.display_name, p.display_name) AS display_name,
       p.created_at,
       p.user_id AS author_id,
@@ -122,7 +123,17 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
       ) AS liked_by_me
     FROM posts p
     JOIN users u ON u.id = p.user_id
-    WHERE p.status = 'visible'
+        WHERE p.status = 'visible'
+      AND (
+        u.is_private = false
+        OR p.user_id = ${viewerId}::uuid
+        OR EXISTS (
+          SELECT 1 FROM follows f
+          WHERE f.follower_id = ${viewerId}::uuid
+            AND f.followee_id = p.user_id
+            AND f.status = 'accepted'
+        )
+      )
     ORDER BY p.created_at DESC
     LIMIT ${FEED_LIMIT}
   `) as PostRow[];
@@ -161,6 +172,7 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
 
   return posts.map((row) => ({
     id: row.id,
+    authorId: row.author_id,
     kind: row.kind,
     body: row.body,
     imageUrl: row.image_url,
@@ -176,11 +188,14 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
 }
 
 /** Creates a post using the member's saved name. Returns null if the member hasn't chosen one. */
-export async function createPost(userId: string, input: CreatePostInput): Promise<string | null> {
+export async function createPost(
+  userId: string,
+  input: { kind: PostKind; body: string; imageData: string | null },
+): Promise<string | null> {
   const sql = getSql();
   const rows = (await sql`
-    INSERT INTO posts (user_id, display_name, kind, body)
-    SELECT u.id, u.display_name, ${input.kind}::text, ${input.body}::text
+    INSERT INTO posts (user_id, display_name, kind, body, image_data)
+    SELECT u.id, u.display_name, ${input.kind}::text, ${input.body}::text, ${input.imageData}::text
     FROM users u
     WHERE u.id = ${userId}::uuid AND u.display_name IS NOT NULL
     RETURNING id

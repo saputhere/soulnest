@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { FeedPost } from "@/lib/community/communityRepository";
 import { CommentSection, avatarGradient, commentInputId } from "./CommentSection";
 import { ReportButton } from "./ReportButton";
+import Link from "next/link";
 
 const KIND_STYLES: Record<FeedPost["kind"], { label: string; className: string }> = {
   idea: { label: "Idea", className: "bg-[#c9f7e3]/15 text-[#b5f5da]" },
@@ -125,7 +126,12 @@ export function PostCard({ post, isSignedIn }: PostCardProps) {
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold leading-tight text-white">{post.displayName}</p>
+          <Link
+            href={`/community/people/${post.authorId}`}
+            className="block truncate text-sm font-semibold leading-tight text-white hover:text-[#b5f5da]"
+          >
+            {post.displayName}
+          </Link>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-white/45">
             <span className={`rounded-full px-2 py-0.5 font-medium ${kind.className}`}>{kind.label}</span>
             <span>{date}</span>

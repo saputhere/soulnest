@@ -4,6 +4,7 @@ import { StaggerGroup, StaggerItem } from "@/components/motion/StaggerGroup";
 import { FaqList } from "@/components/planets/FaqList";
 import { siteContent } from "@/content/siteContent";
 import type { PlanetPalette } from "./Planet";
+import { UpcomingFeatures } from "@/components/social/UpcomingFeatures";
 
 export interface PlanetSection {
   readonly id: string;
@@ -131,5 +132,12 @@ export const planetSections: readonly PlanetSection[] = [
     title: "Questions, answered gently",
     palette: { light: "#e3d7ff", dark: "#b9a2f5", hasRing: false },
     content: <FaqList items={siteContent.faq} />,
+  },
+    {
+    id: "coming-soon",
+    label: "Coming soon",
+    title: "Coming soon",
+    palette: { light: "#e0d4ff", dark: "#9b86e8", hasRing: true },
+    content: <UpcomingFeatures />,
   },
 ];

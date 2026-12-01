@@ -1,7 +1,12 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { z } from "zod";
 import { createPost } from "@/lib/community/communityRepository";
 import { createPostSchema } from "@/lib/community/postSchema";
 import { getViewer } from "@/lib/community/viewer";
+import { notifyFollowersOfPost } from "@/lib/social/notifications";
+import { checkImageDataUrl } from "@/lib/social/socialRules";
+
+const requestSchema = createPostSchema.extend({ imageData: z.unknown().optional() });
 
 export async function POST(request: Request): Promise<NextResponse> {
   const viewer = await getViewer();
@@ -9,22 +14,32 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Please sign in to share a thought." }, { status: 401 });
   }
 
-  let body: unknown;
+  let json: unknown;
   try {
-    body = await request.json();
+    json = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const parsed = createPostSchema.safeParse(body);
+  const parsed = requestSchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: "Please check your message and try again." }, { status: 400 });
   }
 
-  const id = await createPost(viewer.id, parsed.data);
+  const image = checkImageDataUrl(parsed.data.imageData);
+  if (!image.ok) {
+    return NextResponse.json({ error: image.message }, { status: 400 });
+  }
+
+  const id = await createPost(viewer.id, {
+    kind: parsed.data.kind,
+    body: parsed.data.body,
+    imageData: image.value,
+  });
   if (!id) {
     return NextResponse.json({ error: "Choose your community name before sharing." }, { status: 403 });
   }
 
+  notifyFollowersOfPost(viewer.id);
   return NextResponse.json({ id }, { status: 201 });
 }

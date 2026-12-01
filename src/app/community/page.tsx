@@ -35,11 +35,11 @@ export default function CommunityPage() {
         </header>
 
         <aside className="mx-auto mt-8 flex max-w-2xl gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-relaxed text-white/70 backdrop-blur">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#c9f7e3]" aria-hidden="true" />
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#E57373]" aria-hidden="true" />
           <p>
             This community is for connection, not crisis support. If you&apos;re struggling or thinking about harming
             yourself, please reach out to someone you trust or a local helpline. In Sri Lanka, Sumithrayo can be reached
-            on 1333 (please verify current hours before launch).
+            on 1333.
           </p>
         </aside>
 
