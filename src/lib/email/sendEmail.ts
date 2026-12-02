@@ -1,35 +1,43 @@
-// src/lib/email/sendEmail.ts
-import { Resend } from "resend";
+const RESEND_URL = "https://api.resend.com/emails";
 
-const resend = process.env.RESEND_API_KEY
-  ? new Resend(process.env.RESEND_API_KEY)
-  : null;
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
 
-export function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+/** Escapes user-supplied text before it goes into an HTML email. */
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
 }
 
-export async function sendEmail(
-  to: string,
-  subject: string,
-  html: string,
-  text?: string,
-): Promise<void> {
-  if (!resend) {
-    console.warn("[sendEmail] RESEND_API_KEY not set, skipping:", subject);
-    return;
+export class EmailError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EmailError";
   }
-  const { error } = await resend.emails.send({
-    from: process.env.EMAIL_FROM ?? "SoulNest <onboarding@resend.dev>",
-    to,
-    subject,
-    html,
-    text,
+}
+
+/** Sends one email through Resend. Throws EmailError on failure, so callers can decide what to show. */
+export async function sendEmail(to: string, subject: string, html: string, text: string): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  if (!apiKey || !from) throw new EmailError("Email is not configured.");
+
+  const response = await fetch(RESEND_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ from, to: [to], subject, html, text }),
   });
-  if (error) throw new Error(`sendEmail failed: ${error.message}`);
+
+  if (!response.ok) {
+    // Logs the status only. The body and recipient stay out of the logs.
+    console.error("[email] send failed with status", response.status);
+    throw new EmailError("Could not send email.");
+  }
 }
