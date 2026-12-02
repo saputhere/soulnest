@@ -98,3 +98,21 @@ export async function endPenPalAction(): Promise<SocialResult> {
   refresh();
   return ok("Pen pal friendship ended.");
 }
+
+export async function connectPenPalAction(partnerId: string): Promise<SocialResult> {
+  const me = await viewerId();
+  if (!me) return fail("Please sign in first.");
+  if (!uuid.safeParse(partnerId).success) return fail("That member couldn't be found.");
+
+  let connected = false;
+  try {
+    connected = await penPal.connectWithPartner(me, partnerId);
+  } catch {
+    connected = false;
+  }
+
+  refresh();
+  return connected
+    ? ok("Matched. Say hello.")
+    : fail("That member is no longer waiting, or you need to join the pen pal list first.");
+}

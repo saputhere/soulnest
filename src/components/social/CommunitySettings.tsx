@@ -1,6 +1,6 @@
 "use client";
 
-import { Mail, MessageCircle, Sparkles } from "lucide-react";
+import { Mail, MessageCircle, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -129,6 +129,13 @@ export function CommunitySettings({ settings, requests }: CommunitySettingsProps
       ) : null}
 
       <div className="mt-6 flex flex-wrap gap-3 border-t border-white/10 pt-5">
+        <Link
+          href="/community/people"
+          className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 transition hover:bg-white/10"
+        >
+          <Users className="h-4 w-4" aria-hidden="true" />
+          Find people
+        </Link>
         <Link
           href="/community/messages"
           className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 transition hover:bg-white/10"

@@ -111,3 +111,46 @@ export async function addPenPalLetter(userId: string, body: string, imageData: s
   `) as { id: string }[];
   return rows.length > 0;
 }
+/**
+ * Pairs the viewer with a chosen member who is waiting. Both must be in the pool, and the whole
+ * change happens in one statement, so two people can't be paired twice.
+ */
+export async function connectWithPartner(userId: string, partnerId: string): Promise<boolean> {
+  if (userId === partnerId) return false;
+
+  const sql = getSql();
+  try {
+    const rows = (await sql`
+      WITH new_pair AS (
+        INSERT INTO pen_pals (user_a, user_b)
+        SELECT ${userId}::uuid, ${partnerId}::uuid
+        WHERE EXISTS (SELECT 1 FROM pen_pal_pool WHERE user_id = ${userId}::uuid)
+          AND EXISTS (SELECT 1 FROM pen_pal_pool WHERE user_id = ${partnerId}::uuid)
+        RETURNING id
+      ),
+      new_links AS (
+        INSERT INTO pen_pal_links (user_id, partner_id, pen_pal_id)
+        SELECT v.user_id, v.partner_id, np.id
+        FROM new_pair np
+        CROSS JOIN (VALUES (${userId}::uuid, ${partnerId}::uuid), (${partnerId}::uuid, ${userId}::uuid))
+          AS v(user_id, partner_id)
+        RETURNING user_id
+      ),
+      removed AS (
+        DELETE FROM pen_pal_pool
+        WHERE user_id IN (${userId}::uuid, ${partnerId}::uuid)
+          AND EXISTS (SELECT 1 FROM new_pair)
+        RETURNING user_id
+      )
+      SELECT (SELECT count(*) FROM new_pair)::int AS created
+    `) as { created: number }[];
+
+    return (rows[0]?.created ?? 0) > 0;
+  } catch (error) {
+    // 23505: one of them was matched a moment earlier.
+    if (typeof error === "object" && error !== null && (error as { code?: string }).code === "23505") {
+      return false;
+    }
+    throw error;
+  }
+}
