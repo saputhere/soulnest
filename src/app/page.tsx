@@ -4,6 +4,7 @@ import { BackgroundMusic } from "@/components/audio/BackgroundMusic";
 import { HomeAuthChip } from "@/components/auth/HomeAuthChip";
 import { FeatureHub } from "@/components/home/FeatureHub";
 import { PatreonPostsSection } from "@/components/home/PatreonPostsSection";
+import { SubscribeHighlight } from "@/components/home/SubscribeHighlight";
 import { CopyrightYear } from "@/components/marketing/CopyrightYear";
 import { PlanetNav } from "@/components/planets/PlanetNav";
 import { UniverseBackground } from "@/components/universe/UniverseBackground";
@@ -18,9 +19,7 @@ export default function HomePage() {
         <header className="relative flex flex-col items-center gap-5 px-6 pt-6 sm:pt-8">
           <div className="flex flex-col items-center gap-3 sm:absolute sm:right-10 sm:top-8">
             <div className="flex items-center gap-4">
-              <Suspense
-                fallback={<div className="h-10 w-36 animate-pulse rounded-full bg-white/5" aria-hidden="true" />}
-              >
+              <Suspense fallback={<div className="h-10 w-36 animate-pulse rounded-full bg-white/5" aria-hidden="true" />}>
                 <HomeAuthChip />
               </Suspense>
               <Logo height={52} />
@@ -49,12 +48,14 @@ export default function HomePage() {
             href={siteContent.subscribeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-8 rounded-full bg-sage-strong px-8 py-4 text-base font-semibold text-on-sage shadow-lg transition hover:-translate-y-1 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            className="mt-8 rounded-full bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] px-8 py-4 text-base font-semibold text-[#3b1f3a] shadow-lg transition hover:-translate-y-1 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
           >
             {siteContent.hero.primaryCta}
           </a>
 
           <p className="mt-4 text-sm tracking-wide text-ink-muted">{siteContent.plan.name}</p>
+
+          <SubscribeHighlight />
 
           <section aria-labelledby="explore-heading" className="mt-16 w-full max-w-5xl">
             <h2 id="explore-heading" className="font-serif text-2xl text-white sm:text-3xl">

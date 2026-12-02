@@ -1,7 +1,8 @@
 "use client";
 
-import { ImagePlus, Send } from "lucide-react";
+import { Brush, ImagePlus, Send } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { DrawingPad } from "@/components/draw/DrawingPad";
 import { ImagePicker } from "./ImagePicker";
 import type { ChatItem } from "@/lib/social/socialRepository";
 
@@ -14,12 +15,12 @@ interface ChatThreadProps {
   readonly emptyText: string;
 }
 
-/** Shared chat view for private messages and pen pal letters. Polls for new items every few seconds. */
 export function ChatThread({ endpoint, initial, title, emptyText }: ChatThreadProps) {
   const [items, setItems] = useState<readonly ChatItem[]>(initial);
   const [draft, setDraft] = useState("");
   const [image, setImage] = useState<string | null>(null);
   const [showPhoto, setShowPhoto] = useState(false);
+  const [drawing, setDrawing] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -86,70 +87,84 @@ export function ChatThread({ endpoint, initial, title, emptyText }: ChatThreadPr
     }
   }
 
+  const iconButton =
+    "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white";
+
   return (
-    <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#241a40]/80 shadow-2xl backdrop-blur">
-      <header className="border-b border-white/10 px-5 py-4">
-        <p className="text-[11px] uppercase tracking-[0.25em] text-white/45">Private conversation</p>
-        <h2 className="font-serif text-xl text-white">{title}</h2>
-      </header>
+    <>
+      <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#241a40]/80 shadow-2xl backdrop-blur">
+        <header className="border-b border-white/10 px-5 py-4">
+          <p className="text-[11px] uppercase tracking-[0.25em] text-white/45">Private conversation</p>
+          <h2 className="font-serif text-xl text-white">{title}</h2>
+        </header>
 
-      <div ref={listRef} className="max-h-[28rem] min-h-72 space-y-3 overflow-y-auto px-4 py-5">
-        {items.length === 0 ? (
-          <p className="py-10 text-center text-sm text-white/45">{emptyText}</p>
-        ) : (
-          items.map((item) => (
-            <div key={item.id} className={`flex ${item.mine ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[80%] space-y-2 rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
-                  item.mine ? "rounded-br-sm bg-[#b5f5da] text-[#2a1f4a]" : "rounded-tl-sm bg-white/10 text-white/90"
-                }`}
-              >
-                {item.imageData ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.imageData} alt="Shared photo" loading="lazy" className="max-h-64 rounded-xl object-cover" />
-                ) : null}
-                {item.body ? <p className="whitespace-pre-line break-words">{item.body}</p> : null}
+        <div ref={listRef} className="max-h-[28rem] min-h-72 space-y-3 overflow-y-auto px-4 py-5">
+          {items.length === 0 ? (
+            <p className="py-10 text-center text-sm text-white/45">{emptyText}</p>
+          ) : (
+            items.map((item) => (
+              <div key={item.id} className={`flex ${item.mine ? "justify-end" : "justify-start"}`}>
+                <div
+                  className={`max-w-[80%] space-y-2 rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                    item.mine ? "rounded-br-sm bg-[#ffd29a] text-[#3b1f3a]" : "rounded-tl-sm bg-white/10 text-white/90"
+                  }`}
+                >
+                  {item.imageData ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={item.imageData} alt="Shared drawing or photo" loading="lazy" className="max-h-64 rounded-xl bg-white object-contain" />
+                  ) : null}
+                  {item.body ? <p className="whitespace-pre-line break-words">{item.body}</p> : null}
+                </div>
               </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      <div className="space-y-3 border-t border-white/10 bg-white/5 p-4">
-        {showPhoto ? <ImagePicker value={image} onChange={setImage} compact /> : null}
-
-        <div className="flex items-end gap-2">
-          <button
-            type="button"
-            onClick={() => setShowPhoto((open) => !open)}
-            aria-label="Add a photo"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
-          >
-            <ImagePlus className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <textarea
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={handleKeyDown}
-            maxLength={1000}
-            rows={1}
-            placeholder="Write a message..."
-            aria-label="Write a message"
-            className="max-h-32 min-h-10 flex-1 resize-none rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:outline-none focus-visible:outline-2 focus-visible:outline-white"
-          />
-          <button
-            type="button"
-            onClick={send}
-            disabled={sending || (!draft.trim() && !image)}
-            aria-label="Send"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#c9f7e3] text-[#2a1f4a] transition hover:scale-105 disabled:opacity-40"
-          >
-            <Send className="h-4 w-4" aria-hidden="true" />
-          </button>
+            ))
+          )}
         </div>
 
-        {error ? <p className="text-xs text-rose-300">{error}</p> : null}
+        <div className="space-y-3 border-t border-white/10 bg-white/5 p-4">
+          {showPhoto ? <ImagePicker value={image} onChange={setImage} compact /> : null}
+
+          <div className="flex items-end gap-2">
+            <button type="button" onClick={() => setShowPhoto((open) => !open)} aria-label="Add a photo" className={iconButton}>
+              <ImagePlus className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => setDrawing(true)} aria-label="Draw a picture" className={iconButton}>
+              <Brush className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <textarea
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={handleKeyDown}
+              maxLength={1000}
+              rows={1}
+              placeholder="Write a message..."
+              aria-label="Write a message"
+              className="max-h-32 min-h-10 flex-1 resize-none rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:outline-none focus-visible:outline-2 focus-visible:outline-white"
+            />
+            <button
+              type="button"
+              onClick={send}
+              disabled={sending || (!draft.trim() && !image)}
+              aria-label="Send"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] text-[#3b1f3a] shadow-md transition hover:scale-105 disabled:opacity-40"
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {error ? <p className="text-xs text-rose-300">{error}</p> : null}
+        </div>
       </div>
-    </div>
+
+      {drawing ? (
+        <DrawingPad
+          onClose={() => setDrawing(false)}
+          onDone={(dataUrl) => {
+            setImage(dataUrl);
+            setShowPhoto(true);
+            setDrawing(false);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
