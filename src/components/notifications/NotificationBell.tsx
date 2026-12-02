@@ -8,11 +8,10 @@ import { markNotificationsSeenAction } from "@/app/community/notifications/actio
 import { respondPenPalRequestAction } from "@/app/community/penpal/actions";
 import { respondToRequestAction } from "@/app/community/social/actions";
 import type { NotificationSummary } from "@/lib/social/notificationRepository";
+import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 
-const OK =
-  "inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#c9f7e3] to-[#cfeaff] px-3 py-1 text-xs font-semibold text-[#2a1f4a] disabled:opacity-50";
-const NO =
-  "inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 text-xs text-white/75 hover:bg-white/10 disabled:opacity-50";
+const OK = BTN_PRIMARY;
+const NO = BTN_SECONDARY;
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (

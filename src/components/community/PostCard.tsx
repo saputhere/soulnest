@@ -10,6 +10,7 @@ import type { FeedPost } from "@/lib/community/communityRepository";
 import type { Relations } from "@/lib/penpal/penPalContactsRepository";
 import { CommentSection, avatarGradient, commentInputId } from "./CommentSection";
 import { ReportButton } from "./ReportButton";
+import { BTN_SECONDARY } from "@/components/ui/buttonStyles";
 
 const KIND_LABEL: Record<FeedPost["kind"], string> = {
   idea: "Idea",
@@ -17,8 +18,7 @@ const KIND_LABEL: Record<FeedPost["kind"], string> = {
   reflection: "Reflection",
 };
 
-const ACTION_BUTTON =
-  "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium text-white/65 transition hover:bg-white/10 hover:text-white";
+const ACTION_BUTTON = `${BTN_SECONDARY} flex-1`;
 
 interface PostCardProps {
   readonly post: FeedPost;

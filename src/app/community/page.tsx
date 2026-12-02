@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Heart, Home, ShieldCheck } from "lucide-react";
+import { Heart, Home, ShieldAlert } from "lucide-react";
 import { AccountChip, NAV_BUTTON } from "./AccountChip";
 import { CommunityBackground } from "./CommunityBackground";
 import { CommunityContent } from "./CommunityContent";
@@ -32,8 +32,11 @@ export default function CommunityPage() {
           </p>
         </header>
 
-        <aside className="mt-8 flex max-w-3xl gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-relaxed text-white/70 backdrop-blur">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#c9f7e3]" aria-hidden="true" />
+        <aside
+          role="note"
+          className="mt-8 flex w-full gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-relaxed text-white/70 backdrop-blur"
+        >
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#e5484d]" aria-hidden="true" />
           <p>
             This community is for connection, not crisis support. If you&apos;re struggling or thinking about harming
             yourself, please reach out to someone you trust or a local helpline. In Sri Lanka, Sumithrayo can be reached
@@ -43,9 +46,9 @@ export default function CommunityPage() {
 
         <Suspense
           fallback={
-            <div className="mt-8 grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]" aria-busy="true">
+            <div className="mt-8 grid gap-6 xl:grid-cols-[300px_minmax(0,640px)_280px] xl:justify-center" aria-busy="true">
               <div className="h-80 animate-pulse rounded-3xl bg-white/5" />
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="space-y-5">
                 <div className="h-64 animate-pulse rounded-3xl bg-white/5" />
                 <div className="h-64 animate-pulse rounded-3xl bg-white/5" />
               </div>

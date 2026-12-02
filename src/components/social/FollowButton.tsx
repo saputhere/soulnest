@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { followAction, unfollowAction } from "@/app/community/social/actions";
+import { BTN_PRIMARY, BTN_SECONDARY, BTN_STATUS } from "@/components/ui/buttonStyles";
 import type { Relation } from "@/lib/social/socialRepository";
-
-const BASE = "rounded-full px-5 py-2 text-sm font-semibold transition duration-200 hover:-translate-y-0.5 disabled:opacity-50";
 
 export function FollowButton({ targetId, relation }: { readonly targetId: string; readonly relation: Relation }) {
   const router = useRouter();
@@ -17,14 +16,32 @@ export function FollowButton({ targetId, relation }: { readonly targetId: string
 
   if (relation === "incoming") {
     return (
-      <Link href="/community" className={`${BASE} border border-white/15 text-white/80 hover:bg-white/10`}>
-        Respond in your settings
+      <Link href="/community" className={BTN_PRIMARY}>
+        Respond
       </Link>
     );
   }
 
-  const isFollowing = relation === "following" || relation === "requested";
-  const label = relation === "following" ? "Following" : relation === "requested" ? "Requested" : "Follow";
+  if (relation === "requested") {
+    return (
+      <button
+        type="button"
+        onClick={() =>
+          start(async () => {
+            const result = await unfollowAction(targetId);
+            setError(result.status === "error" ? result.message : null);
+            router.refresh();
+          })
+        }
+        disabled={pending}
+        className={BTN_STATUS}
+      >
+        {pending ? "Saving..." : "Requested"}
+      </button>
+    );
+  }
+
+  const isFollowing = relation === "following";
 
   function toggle(): void {
     start(async () => {
@@ -36,13 +53,8 @@ export function FollowButton({ targetId, relation }: { readonly targetId: string
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <button
-        type="button"
-        onClick={toggle}
-        disabled={pending}
-        className={`${BASE} ${isFollowing ? "border border-white/15 text-white/80 hover:bg-white/10" : "bg-gradient-to-r from-[#c9f7e3] to-[#cfeaff] text-[#2a1f4a] shadow-lg"}`}
-      >
-        {pending ? "Saving..." : label}
+      <button type="button" onClick={toggle} disabled={pending} className={isFollowing ? BTN_SECONDARY : BTN_PRIMARY}>
+        {pending ? "Saving..." : isFollowing ? "Following" : "Follow"}
       </button>
       {error ? <p className="text-xs text-rose-300">{error}</p> : null}
     </div>

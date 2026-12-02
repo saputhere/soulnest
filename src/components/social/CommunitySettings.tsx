@@ -11,6 +11,7 @@ import {
   type SocialResult,
 } from "@/app/community/social/actions";
 import type { IncomingRequest, SocialSettings } from "@/lib/social/socialRepository";
+import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 
 interface CommunitySettingsProps {
   readonly settings: SocialSettings;
