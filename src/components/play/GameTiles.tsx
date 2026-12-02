@@ -1,14 +1,15 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { Flower2, Handshake, Puzzle, Sparkles, Star, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { GameInfo } from "@/lib/games/gameCatalog";
 import { containerVariants, itemVariants } from "./PlayKit";
 
-const EMOJI: Record<string, string> = {
-  "memory-garden": "🌷",
-  "brain-spark": "✨",
-  "pattern-puzzles": "🔮",
+const ICON: Record<string, LucideIcon> = {
+  "memory-garden": Flower2,
+  "brain-spark": Sparkles,
+  "pattern-puzzles": Puzzle,
 };
 
 const TONE: Record<string, string> = {
@@ -22,11 +23,11 @@ interface GameTilesProps {
   readonly bests: Record<string, number>;
 }
 
-/** The game tiles and the Team play tile, arriving one after another. */
 export function GameTiles({ games, bests }: GameTilesProps) {
   return (
     <motion.ul variants={containerVariants} initial="hidden" animate="show" className="mt-10 grid gap-5 sm:grid-cols-3">
       {games.map((game) => {
+        const Icon = ICON[game.id] ?? Sparkles;
         const best = bests[game.id];
         return (
           <motion.li key={game.id} variants={itemVariants} whileHover={{ y: -6 }} className="h-full">
@@ -34,19 +35,21 @@ export function GameTiles({ games, bests }: GameTilesProps) {
               href={`/play/${game.id}`}
               className={`group flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b ${TONE[game.id] ?? ""} bg-[#241a40]/80 p-6 shadow-xl transition hover:border-white/25`}
             >
-              <motion.span
-                aria-hidden="true"
-                className="text-4xl"
-                animate={{ y: [0, -6, 0] }}
-                transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
-              >
-                {EMOJI[game.id] ?? "🎈"}
-              </motion.span>
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-[#b5f5da]">
+                <Icon className="h-6 w-6" aria-hidden="true" />
+              </span>
               <p className="mt-4 text-[11px] uppercase tracking-[0.2em] text-white/45">{game.tagline}</p>
               <h2 className="mt-1 font-serif text-2xl text-white">{game.title}</h2>
               <p className="mt-3 flex-1 text-sm leading-relaxed text-white/60">{game.description}</p>
               <span className="mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs text-[#b5f5da] transition group-hover:bg-white/15">
-                {best !== undefined ? `⭐ Your best: ${best}` : "Play your first round →"}
+                {best !== undefined ? (
+                  <>
+                    <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                    Your best: {best}
+                  </>
+                ) : (
+                  "Play your first round"
+                )}
               </span>
             </Link>
           </motion.li>
@@ -59,14 +62,9 @@ export function GameTiles({ games, bests }: GameTilesProps) {
           className="group flex flex-col items-start gap-4 overflow-hidden rounded-3xl border border-[#b5f5da]/25 bg-gradient-to-r from-[#b5f5da]/10 via-[#cfeaff]/5 to-[#ffd1e5]/10 p-6 shadow-xl transition hover:border-[#b5f5da]/45 sm:flex-row sm:items-center sm:justify-between sm:p-7"
         >
           <div className="flex items-center gap-4">
-            <motion.span
-              aria-hidden="true"
-              className="text-4xl"
-              animate={{ rotate: [0, -8, 8, 0] }}
-              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-            >
-              🤝
-            </motion.span>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-[#b5f5da]">
+              <Handshake className="h-6 w-6" aria-hidden="true" />
+            </span>
             <div>
               <p className="text-[11px] uppercase tracking-[0.2em] text-white/45">Together</p>
               <h2 className="mt-1 font-serif text-2xl text-white">Team play</h2>
@@ -76,7 +74,7 @@ export function GameTiles({ games, bests }: GameTilesProps) {
             </div>
           </div>
           <span className="rounded-full bg-white/10 px-4 py-2 text-sm text-white transition group-hover:bg-white/15">
-            Open team room →
+            Open team room
           </span>
         </Link>
       </motion.li>

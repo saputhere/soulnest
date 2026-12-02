@@ -1,5 +1,6 @@
 "use client";
 
+import { Mail, MessageCircle, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -31,9 +32,9 @@ function Toggle({
 }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <div>
+      <div className="min-w-0">
         <p className="text-sm font-semibold text-white">{label}</p>
-        <p className="text-xs text-white/50">{description}</p>
+        <p className="text-xs leading-relaxed text-white/50">{description}</p>
       </div>
       <button
         type="button"
@@ -42,13 +43,13 @@ function Toggle({
         aria-label={label}
         disabled={disabled}
         onClick={onToggle}
-        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-300 disabled:opacity-50 ${
           checked ? "bg-[#b5f5da]" : "bg-white/15"
         }`}
       >
         <span
-          className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-300 ${
-            checked ? "translate-x-5" : "translate-x-0.5"
+          className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ${
+            checked ? "translate-x-5" : "translate-x-0"
           }`}
         />
       </button>
@@ -70,8 +71,11 @@ export function CommunitySettings({ settings, requests }: CommunitySettingsProps
   }
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-[#241a40]/75 p-6 shadow-xl backdrop-blur sm:p-7">
-      <h2 className="font-serif text-2xl text-white">✨ Your community space</h2>
+    <section className="rounded-3xl border border-white/10 bg-[#241a40]/75 p-6 shadow-xl backdrop-blur">
+      <h2 className="flex items-center gap-2 font-serif text-xl text-white">
+        <Sparkles className="h-5 w-5 text-[#ffd1e5]" aria-hidden="true" />
+        Your community space
+      </h2>
 
       <div className="mt-5 space-y-5">
         <Toggle
@@ -83,7 +87,7 @@ export function CommunitySettings({ settings, requests }: CommunitySettingsProps
         />
         <Toggle
           label="Email me when people I follow post"
-          description="A short notice with a link. The post text is never included in the email."
+          description="A short notice with a link. The post text is never included."
           checked={settings.emailNotifications}
           disabled={pending}
           onToggle={() => run(() => setEmailNotificationsAction(!settings.emailNotifications))}
@@ -125,15 +129,27 @@ export function CommunitySettings({ settings, requests }: CommunitySettingsProps
       ) : null}
 
       <div className="mt-6 flex flex-wrap gap-3 border-t border-white/10 pt-5">
-        <Link href="/community/messages" className="rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 transition hover:bg-white/10">
-          💬 Messages
+        <Link
+          href="/community/messages"
+          className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 transition hover:bg-white/10"
+        >
+          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          Messages
         </Link>
-        <Link href="/community/pen-pal" className="rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 transition hover:bg-white/10">
-          ✉️ Pen pal
+        <Link
+          href="/community/pen-pal"
+          className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 transition hover:bg-white/10"
+        >
+          <Mail className="h-4 w-4" aria-hidden="true" />
+          Pen pal
         </Link>
       </div>
 
-      {message ? <p role="status" className="mt-4 text-sm text-[#b5f5da]">{message}</p> : null}
+      {message ? (
+        <p role="status" className="mt-4 text-sm text-[#b5f5da]">
+          {message}
+        </p>
+      ) : null}
     </section>
   );
 }

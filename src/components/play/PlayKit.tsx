@@ -46,7 +46,7 @@ const BACKDROP_CSS = `
 }
 `;
 
-/** Floating colour blobs and twinkling sparks behind the play pages. Place inside a relative container. */
+/** Floating colour blobs and twinkling sparks behind the play pages. */
 export function PlayBackdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -90,14 +90,14 @@ export const itemVariants: Variants = {
 };
 
 interface PlayHeaderProps {
-  readonly emoji: string;
+  readonly icon: ReactNode;
   readonly eyebrow: string;
   readonly title: string;
   readonly subtitle?: string;
 }
 
-/** Page heading with a gently bobbing emoji and a soft gradient title. */
-export function PlayHeader({ emoji, eyebrow, title, subtitle }: PlayHeaderProps) {
+/** Page heading with a gently floating icon and a soft gradient title. */
+export function PlayHeader({ icon, eyebrow, title, subtitle }: PlayHeaderProps) {
   return (
     <motion.header
       initial={{ opacity: 0, y: -10 }}
@@ -105,15 +105,15 @@ export function PlayHeader({ emoji, eyebrow, title, subtitle }: PlayHeaderProps)
       transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
       className="mt-10 text-center sm:text-left"
     >
-      <motion.p
+      <motion.div
         aria-hidden="true"
-        className="text-5xl"
+        className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#c9f7e3] to-[#cfeaff] text-[#2a1f4a] sm:mx-0"
         animate={{ y: [0, -6, 0] }}
         transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
       >
-        {emoji}
-      </motion.p>
-      <p className="mt-3 text-xs uppercase tracking-[0.3em] text-white/50">{eyebrow}</p>
+        {icon}
+      </motion.div>
+      <p className="mt-4 text-xs uppercase tracking-[0.3em] text-white/50">{eyebrow}</p>
       <h1 className="mt-2 bg-gradient-to-r from-[#c9f7e3] via-[#cfeaff] to-[#ffd1e5] bg-clip-text font-serif text-4xl font-semibold text-transparent sm:text-5xl">
         {title}
       </h1>
@@ -128,7 +128,6 @@ interface PlayCardProps {
   readonly delay?: number;
 }
 
-/** Glass card that rises gently into view. Pass a delay to stagger several cards. */
 export function PlayCard({ children, className = "", delay = 0 }: PlayCardProps) {
   return (
     <motion.div
@@ -146,7 +145,6 @@ interface PlayButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: "primary" | "ghost";
 }
 
-/** Pill button with a soft lift on hover and a squish on press. */
 export function PlayButton({ variant = "primary", className = "", children, ...rest }: PlayButtonProps) {
   const style =
     variant === "primary"
@@ -169,7 +167,6 @@ interface NoticeProps {
   readonly message?: string | null;
 }
 
-/** Status line that fades and slides in each time the message changes. */
 export function Notice({ status, message }: NoticeProps) {
   return (
     <AnimatePresence mode="wait">
@@ -193,7 +190,6 @@ export function Notice({ status, message }: NoticeProps) {
 
 const CONFETTI_COLORS = ["#b5f5da", "#ffd1e5", "#cfeaff", "#fff3b8", "#e3d7ff"];
 
-/** A one-off shower of confetti. Place inside a relative container. Skipped for reduced motion. */
 export function Confetti({ count = 30 }: { readonly count?: number }) {
   const reduceMotion = useReducedMotion();
   if (reduceMotion) return null;
@@ -209,7 +205,12 @@ export function Confetti({ count = 30 }: { readonly count?: number }) {
           <motion.span
             key={index}
             className="absolute top-0 rounded-sm"
-            style={{ left: `${left}%`, width: size, height: size * 0.5, background: CONFETTI_COLORS[index % CONFETTI_COLORS.length] }}
+            style={{
+              left: `${left}%`,
+              width: size,
+              height: size * 0.5,
+              background: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+            }}
             initial={{ y: -20, x: 0, rotate: 0, opacity: 1 }}
             animate={{ y: 380, x: drift, rotate: spin, opacity: [1, 1, 0] }}
             transition={{ duration: 2.2 + (index % 5) * 0.3, delay: (index % 8) * 0.06, ease: "easeIn" }}

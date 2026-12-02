@@ -1,3 +1,4 @@
+import { Moon } from "lucide-react";
 import { connection } from "next/server";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { GameTiles } from "@/components/play/GameTiles";
@@ -5,7 +6,6 @@ import { getViewer } from "@/lib/community/viewer";
 import { GAMES } from "@/lib/games/gameCatalog";
 import { bestPointsFor } from "@/lib/games/gameRepository";
 
-/** The game tiles with the viewer's own best scores. Signed-out visitors see a gentle sign-in card. */
 export async function PlayContent() {
   await connection();
 
@@ -14,7 +14,9 @@ export async function PlayContent() {
   if (!viewer) {
     return (
       <div className="mt-10 rounded-3xl border border-white/10 bg-[#241a40]/75 p-8 text-center shadow-xl">
-        <p className="text-4xl">🌙</p>
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-[#b5f5da]">
+          <Moon className="h-6 w-6" aria-hidden="true" />
+        </span>
         <p className="mt-3 font-serif text-2xl text-white">Sign in to play.</p>
         <p className="mt-2 text-sm text-white/55">Your scores are kept private to your account.</p>
         <div className="mt-6 flex justify-center">

@@ -11,6 +11,7 @@ import { getViewer } from "@/lib/community/viewer";
 import { getMembership } from "@/lib/members/membershipRepository";
 import { getSocialSettings, listIncomingRequests } from "@/lib/social/socialRepository";
 
+/** Two columns on large screens: a sticky sidebar for your space, and a grid of posts beside it. */
 export async function CommunityContent() {
   await connection();
 
@@ -22,21 +23,21 @@ export async function CommunityContent() {
   const posts = await listVisiblePosts(viewer);
 
   return (
-    <>
-      <section className="mx-auto mt-8 max-w-2xl space-y-5">
+    <div className="mt-8 grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
+      <aside className="space-y-5 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
         {!viewer ? (
-          <div className="rounded-[2rem] border border-white/10 bg-[#241a40]/80 p-8 shadow-xl backdrop-blur">
-            <p className="font-serif text-2xl text-white">Come share a little of your heart.</p>
-            <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/65">
+          <div className="rounded-3xl border border-white/10 bg-[#241a40]/80 p-6 shadow-xl backdrop-blur">
+            <p className="font-serif text-xl text-white">Come share a little of your heart.</p>
+            <p className="mt-2 text-sm leading-relaxed text-white/65">
               Sign in with Patreon or create a SoulNest account to post, follow, and chat.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-col gap-3">
               <AuthDialog redirectTo="/community" />
               <a
                 href={siteContent.subscribeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                className="inline-flex items-center justify-center rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
               >
                 Subscribe on Patreon
               </a>
@@ -49,18 +50,27 @@ export async function CommunityContent() {
             {displayName ? <NewPostForm displayName={displayName} /> : <NameSetup />}
           </>
         )}
-      </section>
+      </aside>
 
-      <section className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3 xl:grid-cols-4">
+      <section className="min-w-0">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-serif text-2xl text-white">Latest from the circle</h2>
+          <span className="text-xs text-white/45">{posts.length} {posts.length === 1 ? "post" : "posts"}</span>
+        </div>
+
         {posts.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center md:col-span-full">
+          <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center">
             <p className="font-serif text-xl text-white/80">The space is quiet for now.</p>
             <p className="mt-1 text-sm text-white/50">Be the first to share an idea or a thought.</p>
           </div>
         ) : (
-          posts.map((post) => <PostCard key={post.id} post={post} isSignedIn={viewer !== null} />)
+          <div className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3">
+            {posts.map((post) => (
+              <PostCard key={post.id} post={post} isSignedIn={viewer !== null} />
+            ))}
+          </div>
         )}
       </section>
-    </>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { Dices, Mail, Sprout } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -17,6 +18,9 @@ export interface InviteItem {
   readonly teamName: string;
   readonly inviterName: string;
 }
+
+const HEADING = "flex items-center gap-2.5 font-serif text-2xl text-white";
+const ICON_BOX = "flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-[#b5f5da]";
 
 export function TeamSetup({ invites }: { readonly invites: readonly InviteItem[] }) {
   const router = useRouter();
@@ -42,7 +46,12 @@ export function TeamSetup({ invites }: { readonly invites: readonly InviteItem[]
     <div className="mt-10 space-y-6">
       {invites.length > 0 ? (
         <PlayCard>
-          <h2 className="font-serif text-2xl text-white">💌 You have invitations</h2>
+          <h2 className={HEADING}>
+            <span className={ICON_BOX}>
+              <Mail className="h-4 w-4" aria-hidden="true" />
+            </span>
+            You have invitations
+          </h2>
           <motion.ul variants={containerVariants} initial="hidden" animate="show" className="mt-4 space-y-3">
             {invites.map((invite) => (
               <motion.li
@@ -56,9 +65,13 @@ export function TeamSetup({ invites }: { readonly invites: readonly InviteItem[]
                 </p>
                 <div className="flex gap-2">
                   <PlayButton disabled={busy} onClick={() => run(() => respondToInviteAction(invite.id, true))}>
-                    Join 🎉
+                    Join
                   </PlayButton>
-                  <PlayButton variant="ghost" disabled={busy} onClick={() => run(() => respondToInviteAction(invite.id, false))}>
+                  <PlayButton
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => run(() => respondToInviteAction(invite.id, false))}
+                  >
                     Not now
                   </PlayButton>
                 </div>
@@ -69,7 +82,12 @@ export function TeamSetup({ invites }: { readonly invites: readonly InviteItem[]
       ) : null}
 
       <PlayCard delay={0.1}>
-        <h2 className="font-serif text-2xl text-white">🌱 Start a team</h2>
+        <h2 className={HEADING}>
+          <span className={ICON_BOX}>
+            <Sprout className="h-4 w-4" aria-hidden="true" />
+          </span>
+          Start a team
+        </h2>
         <p className="mt-1 text-sm text-white/55">Name your team, then invite members by their display name.</p>
         <form
           className="mt-5 flex flex-col gap-3 sm:flex-row"
@@ -99,11 +117,11 @@ export function TeamSetup({ invites }: { readonly invites: readonly InviteItem[]
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <motion.span
             aria-hidden="true"
-            className="text-5xl"
-            animate={{ rotate: [0, -10, 10, 0] }}
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-[#ffd98a]"
+            animate={{ rotate: [0, -8, 8, 0] }}
             transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
           >
-            🎲
+            <Dices className="h-7 w-7" />
           </motion.span>
           <div className="flex-1">
             <h2 className="font-serif text-2xl text-white">No friends to invite yet?</h2>
@@ -113,7 +131,7 @@ export function TeamSetup({ invites }: { readonly invites: readonly InviteItem[]
             </p>
           </div>
           <PlayButton disabled={busy} onClick={() => run(() => quickJoinAction())}>
-            Find me a team ✨
+            Find me a team
           </PlayButton>
         </div>
       </PlayCard>

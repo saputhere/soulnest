@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { Cloud, Feather, Flower2, Leaf, type LucideIcon, Moon, Sparkles, Sprout, Star, Waves } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { saveMemoryResultAction } from "@/app/play/actions";
@@ -8,7 +9,17 @@ import { PlayCard } from "@/components/play/PlayKit";
 import { MEMORY_GAME_ID } from "@/lib/games/gameCatalog";
 import { GameResult } from "./GameResult";
 
-const SYMBOLS = ["🌙", "⭐", "🌸", "🍃", "🕊️", "🎈", "🌊", "🍀"] as const;
+const CARDS: readonly { readonly Icon: LucideIcon; readonly label: string }[] = [
+  { Icon: Moon, label: "Moon" },
+  { Icon: Star, label: "Star" },
+  { Icon: Flower2, label: "Flower" },
+  { Icon: Leaf, label: "Leaf" },
+  { Icon: Feather, label: "Feather" },
+  { Icon: Sprout, label: "Sprout" },
+  { Icon: Waves, label: "Waves" },
+  { Icon: Cloud, label: "Cloud" },
+];
+
 const FLIP_BACK_MS = 800;
 const FLIP_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -21,6 +32,11 @@ function shuffle<T>(items: readonly T[]): T[] {
   return copy;
 }
 
+function buildDeck(): number[] {
+  const indexes = CARDS.map((_, index) => index);
+  return shuffle([...indexes, ...indexes]);
+}
+
 interface MemoryGameProps {
   readonly best: number | null;
 }
@@ -28,7 +44,7 @@ interface MemoryGameProps {
 /** Calm matching game with 3D card flips. No timer. The deck is shuffled after mount, so server and browser match. */
 export function MemoryGame({ best }: MemoryGameProps) {
   const router = useRouter();
-  const [deck, setDeck] = useState<string[]>([]);
+  const [deck, setDeck] = useState<number[]>([]);
   const [open, setOpen] = useState<number[]>([]);
   const [matched, setMatched] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
@@ -39,7 +55,7 @@ export function MemoryGame({ best }: MemoryGameProps) {
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setDeck(shuffle([...SYMBOLS, ...SYMBOLS]));
+    setDeck(buildDeck());
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     };
@@ -93,9 +109,13 @@ export function MemoryGame({ best }: MemoryGameProps) {
   return (
     <PlayCard>
       <div className="flex items-center justify-between text-xs text-white/55">
-        <span>🌷 Moves: {moves}</span>
-        <span>
-          💫 {matched.length / 2} of {SYMBOLS.length} pairs
+        <span className="flex items-center gap-1.5">
+          <Flower2 className="h-3.5 w-3.5 text-[#b5f5da]" aria-hidden="true" />
+          Moves: {moves}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Star className="h-3.5 w-3.5 text-[#ffd98a]" aria-hidden="true" />
+          {matched.length / 2} of {CARDS.length} pairs
         </span>
       </div>
 
@@ -104,7 +124,8 @@ export function MemoryGame({ best }: MemoryGameProps) {
           ? Array.from({ length: 16 }, (_, index) => (
               <div key={index} className="aspect-square animate-pulse rounded-2xl bg-white/5" />
             ))
-          : deck.map((symbol, index) => {
+          : deck.map((cardIndex, index) => {
+              const card = CARDS[cardIndex];
               const isRevealed = open.includes(index) || matched.includes(index);
               const isMatched = matched.includes(index);
 
@@ -115,7 +136,7 @@ export function MemoryGame({ best }: MemoryGameProps) {
                   onClick={() => flip(index)}
                   whileHover={isRevealed ? undefined : { y: -3 }}
                   whileTap={isRevealed ? undefined : { scale: 0.95 }}
-                  aria-label={isRevealed ? `Card showing ${symbol}` : "Hidden card"}
+                  aria-label={isRevealed ? `Card: ${card.label}` : "Hidden card"}
                   className="relative aspect-square [perspective:800px] focus-visible:outline-2 focus-visible:outline-white"
                 >
                   <motion.div
@@ -123,17 +144,17 @@ export function MemoryGame({ best }: MemoryGameProps) {
                     animate={{ rotateY: isRevealed ? 180 : 0 }}
                     transition={{ duration: 0.5, ease: FLIP_EASE }}
                   >
-                    <span className="absolute inset-0 flex items-center justify-center rounded-2xl border border-white/15 bg-gradient-to-br from-[#c9f7e3]/25 to-[#cfeaff]/10 text-lg text-white/70 [backface-visibility:hidden]">
-                      ✦
+                    <span className="absolute inset-0 flex items-center justify-center rounded-2xl border border-white/15 bg-gradient-to-br from-[#c9f7e3]/25 to-[#cfeaff]/10 text-white/70 [backface-visibility:hidden]">
+                      <Sparkles className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <motion.span
                       animate={isMatched ? { scale: [1, 1.12, 1] } : { scale: 1 }}
                       transition={{ duration: 0.5 }}
-                      className={`absolute inset-0 flex items-center justify-center rounded-2xl border text-3xl [backface-visibility:hidden] [transform:rotateY(180deg)] ${
+                      className={`absolute inset-0 flex items-center justify-center rounded-2xl border text-[#f5eefc] [backface-visibility:hidden] [transform:rotateY(180deg)] ${
                         isMatched ? "border-[#b5f5da]/60 bg-[#b5f5da]/20" : "border-white/20 bg-white/10"
                       }`}
                     >
-                      {symbol}
+                      <card.Icon className="h-7 w-7 sm:h-9 sm:w-9" aria-hidden="true" />
                     </motion.span>
                   </motion.div>
                 </motion.button>
@@ -141,7 +162,10 @@ export function MemoryGame({ best }: MemoryGameProps) {
             })}
       </div>
 
-      <p className="mt-6 text-center text-xs text-white/40">No timer. Go at your own pace 🌿</p>
+      <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-white/40">
+        <Leaf className="h-3.5 w-3.5" aria-hidden="true" />
+        No timer. Go at your own pace.
+      </p>
     </PlayCard>
   );
-}   
+}

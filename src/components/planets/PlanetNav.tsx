@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Planet } from "./Planet";
 import { PlanetModal } from "./PlanetModal";
@@ -11,7 +12,6 @@ const SPIN_IN_TRANSITION = { duration: 0.9, ease: [0.22, 1, 0.36, 1] } as const;
 interface PlanetCardProps {
   readonly section: PlanetSection;
   readonly isOpen: boolean;
-  /** Changing this value remounts the button, which replays the spin-in animation. */
   readonly spinKey: number;
   readonly onOpen: (id: string) => void;
 }
@@ -47,8 +47,9 @@ function PlanetCard({ section, isOpen, spinKey, onOpen }: PlanetCardProps) {
   );
 }
 
-/** Row of planets. Every open gets a new key, so a popup never inherits a closing state from an earlier one. */
+/** Row of planets. Popups close on every page change and when returning via the browser back button. */
 export function PlanetNav() {
+  const pathname = usePathname();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [openCount, setOpenCount] = useState(0);
   const [spinKeys, setSpinKeys] = useState<Record<string, number>>({});
@@ -68,6 +69,20 @@ export function PlanetNav() {
     if (closedId) {
       setSpinKeys((previous) => ({ ...previous, [closedId]: (previous[closedId] ?? 0) + 1 }));
     }
+  }, []);
+
+  // Any navigation closes an open popup, so it never stays on screen over the next page.
+  useEffect(() => {
+    setActiveId(null);
+  }, [pathname]);
+
+  // Returning with the browser back button can restore a cached page with the popup still open.
+  useEffect(() => {
+    function handlePageShow(event: PageTransitionEvent): void {
+      if (event.persisted) setActiveId(null);
+    }
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
   }, []);
 
   useEffect(() => {

@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { BackgroundMusic } from "@/components/audio/BackgroundMusic";
 import { HomeAuthChip } from "@/components/auth/HomeAuthChip";
-import { CopyrightYear } from "@/components/marketing/CopyrightYear";
+import { FeatureHub } from "@/components/home/FeatureHub";
 import { PatreonPostsSection } from "@/components/home/PatreonPostsSection";
+import { CopyrightYear } from "@/components/marketing/CopyrightYear";
 import { PlanetNav } from "@/components/planets/PlanetNav";
 import { UniverseBackground } from "@/components/universe/UniverseBackground";
 import { siteContent } from "@/content/siteContent";
@@ -31,7 +31,7 @@ export default function HomePage() {
           <PlanetNav />
         </header>
 
-        <main className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+        <main className="flex flex-col items-center px-6 pb-12 pt-14 text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-line bg-raised/60 px-4 py-1.5 text-sm font-medium text-ink-muted backdrop-blur">
             <span className="h-2 w-2 animate-pulse rounded-full bg-gold-strong" aria-hidden="true" />
             {siteContent.hero.badge}
@@ -45,32 +45,26 @@ export default function HomePage() {
             {siteContent.hero.subheadline}
           </p>
 
-          <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row">
-            <a
-              href={siteContent.subscribeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-full bg-sage-strong px-8 py-4 text-base font-semibold text-on-sage shadow-lg transition hover:-translate-y-1 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-            >
-              {siteContent.hero.primaryCta}
-            </a>
+          <a
+            href={siteContent.subscribeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-8 rounded-full bg-sage-strong px-8 py-4 text-base font-semibold text-on-sage shadow-lg transition hover:-translate-y-1 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          >
+            {siteContent.hero.primaryCta}
+          </a>
 
-            <Link
-              href="/community"
-              className="rounded-full border border-white/20 bg-white/5 px-8 py-4 text-base font-semibold text-white backdrop-blur transition hover:-translate-y-1 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-            >
-              Visit the Community
-            </Link>
+          <p className="mt-4 text-sm tracking-wide text-ink-muted">{siteContent.plan.name}</p>
 
-            <Link
-              href="/play"
-              className="rounded-full border border-[#b5f5da]/40 bg-[#b5f5da]/10 px-8 py-4 text-base font-semibold text-white backdrop-blur transition hover:-translate-y-1 hover:bg-[#b5f5da]/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-            >
-              Play Area
-            </Link>
-          </div>
-
-          <p className="mt-5 text-sm tracking-wide text-ink-muted">{siteContent.plan.name}</p>
+          <section aria-labelledby="explore-heading" className="mt-16 w-full max-w-5xl">
+            <h2 id="explore-heading" className="font-serif text-2xl text-white sm:text-3xl">
+              Explore SoulNest
+            </h2>
+            <p className="mt-2 text-sm text-white/55">Everything you can open today.</p>
+            <div className="mt-8">
+              <FeatureHub />
+            </div>
+          </section>
         </main>
 
         <Suspense fallback={null}>

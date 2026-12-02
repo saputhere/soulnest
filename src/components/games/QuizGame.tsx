@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { Check, Puzzle, Trophy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { saveQuizResultAction } from "@/app/play/actions";
@@ -64,7 +65,10 @@ export function QuizGame({ game, questions, best }: QuizGameProps) {
   return (
     <PlayCard>
       <div className="flex items-center justify-between text-xs text-white/55">
-        <span>🧩 {game.title}</span>
+        <span className="flex items-center gap-2">
+          <Puzzle className="h-4 w-4 text-[#b5f5da]" aria-hidden="true" />
+          {game.title}
+        </span>
         <span>
           {index + 1} / {questions.length}
         </span>
@@ -112,13 +116,7 @@ export function QuizGame({ game, questions, best }: QuizGameProps) {
                       selected ? "border-[#b5f5da] bg-[#b5f5da] text-[#2a1f4a]" : "border-white/20 text-white/60"
                     }`}
                   >
-                    {selected ? (
-                      <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}>
-                        ✓
-                      </motion.span>
-                    ) : (
-                      String.fromCharCode(65 + optionIndex)
-                    )}
+                    {selected ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : String.fromCharCode(65 + optionIndex)}
                   </span>
                   {option}
                 </motion.button>
@@ -130,7 +128,14 @@ export function QuizGame({ game, questions, best }: QuizGameProps) {
 
       <div className="mt-8 flex justify-end">
         <PlayButton onClick={handleNext} disabled={choice === null || phase === "saving"}>
-          {index + 1 === questions.length ? "Finish 🎉" : "Next →"}
+          {index + 1 === questions.length ? (
+            <span className="inline-flex items-center gap-2">
+              Finish
+              <Trophy className="h-4 w-4" aria-hidden="true" />
+            </span>
+          ) : (
+            "Next"
+          )}
         </PlayButton>
       </div>
     </PlayCard>

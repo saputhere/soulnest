@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { Leaf, Moon, Sparkles, Trophy } from "lucide-react";
 import { Confetti, PlayButton } from "@/components/play/PlayKit";
 
 interface GameResultProps {
@@ -10,10 +11,10 @@ interface GameResultProps {
   readonly onAgain: () => void;
 }
 
-/** End-of-round celebration. Confetti appears for a new personal best. */
 export function GameResult({ points, best, error, onAgain }: GameResultProps) {
   const isNewBest = points !== null && points > 0 && points >= (best ?? 0);
   const shownBest = Math.max(best ?? 0, points ?? 0);
+  const Icon = error ? Moon : isNewBest ? Trophy : Leaf;
 
   return (
     <motion.div
@@ -24,17 +25,17 @@ export function GameResult({ points, best, error, onAgain }: GameResultProps) {
     >
       {isNewBest && !error ? <Confetti /> : null}
 
-      <motion.p
+      <motion.span
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
         transition={{ type: "spring", stiffness: 260, damping: 14, delay: 0.15 }}
-        className="text-6xl"
+        className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#c9f7e3] to-[#cfeaff] text-[#2a1f4a]"
         aria-hidden="true"
       >
-        {error ? "🌙" : isNewBest ? "🎉" : "🌿"}
-      </motion.p>
+        <Icon className="h-8 w-8" />
+      </motion.span>
 
-      <p className="mt-3 text-xs uppercase tracking-[0.25em] text-white/45">Round complete</p>
+      <p className="mt-4 text-xs uppercase tracking-[0.25em] text-white/45">Round complete</p>
 
       {error ? (
         <p role="status" className="mt-4 text-sm text-rose-300">
@@ -58,7 +59,12 @@ export function GameResult({ points, best, error, onAgain }: GameResultProps) {
       )}
 
       <div className="mt-8 flex justify-center">
-        <PlayButton onClick={onAgain}>Play again ✨</PlayButton>
+        <PlayButton onClick={onAgain}>
+          <span className="inline-flex items-center gap-2">
+            Play again
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </PlayButton>
       </div>
     </motion.div>
   );

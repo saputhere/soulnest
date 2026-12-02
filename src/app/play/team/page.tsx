@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Handshake } from "lucide-react";
 import { Suspense } from "react";
 import { PlayBackdrop, PlayHeader } from "@/components/play/PlayKit";
 import { TeamContent } from "./TeamContent";
@@ -18,7 +19,7 @@ export default function TeamPlayPage() {
         </nav>
 
         <PlayHeader
-          emoji="🤝"
+          icon={<Handshake className="h-7 w-7" aria-hidden="true" />}
           eyebrow="Together"
           title="Team play"
           subtitle="Teams of 2 to 4 take turns on a shared round. Every correct answer adds to the team total."

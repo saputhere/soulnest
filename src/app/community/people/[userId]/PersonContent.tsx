@@ -1,9 +1,10 @@
+import { Leaf, Lock, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { FollowButton } from "@/components/social/FollowButton";
 import { AuthDialog } from "@/components/auth/AuthDialog";
+import { FollowButton } from "@/components/social/FollowButton";
 import { getViewer } from "@/lib/community/viewer";
 import { getProfile, isConnected, listAuthorPosts } from "@/lib/social/socialRepository";
 
@@ -34,17 +35,23 @@ export async function PersonContent({ params }: PersonContentProps) {
         </span>
         <div className="min-w-0 flex-1">
           <h1 className="font-serif text-3xl text-white">{profile.name}</h1>
-          <p className="mt-1 text-xs uppercase tracking-[0.2em] text-white/45">
-            {profile.isPrivate ? "🔒 Private account" : "🌿 Public account"}
+          <p className="mt-1 flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-white/45">
+            {profile.isPrivate ? (
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Leaf className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {profile.isPrivate ? "Private account" : "Public account"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {connected ? (
             <Link
               href={`/community/messages/${profile.id}`}
-              className="rounded-full border border-white/15 px-5 py-2 text-sm text-white/85 transition hover:bg-white/10"
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2 text-sm text-white/85 transition hover:bg-white/10"
             >
-              💬 Message
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Message
             </Link>
           ) : null}
           <FollowButton targetId={profile.id} relation={profile.relation} />
@@ -63,7 +70,9 @@ export async function PersonContent({ params }: PersonContentProps) {
       {!profile.canSeePosts ? (
         <div className={`${CARD} text-center`}>
           <p className="font-serif text-xl text-white/85">This account is private.</p>
-          <p className="mt-2 text-sm text-white/55">Follow {profile.name} and wait for them to accept to see their posts.</p>
+          <p className="mt-2 text-sm text-white/55">
+            Follow {profile.name} and wait for them to accept to see their posts.
+          </p>
         </div>
       ) : posts.length === 0 ? (
         <div className={`${CARD} text-center`}>

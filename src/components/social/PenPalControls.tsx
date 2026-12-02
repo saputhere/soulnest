@@ -1,5 +1,6 @@
 "use client";
 
+import { Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { endPenPalAction, joinPenPalAction, type SocialResult } from "@/app/community/social/actions";
@@ -9,7 +10,6 @@ export function PenPalControls({ state }: { readonly state: "none" | "waiting" |
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
 
-  // While waiting for a match, refresh every 15 seconds so a pairing appears on its own.
   useEffect(() => {
     if (state !== "waiting") return;
     const timer = window.setInterval(() => router.refresh(), 15_000);
@@ -32,9 +32,10 @@ export function PenPalControls({ state }: { readonly state: "none" | "waiting" |
           type="button"
           disabled={pending}
           onClick={() => run(() => joinPenPalAction())}
-          className="rounded-full bg-gradient-to-r from-[#c9f7e3] to-[#cfeaff] px-6 py-2.5 text-sm font-semibold text-[#2a1f4a] shadow-lg transition hover:-translate-y-0.5 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#c9f7e3] to-[#cfeaff] px-6 py-2.5 text-sm font-semibold text-[#2a1f4a] shadow-lg transition hover:-translate-y-0.5 disabled:opacity-50"
         >
-          Find me a pen pal ✉️
+          <Mail className="h-4 w-4" aria-hidden="true" />
+          Find me a pen pal
         </button>
       ) : (
         <button
@@ -51,7 +52,11 @@ export function PenPalControls({ state }: { readonly state: "none" | "waiting" |
           {state === "waiting" ? "Stop looking" : "End friendship"}
         </button>
       )}
-      {message ? <p role="status" className="text-sm text-[#b5f5da]">{message}</p> : null}
+      {message ? (
+        <p role="status" className="text-sm text-[#b5f5da]">
+          {message}
+        </p>
+      ) : null}
     </div>
   );
 }

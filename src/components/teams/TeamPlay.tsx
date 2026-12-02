@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { Gamepad2, Home, Mail, Play, Trophy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -35,6 +36,9 @@ const AVATAR = [
   "from-[#c9f7e3] to-[#8fe3c0]",
   "from-[#fff3b8] to-[#ffd98a]",
 ];
+
+const HEADING = "flex items-center gap-2.5 font-serif text-2xl text-white";
+const ICON_BOX = "flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-[#b5f5da]";
 
 const QUIZ_GAMES = GAMES.filter((game) => game.kind === "quiz");
 
@@ -72,7 +76,10 @@ export function TeamPlay({ team, viewerId, round, lastPoints }: TeamPlayProps) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[11px] uppercase tracking-[0.25em] text-white/45">Your team</p>
-            <h2 className="mt-1 font-serif text-3xl text-white">🏡 {team.name}</h2>
+            <h2 className="mt-1 flex items-center gap-2.5 font-serif text-3xl text-white">
+              <Home className="h-6 w-6 text-[#b5f5da]" aria-hidden="true" />
+              {team.name}
+            </h2>
             <div className="mt-3 flex items-center gap-1.5" aria-label={`${memberCount} of ${TEAM_MAX_SIZE} members`}>
               {Array.from({ length: TEAM_MAX_SIZE }, (_, index) => (
                 <motion.span
@@ -93,9 +100,10 @@ export function TeamPlay({ team, viewerId, round, lastPoints }: TeamPlayProps) {
             <motion.p
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="rounded-full border border-[#b5f5da]/25 bg-[#b5f5da]/10 px-4 py-1.5 text-xs text-[#b5f5da]"
+              className="flex items-center gap-1.5 rounded-full border border-[#b5f5da]/25 bg-[#b5f5da]/10 px-4 py-1.5 text-xs text-[#b5f5da]"
             >
-              🏆 Last round: {lastPoints} points
+              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+              Last round: {lastPoints} points
             </motion.p>
           ) : null}
         </div>
@@ -133,7 +141,12 @@ export function TeamPlay({ team, viewerId, round, lastPoints }: TeamPlayProps) {
         <TeamRound key={`${round.roundId}-${round.index}`} view={round} />
       ) : (
         <PlayCard delay={0.1}>
-          <h2 className="font-serif text-2xl text-white">🎮 Start a round</h2>
+          <h2 className={HEADING}>
+            <span className={ICON_BOX}>
+              <Gamepad2 className="h-4 w-4" aria-hidden="true" />
+            </span>
+            Start a round
+          </h2>
           <p className="mt-1 text-sm text-white/55">
             {canStart
               ? "Pick a game. Each member answers in turn, and the team total is shared."
@@ -165,7 +178,10 @@ export function TeamPlay({ team, viewerId, round, lastPoints }: TeamPlayProps) {
 
           <div className="mt-6">
             <PlayButton disabled={!canStart || busy} onClick={() => run(() => startRoundAction(team.id, gameId))}>
-              Start round 🚀
+              <span className="inline-flex items-center gap-2">
+                Start round
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
             </PlayButton>
           </div>
         </PlayCard>
@@ -173,7 +189,12 @@ export function TeamPlay({ team, viewerId, round, lastPoints }: TeamPlayProps) {
 
       {!team.playing && !isFull ? (
         <PlayCard delay={0.15}>
-          <h2 className="font-serif text-2xl text-white">💌 Invite a friend</h2>
+          <h2 className={HEADING}>
+            <span className={ICON_BOX}>
+              <Mail className="h-4 w-4" aria-hidden="true" />
+            </span>
+            Invite a friend
+          </h2>
           <p className="mt-1 text-sm text-white/55">Enter the display name of a member you know.</p>
           <form
             className="mt-5 flex flex-col gap-3 sm:flex-row"

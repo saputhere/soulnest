@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { Check, Puzzle, Star, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { answerRoundAction, type TeamResult } from "@/app/play/team/actions";
@@ -19,7 +20,6 @@ export interface RoundView {
   readonly points: number;
 }
 
-/** One turn of a team round. Only the member whose turn it is can answer. Others see the room refresh on its own. */
 export function TeamRound({ view }: { readonly view: RoundView }) {
   const router = useRouter();
   const [choice, setChoice] = useState<number | null>(null);
@@ -52,10 +52,14 @@ export function TeamRound({ view }: { readonly view: RoundView }) {
   return (
     <PlayCard delay={0.1}>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/55">
-        <span>
-          🧩 {view.gameTitle} · Question {view.index + 1} of {view.total}
+        <span className="flex items-center gap-2">
+          <Puzzle className="h-4 w-4 text-[#b5f5da]" aria-hidden="true" />
+          {view.gameTitle} · Question {view.index + 1} of {view.total}
         </span>
-        <span className="rounded-full bg-[#b5f5da]/10 px-3 py-1 text-[#b5f5da]">⭐ Team total: {view.points}</span>
+        <span className="flex items-center gap-1.5 rounded-full bg-[#b5f5da]/10 px-3 py-1 text-[#b5f5da]">
+          <Star className="h-3.5 w-3.5" aria-hidden="true" />
+          Team total: {view.points}
+        </span>
       </div>
 
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
@@ -75,11 +79,16 @@ export function TeamRound({ view }: { readonly view: RoundView }) {
               initial={{ scale: 0, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: "spring", stiffness: 400, damping: 16 }}
-              className={`rounded-full px-3 py-1 text-xs ${
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ${
                 entry.correct ? "bg-[#b5f5da]/15 text-[#b5f5da]" : "bg-white/5 text-white/55"
               }`}
             >
-              {entry.correct ? "✓" : "✗"} {entry.name}
+              {entry.correct ? (
+                <Check className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <X className="h-3 w-3" aria-hidden="true" />
+              )}
+              {entry.name}
             </motion.li>
           ))}
         </ul>
@@ -139,7 +148,7 @@ export function TeamRound({ view }: { readonly view: RoundView }) {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
             <Notice status={notice?.status ?? "idle"} message={notice?.message} />
             <PlayButton onClick={submit} disabled={choice === null || sending}>
-              {sending ? "Sending..." : "Submit answer ✨"}
+              {sending ? "Sending..." : "Submit answer"}
             </PlayButton>
           </div>
         </>
