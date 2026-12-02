@@ -10,7 +10,7 @@ export default function CommunityPage() {
     <div className="dark relative min-h-dvh text-ink">
       <CommunityBackground />
 
-      <div className="mx-auto max-w-7xl px-5 pb-16 pt-6 sm:pt-8">
+      <div className="mx-auto max-w-[1400px] px-5 pb-16 pt-6 sm:pt-8">
         <nav aria-label="Community" className="flex items-center justify-end gap-2">
           <Link href="/" className={NAV_BUTTON}>
             <Home className="h-4 w-4" aria-hidden="true" />

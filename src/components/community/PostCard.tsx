@@ -1,17 +1,20 @@
 "use client";
 
 import { Check, Ellipsis, MessageCircle, Share2, ThumbsUp, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PenPalActionButton } from "@/components/penpal/PenPalWidgets";
+import { FollowButton } from "@/components/social/FollowButton";
 import type { FeedPost } from "@/lib/community/communityRepository";
+import type { Relations } from "@/lib/penpal/penPalContactsRepository";
 import { CommentSection, avatarGradient, commentInputId } from "./CommentSection";
 import { ReportButton } from "./ReportButton";
-import Link from "next/link";
 
-const KIND_STYLES: Record<FeedPost["kind"], { label: string; className: string }> = {
-  idea: { label: "Idea", className: "bg-[#c9f7e3]/15 text-[#b5f5da]" },
-  thought: { label: "Thought", className: "bg-[#e3d7ff]/15 text-[#e3d7ff]" },
-  reflection: { label: "Reflection", className: "bg-[#ffd1e5]/15 text-[#ffd1e5]" },
+const KIND_LABEL: Record<FeedPost["kind"], string> = {
+  idea: "Idea",
+  thought: "Thought",
+  reflection: "Reflection",
 };
 
 const ACTION_BUTTON =
@@ -20,10 +23,10 @@ const ACTION_BUTTON =
 interface PostCardProps {
   readonly post: FeedPost;
   readonly isSignedIn: boolean;
+  readonly relations: Relations;
 }
 
-/** Compact card for the feed grid. The chat sits inside the card. */
-export function PostCard({ post, isSignedIn }: PostCardProps) {
+export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
   const router = useRouter();
   const [liked, setLiked] = useState(post.likedByMe);
   const [likeCount, setLikeCount] = useState(post.likeCount);
@@ -51,8 +54,9 @@ export function PostCard({ post, isSignedIn }: PostCardProps) {
     timeZone: "Asia/Colombo",
   });
 
-  const kind = KIND_STYLES[post.kind];
   const hasMenu = post.canDelete || post.canReport;
+  // canReport is true only for a signed-in viewer who isn't the author, so it marks "someone else's post".
+  const isOthersPost = post.canReport;
 
   function focusReplyBox(): void {
     document.getElementById(commentInputId(post.id))?.focus();
@@ -117,7 +121,7 @@ export function PostCard({ post, isSignedIn }: PostCardProps) {
 
   return (
     <article className="flex h-full flex-col rounded-3xl border border-white/10 bg-[#2a2050]/70 p-5 shadow-xl backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-white/20 hover:shadow-2xl">
-      <header className="flex items-center gap-3">
+      <header className="flex items-start gap-3">
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-semibold text-[#2a1f4a] ${avatarGradient(post.displayName)}`}
           aria-hidden="true"
@@ -132,13 +136,12 @@ export function PostCard({ post, isSignedIn }: PostCardProps) {
           >
             {post.displayName}
           </Link>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-white/45">
-            <span className={`rounded-full px-2 py-0.5 font-medium ${kind.className}`}>{kind.label}</span>
-            <span>{date}</span>
-          </div>
+          <p className="mt-1 text-[11px] text-white/45">
+            {KIND_LABEL[post.kind]} · {date}
+          </p>
         </div>
 
-        {hasMenu && (
+        {hasMenu ? (
           <div className="relative shrink-0">
             <button
               type="button"
@@ -150,7 +153,7 @@ export function PostCard({ post, isSignedIn }: PostCardProps) {
               <Ellipsis className="h-5 w-5" aria-hidden="true" />
             </button>
 
-            {menuOpen && (
+            {menuOpen ? (
               <>
                 <button
                   type="button"
@@ -159,7 +162,7 @@ export function PostCard({ post, isSignedIn }: PostCardProps) {
                   className="fixed inset-0 z-10 cursor-default"
                 />
                 <div className="absolute right-0 top-9 z-20 w-56 rounded-xl border border-white/10 bg-[#30265a] p-1.5 shadow-2xl">
-                  {post.canDelete && (
+                  {post.canDelete ? (
                     <button
                       type="button"
                       onClick={handleDelete}
@@ -168,24 +171,29 @@ export function PostCard({ post, isSignedIn }: PostCardProps) {
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                       Delete post
                     </button>
-                  )}
-                  {post.canReport && (
+                  ) : null}
+                  {post.canReport ? (
                     <div className="px-2 py-2">
                       <ReportButton postId={post.id} />
                     </div>
-                  )}
+                  ) : null}
                 </div>
               </>
-            )}
+            ) : null}
           </div>
-        )}
+        ) : null}
       </header>
 
-      <p className="mt-4 line-clamp-6 whitespace-pre-line break-words text-sm leading-relaxed text-white/90">
-        {post.body}
-      </p>
+      {isOthersPost ? (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <FollowButton targetId={post.authorId} relation={relations.follow} />
+          <PenPalActionButton targetId={post.authorId} state={relations.pen} />
+        </div>
+      ) : null}
 
-      {post.imageUrl && (
+      <p className="mt-4 whitespace-pre-line break-words text-sm leading-relaxed text-white/90">{post.body}</p>
+
+      {post.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={post.imageUrl}
@@ -193,7 +201,7 @@ export function PostCard({ post, isSignedIn }: PostCardProps) {
           loading="lazy"
           className="mt-3 h-40 w-full rounded-2xl object-cover"
         />
-      )}
+      ) : null}
 
       <div className="mt-4 flex items-center justify-between text-xs text-white/55">
         <span className="flex items-center gap-1.5">
@@ -217,23 +225,25 @@ export function PostCard({ post, isSignedIn }: PostCardProps) {
           <ThumbsUp className={`h-3.5 w-3.5 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
           Like
         </button>
-
         <button type="button" onClick={focusReplyBox} className={ACTION_BUTTON}>
           <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
           Comment
         </button>
-
         <button type="button" onClick={handleCopy} className={ACTION_BUTTON}>
-          {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Share2 className="h-3.5 w-3.5" aria-hidden="true" />}
+          {copied ? (
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
 
-      {error && (
+      {error ? (
         <p role="status" className="mt-2 text-xs text-rose-300">
           {error}
         </p>
-      )}
+      ) : null}
 
       <div className="mt-4">
         <CommentSection postId={post.id} comments={post.comments} isSignedIn={isSignedIn} />
