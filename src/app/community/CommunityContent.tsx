@@ -4,20 +4,18 @@ import { MembershipCard } from "@/components/community/MembershipCard";
 import { NameSetup } from "@/components/community/NameSetup";
 import { NewPostForm } from "@/components/community/NewPostForm";
 import { PostCard } from "@/components/community/PostCard";
+import { CirclePanel } from "@/components/social/CirclePanel";
 import { CommunitySettings } from "@/components/social/CommunitySettings";
 import { siteContent } from "@/content/siteContent";
 import { getMemberName, listVisiblePosts } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
 import { getMembership } from "@/lib/members/membershipRepository";
-import { getRelationsFor, type Relations } from "@/lib/penpal/penPalContactsRepository";
+import { listPenContacts, getRelationsFor, type Relations } from "@/lib/penpal/penPalContactsRepository";
+import { listFollowers, listFollowing } from "@/lib/social/circleRepository";
 import { getSocialSettings, listIncomingRequests } from "@/lib/social/socialRepository";
 
 const NO_RELATIONS: Relations = { follow: "none", pen: "none" };
 
-/**
- * Facebook-style layout. The posting card leads the feed, and posts follow one under another
- * in a single centred column. Your space sits on the left and membership on the right on wide screens.
- */
 export async function CommunityContent() {
   await connection();
 
@@ -30,6 +28,11 @@ export async function CommunityContent() {
   const relations = viewer
     ? await getRelationsFor(viewer.id, [...new Set(posts.map((post) => post.authorId))])
     : new Map<string, Relations>();
+
+  const [followers, following, penContacts] = viewer
+    ? await Promise.all([listFollowers(viewer.id), listFollowing(viewer.id), listPenContacts(viewer.id)])
+    : [[], [], []];
+  const penPals = penContacts.map((contact) => ({ id: contact.id, name: contact.name }));
 
   return (
     <div className="mt-8 grid gap-6 xl:grid-cols-[300px_minmax(0,640px)_280px] xl:justify-center xl:items-start">
@@ -52,19 +55,16 @@ export async function CommunityContent() {
               </a>
             </div>
           </div>
-        ) : settings ? (
-          <CommunitySettings settings={settings} requests={requests} />
-        ) : null}
+        ) : (
+          <>
+            {settings ? <CommunitySettings settings={settings} requests={requests} /> : null}
+            <CirclePanel followers={followers} following={following} penPals={penPals} />
+          </>
+        )}
       </aside>
 
       <section className="mx-auto w-full max-w-[640px] min-w-0 space-y-5">
-        {viewer ? (
-          displayName ? (
-            <NewPostForm displayName={displayName} />
-          ) : (
-            <NameSetup />
-          )
-        ) : null}
+        {viewer ? (displayName ? <NewPostForm displayName={displayName} /> : <NameSetup />) : null}
 
         {posts.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center">

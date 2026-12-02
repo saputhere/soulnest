@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { LogOut, UserRound } from "lucide-react";
 import { AuthDialog } from "@/components/auth/AuthDialog";
+import { NotificationSlot } from "@/components/notifications/NotificationSlot";
 import { signOutFromHome } from "@/lib/auth/actions";
 import { getAccountNames } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
@@ -16,11 +17,11 @@ export async function HomeAuthChip() {
   if (!viewer) return <AuthDialog redirectTo="/" />;
 
   const names = await getAccountNames(viewer.id);
-  // Community name first (once chosen), then the name entered at sign-up or from Patreon.
   const label = names.displayName ?? names.fullName?.trim() ?? "Member";
 
   return (
     <div className="flex items-center gap-2">
+      <NotificationSlot />
       <Link href="/account" className={PILL} title={label}>
         <UserRound className="h-4 w-4" aria-hidden="true" />
         <span className="max-w-[10rem] truncate">{label}</span>
