@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "@/lib/zodConfig";
 
 export const POST_KINDS = ["idea", "thought", "reflection"] as const;
 export type PostKind = (typeof POST_KINDS)[number];
