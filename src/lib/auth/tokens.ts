@@ -1,14 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import { getSql } from "@/lib/db";
 
-export type TokenPurpose = "verify_email" | "reset_password";
+export type TokenPurpose = "verify_email" | "reset_password" | "change_email";
 
 const LIFETIME_MS: Record<TokenPurpose, number> = {
   verify_email: 24 * 60 * 60 * 1000,
   reset_password: 60 * 60 * 1000,
+  change_email: 60 * 60 * 1000,
 };
 
-/** Only a hash of the token is stored, so a database leak can't be used to reset passwords. */
+/** Only a hash of the token is stored, so a database leak can't be used to take over accounts. */
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }

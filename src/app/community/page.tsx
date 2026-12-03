@@ -40,7 +40,7 @@ export default function CommunityPage() {
           <p>
             This community is for connection, not crisis support. If you&apos;re struggling or thinking about harming
             yourself, please reach out to someone you trust or a local helpline. In Sri Lanka, Sumithrayo can be reached
-            on 1333 (please verify current hours before launch).
+            on 1333.
           </p>
         </aside>
 

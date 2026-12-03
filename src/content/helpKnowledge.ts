@@ -1,6 +1,6 @@
 import { DOMESTIC_LEAD_DAYS, INTERNATIONAL_LEAD_DAYS } from "@/lib/account/deliveryRules";
 
-export const SUPPORT_EMAIL = "soulme@gmail.com";
+export const SUPPORT_EMAIL = "soulnestlife@gmail.com";
 
 export interface HelpEntry {
   readonly id: string;

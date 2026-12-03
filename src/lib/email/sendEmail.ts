@@ -22,7 +22,6 @@ export class EmailError extends Error {
 
 let transporter: nodemailer.Transporter | null = null;
 
-/** One reusable connection to the SMTP provider. Works with Brevo, Gmail, or any SMTP service. */
 function getTransporter(): nodemailer.Transporter {
   if (!transporter) {
     const host = process.env.SMTP_HOST;
@@ -41,15 +40,24 @@ function getTransporter(): nodemailer.Transporter {
   return transporter;
 }
 
-/** Sends one email over SMTP. Throws EmailError on failure. Logs no recipient or message content. */
+/** Removes any email addresses from an error message, so logs never hold recipients. */
+function safeReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : "unknown error";
+  return message.replace(/[^\s@<>]+@[^\s@<>]+/g, "[email]").slice(0, 240);
+}
+
+/** Sends one email over SMTP. Logs the reason on failure (with no recipient addresses). */
 export async function sendEmail(to: string, subject: string, html: string, text: string): Promise<void> {
   const from = process.env.EMAIL_FROM;
-  if (!from) throw new EmailError("Email is not configured.");
+  if (!from) {
+    console.error("[email] EMAIL_FROM is not set");
+    throw new EmailError("Email is not configured.");
+  }
 
   try {
     await getTransporter().sendMail({ from, to, subject, html, text });
   } catch (error) {
-    console.error("[email] send failed:", error instanceof Error ? error.name : "unknown error");
+    console.error("[email] SMTP send failed:", safeReason(error));
     throw new EmailError("Could not send email.");
   }
 }

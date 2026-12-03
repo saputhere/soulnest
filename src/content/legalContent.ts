@@ -44,7 +44,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     heading: "Who we share it with",
     paragraphs: [
       "We do not sell your personal information.",
-      "We share information only with the services that run SoulNest: Vercel (hosting), Neon (database), Brevo (email delivery), and Patreon (membership). Each handles data under its own terms.",
+      "We share information only with the services that run SoulNest Hosting, Database, Email delivery, and Patreon (membership). Each handles data under its own terms.",
       "Your shipping details are shared with the postal service only as needed to deliver your parcel.",
       "Phone numbers and addresses are visible to a pen pal only if you switch that on.",
     ],
@@ -109,7 +109,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
     heading: "Membership and payment",
     paragraphs: [
       `Membership costs ${siteContent.plan.priceLabel.split("·")[0].trim()} and is billed through Patreon. You can cancel at any time on Patreon. Your access to member features ends when your membership ends.`,
-      "Patreon's terms and refund policy apply to payments. [Describe your refund approach here, e.g. no refunds after a box has been packed.]",
+      "Patreon's terms and refund policy apply to payments. And no refunds after a box has been packed.",
     ],
   },
   {
@@ -169,7 +169,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
   {
     heading: "Governing law",
     paragraphs: [
-      "These terms are governed by the laws of Sri Lanka. [Confirm the appropriate jurisdiction and dispute process with legal advice.]",
+      "These terms are governed by the laws of Sri Lanka.",
     ],
   },
   {

@@ -34,6 +34,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   poweredByHeader: false,
+  experimental: {
+    // Don't keep dynamic pages in the browser after leaving them. Each visit fetches fresh data for the signed-in member.
+    staleTimes: { dynamic: 0 },
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

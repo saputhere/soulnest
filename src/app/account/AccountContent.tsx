@@ -3,8 +3,10 @@ import { connection } from "next/server";
 import { ArrowRight, CalendarDays, MapPin, UserRound } from "lucide-react";
 import { AddressForm } from "@/components/account/AddressForm";
 import { AvatarUploader } from "@/components/account/AvatarUploader";
+import { ProfileForm } from "@/components/account/ProfileForm";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { getAddress } from "@/lib/account/accountRepository";
+import { getAccountEmail } from "@/lib/account/emailChange";
 import { getAccountNames } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
 
@@ -26,7 +28,11 @@ export async function AccountContent() {
     );
   }
 
-  const [names, address] = await Promise.all([getAccountNames(viewer.id), getAddress(viewer.id)]);
+  const [names, address, account] = await Promise.all([
+    getAccountNames(viewer.id),
+    getAddress(viewer.id),
+    getAccountEmail(viewer.id),
+  ]);
   const label = names.displayName ?? names.fullName?.trim() ?? "Member";
 
   return (
@@ -34,11 +40,21 @@ export async function AccountContent() {
       <section className={SECTION}>
         <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold text-white">
           <UserRound className="h-5 w-5 text-[#b5f5da]" aria-hidden="true" />
-          Your profile photo
+          Your photo
         </h2>
         <p className="mt-1 text-sm text-white/55">Shown on your account and beside your name in the community.</p>
         <div className="mt-6">
           <AvatarUploader current={names.avatarData} name={label} />
+        </div>
+      </section>
+
+      <section className={SECTION}>
+        <h2 className="font-serif text-2xl font-semibold text-white">Profile</h2>
+        <p className="mt-1 text-sm text-white/55">
+          Your display name is how others see you. A change to your email is confirmed by a link sent to the new address.
+        </p>
+        <div className="mt-6">
+          <ProfileForm displayName={names.displayName ?? ""} email={account.email} isLocal={account.isLocal} />
         </div>
       </section>
 

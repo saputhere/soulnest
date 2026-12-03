@@ -153,10 +153,10 @@ export default function SecurityPage() {
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-white/70">
             Please tell us privately and we&apos;ll respond as quickly as we can. Email{" "}
-            <a href="mailto:sapu.there@gmail.com" className="font-semibold text-[#b5f5da] underline-offset-4 hover:underline">
-              hello@soulnestlife.com
+            <a href="mailto:soulnestlife@gmail.com" className="font-semibold text-[#b5f5da] underline-offset-4 hover:underline">
+              soulnestlife@gmail.com
             </a>
-            . Replace this address with your real security contact before launch.
+            
           </p>
         </section>
       </div>

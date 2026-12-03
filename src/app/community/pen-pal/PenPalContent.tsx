@@ -1,10 +1,13 @@
-import { Lock, MapPin, Mail, Phone, Search, Users } from "lucide-react";
+import { Lock, Mail, MapPin, Phone, Search, Users } from "lucide-react";
 import { connection } from "next/server";
 import { AuthDialog } from "@/components/auth/AuthDialog";
+import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { ContactSharing, PenPalActionButton, RequestResponse } from "@/components/penpal/PenPalWidgets";
 import { FollowButton } from "@/components/social/FollowButton";
+import { MessageAction } from "@/components/social/MessageAction";
 import { getMemberName } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
+import { listApprovedPartners } from "@/lib/social/connectionRepository";
 import { searchPeople } from "@/lib/social/directoryRepository";
 import {
   getRelationsFor,
@@ -58,9 +61,9 @@ function ContactCard({ contact }: { readonly contact: PenContact }) {
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ffd1e5] to-[#cfeaff] font-serif text-lg font-semibold text-[#2a1f4a]">
           {contact.name.charAt(0).toUpperCase()}
         </span>
-        <div className="min-w-0">
-          <p className="truncate font-semibold text-white">{contact.name}</p>
-          <p className="text-xs text-white/45">Pen pal</p>
+        <div className="min-w-0 text-sm font-semibold">
+          <MessageAction partnerId={contact.id} name={contact.name} approved />
+          <p className="text-xs font-normal text-white/45">Pen pal</p>
         </div>
       </div>
 
@@ -115,16 +118,19 @@ export async function PenPalContent({ searchParams }: PenPalContentProps) {
   const { q } = await searchParams;
   const query = (q ?? "").trim().slice(0, 40);
 
-  const [requests, contacts, people] = await Promise.all([
+  const [requests, contacts, people, approved] = await Promise.all([
     listIncomingPenRequests(viewer.id),
     listPenContacts(viewer.id),
     searchPeople(viewer.id, query),
+    listApprovedPartners(viewer.id),
   ]);
   const relations = await getRelationsFor(viewer.id, people.map((person) => person.id));
+  const approvedIds = new Set(approved.map((partner) => partner.id));
 
   return (
     <div className="mt-10 grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
-      {/* Left: members */}
+      <LiveRefresh />
+
       <aside className={`${CARD} space-y-4 lg:sticky lg:top-6`}>
         <h2 className={SECTION_TITLE}>
           <Users className="h-5 w-5 text-[#b5f5da]" aria-hidden="true" />
@@ -133,9 +139,7 @@ export async function PenPalContent({ searchParams }: PenPalContentProps) {
 
         <form method="get" role="search" className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2">
           <Search className="h-4 w-4 shrink-0 text-white/50" aria-hidden="true" />
-          <label htmlFor="pen-search" className="sr-only">
-            Search members by display name
-          </label>
+          <label htmlFor="pen-search" className="sr-only">Search members by display name</label>
           <input
             id="pen-search"
             name="q"
@@ -144,9 +148,7 @@ export async function PenPalContent({ searchParams }: PenPalContentProps) {
             placeholder="Search by name"
             className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-none"
           />
-          <button type="submit" className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/85 hover:bg-white/15">
-            Go
-          </button>
+          <button type="submit" className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/85 hover:bg-white/15">Go</button>
         </form>
 
         {people.length === 0 ? (
@@ -161,9 +163,11 @@ export async function PenPalContent({ searchParams }: PenPalContentProps) {
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c9f7e3] to-[#cfeaff] font-semibold text-[#2a1f4a]">
                       {person.name.charAt(0).toUpperCase()}
                     </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-white">{person.name}</p>
-                      <p className="text-[11px] text-white/45">{person.isPrivate ? "Private account" : "Public account"}</p>
+                    <div className="min-w-0 text-sm font-semibold">
+                      <MessageAction partnerId={person.id} name={person.name} approved={approvedIds.has(person.id)} />
+                      <p className="text-[11px] font-normal text-white/45">
+                        {person.isPrivate ? "Private account" : "Public account"}
+                      </p>
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -177,7 +181,6 @@ export async function PenPalContent({ searchParams }: PenPalContentProps) {
         )}
       </aside>
 
-      {/* Right: requests and pen pals */}
       <div className="min-w-0 space-y-12">
         {requests.length > 0 ? (
           <section aria-labelledby="requests-heading">
@@ -187,10 +190,7 @@ export async function PenPalContent({ searchParams }: PenPalContentProps) {
             </h2>
             <ul className="mt-5 space-y-3">
               {requests.map((request) => (
-                <li
-                  key={request.id}
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#241a40]/75 px-5 py-4"
-                >
+                <li key={request.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#241a40]/75 px-5 py-4">
                   <p className="text-sm text-white/85">
                     <span className="font-semibold text-white">{request.name}</span> would like to be your pen pal.
                   </p>
@@ -202,9 +202,7 @@ export async function PenPalContent({ searchParams }: PenPalContentProps) {
         ) : null}
 
         <section aria-labelledby="contacts-heading">
-          <h2 id="contacts-heading" className={SECTION_TITLE}>
-            Your pen pals
-          </h2>
+          <h2 id="contacts-heading" className={SECTION_TITLE}>Your pen pals</h2>
           {contacts.length === 0 ? (
             <div className={`${CARD} mt-5 text-center`}>
               <p className="text-sm text-white/55">

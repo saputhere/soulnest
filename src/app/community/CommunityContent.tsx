@@ -13,6 +13,7 @@ import { getMembership } from "@/lib/members/membershipRepository";
 import { listPenContacts, getRelationsFor, type Relations } from "@/lib/penpal/penPalContactsRepository";
 import { listFollowers, listFollowing } from "@/lib/social/circleRepository";
 import { getSocialSettings, listIncomingRequests } from "@/lib/social/socialRepository";
+import { LiveRefresh } from "@/components/live/LiveRefresh";
 
 const NO_RELATIONS: Relations = { follow: "none", pen: "none" };
 

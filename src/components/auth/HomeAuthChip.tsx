@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, Shield, UserRound } from "lucide-react";
 import { AuthDialog } from "@/components/auth/AuthDialog";
+import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { NotificationSlot } from "@/components/notifications/NotificationSlot";
 import { signOutFromHome } from "@/lib/auth/actions";
 import { getAccountNames } from "@/lib/community/communityRepository";
@@ -21,7 +22,14 @@ export async function HomeAuthChip() {
 
   return (
     <div className="flex items-center gap-2">
+      <LiveRefresh />
       <NotificationSlot />
+      {viewer.isAdmin ? (
+        <Link href="/admin" className={PILL}>
+          <Shield className="h-4 w-4" aria-hidden="true" />
+          Admin
+        </Link>
+      ) : null}
       <Link href="/account" className={PILL} title={label}>
         {names.avatarData ? (
           // eslint-disable-next-line @next/next/no-img-element
