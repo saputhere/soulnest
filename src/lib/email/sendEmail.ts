@@ -1,4 +1,4 @@
-const RESEND_URL = "https://api.resend.com/emails";
+import nodemailer from "nodemailer";
 
 const HTML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -20,24 +20,36 @@ export class EmailError extends Error {
   }
 }
 
-/** Sends one email through Resend. Throws EmailError on failure, so callers can decide what to show. */
+let transporter: nodemailer.Transporter | null = null;
+
+/** One reusable connection to the SMTP provider. Works with Brevo, Gmail, or any SMTP service. */
+function getTransporter(): nodemailer.Transporter {
+  if (!transporter) {
+    const host = process.env.SMTP_HOST;
+    const user = process.env.SMTP_USER;
+    const pass = process.env.SMTP_PASS;
+    if (!host || !user || !pass) throw new EmailError("Email is not configured.");
+
+    transporter = nodemailer.createTransport({
+      host,
+      port: Number(process.env.SMTP_PORT ?? 587),
+      secure: false,
+      requireTLS: true,
+      auth: { user, pass },
+    });
+  }
+  return transporter;
+}
+
+/** Sends one email over SMTP. Throws EmailError on failure. Logs no recipient or message content. */
 export async function sendEmail(to: string, subject: string, html: string, text: string): Promise<void> {
-  const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
-  if (!apiKey || !from) throw new EmailError("Email is not configured.");
+  if (!from) throw new EmailError("Email is not configured.");
 
-  const response = await fetch(RESEND_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ from, to: [to], subject, html, text }),
-  });
-
-  if (!response.ok) {
-    // Logs the status only. The body and recipient stay out of the logs.
-    console.error("[email] send failed with status", response.status);
+  try {
+    await getTransporter().sendMail({ from, to, subject, html, text });
+  } catch (error) {
+    console.error("[email] send failed:", error instanceof Error ? error.name : "unknown error");
     throw new EmailError("Could not send email.");
   }
 }

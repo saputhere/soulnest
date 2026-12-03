@@ -18,7 +18,6 @@ interface PatreonIdentity extends PatreonIdentityPayload {
   };
 }
 
-/** Requests the member's name, email, and membership status with this campaign. */
 const PATREON_IDENTITY_URL = [
   "https://www.patreon.com/api/oauth2/v2/identity",
   "?include=memberships.campaign",
@@ -62,12 +61,12 @@ export const authConfig: NextAuthConfig = {
         if (!parsed.success) return null;
 
         const account = await findLocalAccount(parsed.data.email);
-        if (!account) return null;
+        // Unverified accounts can't sign in, even with the right password.
+        if (!account || !account.verified) return null;
 
         const isValid = await verifyPassword(parsed.data.password, account.passwordHash);
         if (!isValid) return null;
 
-        // Assigned to a variable first, so the extra "role" field isn't flagged as an excess property.
         const user = {
           id: account.id,
           name: account.name || null,
@@ -79,7 +78,10 @@ export const authConfig: NextAuthConfig = {
     }),
   ],
 
-  session: { strategy: "jwt" },
+  session: {
+    strategy: "jwt",
+    maxAge: 30 * 24 * 60 * 60,
+  },
   pages: { signIn: "/community" },
 
   callbacks: {
@@ -87,7 +89,6 @@ export const authConfig: NextAuthConfig = {
       if (account?.provider === "patreon" && profile) {
         const identity = profile as unknown as PatreonIdentity;
 
-        // Attaches to an existing email account with the same email, so one person keeps one record.
         const member = await linkPatreonMember(
           identity.data.id,
           identity.data.attributes.full_name ?? null,

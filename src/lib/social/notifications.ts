@@ -1,13 +1,15 @@
 import { after } from "next/server";
+import { reserveEmailForUser } from "@/lib/email/emailBudget";
 import { escapeHtml, sendEmail } from "@/lib/email/sendEmail";
+import { reserveSiteEmail } from "@/lib/email/siteBudget";
 import { getAuthorName, listNotifiableFollowers } from "./socialRepository";
 
-const MAX_RECIPIENTS_PER_POST = 100;
+/** At most this many follower emails per post. Keeps one post from using up the day's budget. */
+const MAX_RECIPIENTS_PER_POST = 20;
 
 /**
- * Emails each follower who opted in that the author posted. The email links to the community
- * and does not include the post text, so private content never leaves the site by email.
- * Runs after the response is sent, so the poster isn't kept waiting.
+ * Emails opted-in followers that the author posted. The email has no post text.
+ * Runs after the response is sent. Stops early if the site's notification budget runs out.
  */
 export function notifyFollowersOfPost(authorId: string): void {
   after(async () => {
@@ -21,6 +23,12 @@ export function notifyFollowersOfPost(authorId: string): void {
       const link = `${base}/community`;
 
       for (const follower of followers) {
+        if (!(await reserveSiteEmail("notification"))) {
+          console.warn("[notify] site notification budget reached for today");
+          break;
+        }
+        if (!(await reserveEmailForUser(follower.id))) continue;
+
         const greeting = `Hi ${escapeHtml(follower.name)},`;
         await sendEmail(
           follower.email,
@@ -28,7 +36,7 @@ export function notifyFollowersOfPost(authorId: string): void {
           `<p>${greeting}</p>
            <p><strong>${escapeHtml(name)}</strong> has shared a new post.</p>
            <p><a href="${link}">Read it in the community</a></p>
-           <p style="font-size:12px;color:#888">You're getting this because you follow ${escapeHtml(name)}. You can turn these emails off in your Community settings.</p>`,
+           <p style="font-size:12px;color:#888">You're getting this because you follow ${escapeHtml(name)} and turned on follower emails. You can turn them off in your Community settings.</p>`,
           `${greeting}\n\n${name} has shared a new post.\nRead it here: ${link}\n\nYou can turn these emails off in your Community settings.`,
         ).catch(() => undefined);
       }

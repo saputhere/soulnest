@@ -1,49 +1,47 @@
 "use client";
 
 import { Check, Circle, LogIn, ShieldCheck, Sparkles, X } from "lucide-react";
+import { useActionState, useEffect, useId, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import {
-  useActionState,
-  useEffect,
-  useId,
-  useState,
-  type FormEvent,
-  type InputHTMLAttributes,
-} from "react";
-import {
+  requestPasswordResetAction,
+  resendVerificationAction,
   signInWithPassword,
   signInWithPatreonTo,
   signUpWithPassword,
   type AuthFormState,
 } from "@/lib/auth/actions";
-import { emailSchema, getPasswordChecks, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from "@/lib/auth/schemas";
 import { suggestEmailFix } from "@/lib/auth/emailSuggestions";
+import { emailSchema, getPasswordChecks, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/schemas";
 import { displayNameSchema } from "@/lib/community/postSchema";
 import { FormStatus, INPUT_BASE } from "@/components/ui/FormFields";
 
-type Tab = "login" | "signup";
+type View = "login" | "signup" | "forgot";
 
 const INITIAL: AuthFormState = { status: "idle" };
 
 const TRIGGER =
-  "group inline-flex items-center gap-2.5 rounded-full border border-white/20 bg-white/10 py-1.5 pl-1.5 pr-5 text-sm font-semibold text-white shadow-lg backdrop-blur transition hover:-translate-y-0.5 hover:border-[#b5f5da]/50 hover:bg-white/15 hover:shadow-[0_10px_30px_-10px_rgba(181,245,218,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+  "group inline-flex items-center gap-2.5 rounded-full border border-white/20 bg-white/10 py-1.5 pl-1.5 pr-5 text-sm font-semibold text-white shadow-lg backdrop-blur transition hover:-translate-y-0.5 hover:border-[#b5f5da]/50 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
 const SUBMIT =
-  "w-full rounded-full bg-gradient-to-r from-[#c9f7e3] to-[#cfeaff] px-6 py-3 text-sm font-semibold text-[#2a1f4a] shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40";
+  "w-full rounded-full bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] px-6 py-3 text-sm font-semibold text-[#3b1f3a] shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40";
 
 const TAB_BASE = "flex-1 rounded-full px-4 py-2 text-sm font-semibold transition";
-
-/** Thin, subtle scrollbar for small screens, where the dialog scrolls. */
 const SCROLLBAR = "[scrollbar-width:thin] [scrollbar-color:rgba(181,245,218,0.35)_transparent]";
+
+/** Maps every form state onto the shared status line, which knows only idle, ok, and error. */
+function feedback(state: AuthFormState): { status: "idle" | "ok" | "error"; message?: string } {
+  if (state.status === "idle") return { status: "idle" };
+  return { status: state.status === "ok" ? "ok" : "error", message: state.message };
+}
 
 interface AuthDialogProps {
   readonly redirectTo: string;
   readonly label?: string;
 }
 
-/** Sign-up / log-in. Patreon on the left, email accounts on the right. Stacks on small screens. */
 export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>("login");
+  const [view, setView] = useState<View>("login");
   const titleId = useId();
 
   useEffect(() => {
@@ -57,13 +55,7 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        className={TRIGGER}
-      >
+      <button type="button" onClick={() => setIsOpen(true)} aria-haspopup="dialog" aria-expanded={isOpen} className={TRIGGER}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#c9f7e3] to-[#cfeaff] text-[#2a1f4a] transition group-hover:rotate-12">
           <LogIn className="h-4 w-4" aria-hidden="true" />
         </span>
@@ -71,22 +63,10 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
       </button>
 
       {isOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-        >
-          <button
-            type="button"
-            aria-label="Close sign in"
-            onClick={() => setIsOpen(false)}
-            className="absolute inset-0 bg-[#140f2a]/75 backdrop-blur-sm"
-          />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+          <button type="button" aria-label="Close sign in" onClick={() => setIsOpen(false)} className="absolute inset-0 bg-[#140f2a]/75 backdrop-blur-sm" />
 
-          <div
-            className={`relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#241a40] shadow-2xl md:grid-cols-2 md:overflow-hidden ${SCROLLBAR}`}
-          >
+          <div className={`relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#241a40] shadow-2xl md:grid-cols-2 md:overflow-hidden ${SCROLLBAR}`}>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
@@ -96,73 +76,56 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            {/* Left column: Patreon */}
             <div className="relative flex flex-col justify-center overflow-hidden bg-gradient-to-br from-[#2d2254] via-[#241a40] to-[#1d1636] p-7 sm:p-9">
-              <div
-                className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-[#ffd1e5]/15 blur-3xl"
-                aria-hidden="true"
-              />
-              <div
-                className="pointer-events-none absolute -bottom-16 -right-10 h-56 w-56 rounded-full bg-[#cfeaff]/10 blur-3xl"
-                aria-hidden="true"
-              />
+              <p className="text-[11px] uppercase tracking-[0.25em] text-white/50">Welcome to SoulNest</p>
+              <h2 id={titleId} className="mt-2 font-serif text-3xl font-semibold leading-tight text-white">
+                Sign in to continue
+              </h2>
 
-              <div className="relative">
-                <p className="text-[11px] uppercase tracking-[0.25em] text-white/50">Welcome to SoulNest</p>
-                <h2 id={titleId} className="mt-2 font-serif text-3xl font-semibold leading-tight text-white">
-                  Sign in to continue
-                </h2>
+              <ul className="mt-6 space-y-3 text-sm text-white/75">
+                <li className="flex items-start gap-2.5">
+                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#ffd29a]" aria-hidden="true" />
+                  Your membership and planned deliveries sync automatically.
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
+                  Payments stay on Patreon. We never see your card.
+                </li>
+              </ul>
 
-                <ul className="mt-6 space-y-3 text-sm text-white/75">
-                  <li className="flex items-start gap-2.5">
-                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#ffd1e5]" aria-hidden="true" />
-                    Your membership and planned deliveries sync automatically.
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
-                    Payments stay on Patreon. We never see your card.
-                  </li>
-                </ul>
-
-                <form action={signInWithPatreonTo} className="mt-8">
-                  <input type="hidden" name="redirectTo" value={redirectTo} />
-                  <button
-                    type="submit"
-                    className="w-full rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-[#2a1f4a] shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
-                  >
-                    Continue with Patreon
-                  </button>
-                </form>
-                <p className="mt-3 text-center text-xs text-white/45">Best for subscribers.</p>
-              </div>
+              <form action={signInWithPatreonTo} className="mt-8">
+                <input type="hidden" name="redirectTo" value={redirectTo} />
+                <button type="submit" className="w-full rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-[#2a1f4a] shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl">
+                  Continue with Patreon
+                </button>
+              </form>
+              <p className="mt-3 text-center text-xs text-white/45">Best for subscribers.</p>
             </div>
 
-            {/* Right column: email accounts */}
             <div className="relative border-t border-white/10 p-7 sm:p-9 md:border-l md:border-t-0">
-              <div role="tablist" aria-label="Email account" className="flex rounded-full bg-white/5 p-1">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === "login"}
-                  onClick={() => setTab("login")}
-                  className={`${TAB_BASE} ${tab === "login" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}
-                >
-                  Log in
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === "signup"}
-                  onClick={() => setTab("signup")}
-                  className={`${TAB_BASE} ${tab === "signup" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}
-                >
-                  Create account
-                </button>
-              </div>
+              {view === "forgot" ? (
+                <>
+                  <button type="button" onClick={() => setView("login")} className="mb-4 text-xs text-white/55 hover:text-white">
+                    ← Back to log in
+                  </button>
+                  <ForgotForm />
+                </>
+              ) : (
+                <>
+                  <div role="tablist" aria-label="Email account" className="flex rounded-full bg-white/5 p-1">
+                    <button type="button" role="tab" aria-selected={view === "login"} onClick={() => setView("login")} className={`${TAB_BASE} ${view === "login" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>
+                      Log in
+                    </button>
+                    <button type="button" role="tab" aria-selected={view === "signup"} onClick={() => setView("signup")} className={`${TAB_BASE} ${view === "signup" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>
+                      Create account
+                    </button>
+                  </div>
 
-              <div className="mt-6">
-                {tab === "login" ? <LoginForm redirectTo={redirectTo} /> : <SignupForm redirectTo={redirectTo} />}
-              </div>
+                  <div className="mt-6">
+                    {view === "login" ? <LoginForm redirectTo={redirectTo} onForgot={() => setView("forgot")} /> : <SignupForm redirectTo={redirectTo} />}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -176,7 +139,6 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   readonly error?: string | null;
 }
 
-/** Labelled input that shows its error beneath it and links it for screen readers. */
 function Field({ label, error, id: idProp, ...input }: FieldProps) {
   const generatedId = useId();
   const id = idProp ?? generatedId;
@@ -186,9 +148,7 @@ function Field({ label, error, id: idProp, ...input }: FieldProps) {
     <div>
       <label htmlFor={id} className="mb-1.5 block text-xs font-medium text-white/85">
         {label}
-        <span className="ml-0.5 text-[#ffb8d6]" aria-hidden="true">
-          *
-        </span>
+        <span className="ml-0.5 text-[#ffb8d6]" aria-hidden="true">*</span>
         <span className="sr-only"> (required)</span>
       </label>
       <input
@@ -209,7 +169,6 @@ function Field({ label, error, id: idProp, ...input }: FieldProps) {
   );
 }
 
-/** Live list of password rules. Each rule turns green as it's met. */
 function PasswordChecklist({ password, email }: { readonly password: string; readonly email: string }) {
   if (password.length === 0) return null;
   const checks = getPasswordChecks(password, email);
@@ -217,15 +176,8 @@ function PasswordChecklist({ password, email }: { readonly password: string; rea
   return (
     <ul aria-label="Password requirements" className="grid grid-cols-1 gap-1.5 rounded-xl bg-white/[0.04] p-3 sm:grid-cols-2">
       {checks.map((check) => (
-        <li
-          key={check.id}
-          className={`flex items-center gap-2 text-xs transition-colors ${check.passed ? "text-[#b5f5da]" : "text-white/50"}`}
-        >
-          {check.passed ? (
-            <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          ) : (
-            <Circle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          )}
+        <li key={check.id} className={`flex items-center gap-2 text-xs transition-colors ${check.passed ? "text-[#b5f5da]" : "text-white/50"}`}>
+          {check.passed ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <Circle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
           <span>{check.label}</span>
           <span className="sr-only">{check.passed ? "(met)" : "(not met)"}</span>
         </li>
@@ -234,8 +186,9 @@ function PasswordChecklist({ password, email }: { readonly password: string; rea
   );
 }
 
-function LoginForm({ redirectTo }: { readonly redirectTo: string }) {
+function LoginForm({ redirectTo, onForgot }: { readonly redirectTo: string; readonly onForgot: () => void }) {
   const [state, formAction, isPending] = useActionState(signInWithPassword, INITIAL);
+  const [resendState, resendAction, isResending] = useActionState(resendVerificationAction, INITIAL);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emailTouched, setEmailTouched] = useState(false);
@@ -246,6 +199,7 @@ function LoginForm({ redirectTo }: { readonly redirectTo: string }) {
   const emailError = showEmailError ? emailCheck.error?.issues[0]?.message ?? null : null;
 
   const canSubmit = emailCheck.success && password.length > 0 && !isPending;
+  const unverifiedEmail = state.status === "unverified" ? state.email : null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     if (!canSubmit) {
@@ -255,43 +209,66 @@ function LoginForm({ redirectTo }: { readonly redirectTo: string }) {
   }
 
   return (
-    <form action={formAction} onSubmit={handleSubmit} className="space-y-4" noValidate>
-      <input type="hidden" name="redirectTo" value={redirectTo} />
+    <div className="space-y-4">
+      <form action={formAction} onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <input type="hidden" name="redirectTo" value={redirectTo} />
 
-      <Field
-        label="Email"
-        name="email"
-        type="email"
-        autoComplete="email"
-        autoFocus
-        placeholder="you@example.com"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        onBlur={() => setEmailTouched(true)}
-        error={emailError}
-      />
+        <Field label="Email" name="email" type="email" autoComplete="email" autoFocus placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} onBlur={() => setEmailTouched(true)} error={emailError} />
 
-      <Field
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        placeholder="Your password"
-        maxLength={MAX_PASSWORD_LENGTH}
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        error={submitAttempted && password.length === 0 ? "Please enter your password." : null}
-      />
+        <Field label="Password" name="password" type="password" autoComplete="current-password" placeholder="Your password" maxLength={MAX_PASSWORD_LENGTH} value={password} onChange={(event) => setPassword(event.target.value)} error={submitAttempted && password.length === 0 ? "Please enter your password." : null} />
 
-      <FormStatus status={state.status} message={state.status === "error" ? state.message : undefined} />
+        <div className="flex justify-end">
+          <button type="button" onClick={onForgot} className="text-xs text-white/55 underline-offset-4 hover:text-white hover:underline">
+            Forgot password?
+          </button>
+        </div>
 
-      <button
-        type="submit"
-        aria-disabled={!canSubmit}
-        disabled={isPending}
-        className={`${SUBMIT} aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}
-      >
-        {isPending ? "Logging in..." : "Log in"}
+        <FormStatus {...feedback(state)} />
+
+        <button type="submit" aria-disabled={!canSubmit} disabled={isPending} className={`${SUBMIT} aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}>
+          {isPending ? "Logging in..." : "Log in"}
+        </button>
+      </form>
+
+      {unverifiedEmail ? (
+        <form action={resendAction} className="rounded-xl bg-white/[0.04] p-3">
+          <input type="hidden" name="email" value={unverifiedEmail} />
+          <p className="mb-2 text-xs text-white/55">Didn&apos;t get the email? Check your spam folder, or send it again.</p>
+          <button type="submit" disabled={isResending} className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/10 disabled:opacity-50">
+            {isResending ? "Sending..." : "Resend verification email"}
+          </button>
+          <div className="mt-2">
+            <FormStatus {...feedback(resendState)} />
+          </div>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+function ForgotForm() {
+  const [state, formAction, isPending] = useActionState(requestPasswordResetAction, INITIAL);
+  const [email, setEmail] = useState("");
+  const [touched, setTouched] = useState(false);
+
+  const emailCheck = emailSchema.safeParse(email);
+  const emailError = touched && email.length > 0 && !emailCheck.success ? emailCheck.error?.issues[0]?.message ?? null : null;
+
+  return (
+    <form action={formAction} className="space-y-4" noValidate>
+      <div>
+        <h3 className="font-serif text-xl font-semibold text-white">Reset your password</h3>
+        <p className="mt-1 text-xs leading-relaxed text-white/55">
+          Enter your email and we&apos;ll send a link to choose a new password. The link works for one hour.
+        </p>
+      </div>
+
+      <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} onBlur={() => setTouched(true)} error={emailError} />
+
+      <FormStatus {...feedback(state)} />
+
+      <button type="submit" disabled={!emailCheck.success || isPending} className={SUBMIT}>
+        {isPending ? "Sending..." : "Send reset link"}
       </button>
     </form>
   );
@@ -342,7 +319,6 @@ function SignupForm({ redirectTo }: { readonly redirectTo: string }) {
 
   const typoSuggestion = email ? suggestEmailFix(email) : null;
 
-  /** Blocks submission while the form is invalid, and reveals every error. */
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     if (!isValid || isPending) {
       event.preventDefault();
@@ -354,85 +330,29 @@ function SignupForm({ redirectTo }: { readonly redirectTo: string }) {
     <form action={formAction} onSubmit={handleSubmit} className="space-y-4" noValidate>
       <input type="hidden" name="redirectTo" value={redirectTo} />
 
-      <Field
-        label="Your name"
-        name="name"
-        autoComplete="name"
-        maxLength={80}
-        placeholder="Your full name"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        onBlur={() => setTouched((t) => ({ ...t, name: true }))}
-        error={nameError}
-      />
+      <Field label="Your name" name="name" autoComplete="name" maxLength={80} placeholder="Your full name" value={name} onChange={(event) => setName(event.target.value)} onBlur={() => setTouched((t) => ({ ...t, name: true }))} error={nameError} />
 
-      <Field
-        label="Display name"
-        name="displayName"
-        autoComplete="nickname"
-        maxLength={24}
-        placeholder="How you'll appear in the community"
-        value={displayName}
-        onChange={(event) => setDisplayName(event.target.value)}
-        onBlur={() => setTouched((t) => ({ ...t, displayName: true }))}
-        error={displayError}
-      />
+      <Field label="Display name" name="displayName" autoComplete="nickname" maxLength={24} placeholder="How you'll appear in the community" value={displayName} onChange={(event) => setDisplayName(event.target.value)} onBlur={() => setTouched((t) => ({ ...t, displayName: true }))} error={displayError} />
 
       <div className="space-y-1.5">
-        <Field
-          label="Email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          maxLength={254}
-          placeholder="you@example.com"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-          error={emailError}
-        />
+        <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} onBlur={() => setTouched((t) => ({ ...t, email: true }))} error={emailError} />
         {typoSuggestion && !emailError ? (
-          <button
-            type="button"
-            onClick={() => setEmail(typoSuggestion)}
-            className="text-xs text-[#b5f5da] underline-offset-4 hover:underline"
-          >
+          <button type="button" onClick={() => setEmail(typoSuggestion)} className="text-xs text-[#ffd29a] underline-offset-4 hover:underline">
             Did you mean {typoSuggestion}? Tap to fix
           </button>
         ) : null}
       </div>
 
       <div className="space-y-2">
-        <Field
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          minLength={MIN_PASSWORD_LENGTH}
-          maxLength={MAX_PASSWORD_LENGTH}
-          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-          error={passwordError}
-        />
+        <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} value={password} onChange={(event) => setPassword(event.target.value)} onBlur={() => setTouched((t) => ({ ...t, password: true }))} error={passwordError} />
         <PasswordChecklist password={password} email={email} />
       </div>
 
-      <FormStatus status={state.status} message={state.status === "error" ? state.message : undefined} />
+      <FormStatus {...feedback(state)} />
 
-      <button
-        type="submit"
-        aria-disabled={!isValid}
-        disabled={isPending}
-        className={`${SUBMIT} aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}
-      >
+      <button type="submit" aria-disabled={!isValid} disabled={isPending} className={`${SUBMIT} aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}>
         {isPending ? "Creating account..." : "Create account"}
       </button>
-
-      {!isValid && (name || displayName || email || password) ? (
-        <p className="text-center text-xs text-white/45">Complete the fields above to create your account.</p>
-      ) : null}
     </form>
   );
 }
