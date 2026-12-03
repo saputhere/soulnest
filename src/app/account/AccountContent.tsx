@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, UserRound } from "lucide-react";
 import { AddressForm } from "@/components/account/AddressForm";
+import { AvatarUploader } from "@/components/account/AvatarUploader";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { getAddress } from "@/lib/account/accountRepository";
+import { getAccountNames } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
 
 const SECTION = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-6 shadow-xl backdrop-blur sm:p-8";
@@ -24,10 +26,22 @@ export async function AccountContent() {
     );
   }
 
-  const address = await getAddress(viewer.id);
+  const [names, address] = await Promise.all([getAccountNames(viewer.id), getAddress(viewer.id)]);
+  const label = names.displayName ?? names.fullName?.trim() ?? "Member";
 
   return (
     <div className="mt-10 space-y-8">
+      <section className={SECTION}>
+        <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold text-white">
+          <UserRound className="h-5 w-5 text-[#b5f5da]" aria-hidden="true" />
+          Your profile photo
+        </h2>
+        <p className="mt-1 text-sm text-white/55">Shown on your account and beside your name in the community.</p>
+        <div className="mt-6">
+          <AvatarUploader current={names.avatarData} name={label} />
+        </div>
+      </section>
+
       <section className={SECTION}>
         <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold text-white">
           <MapPin className="h-5 w-5 text-[#b5f5da]" aria-hidden="true" />
@@ -55,7 +69,10 @@ export async function AccountContent() {
             <p className="mt-1 text-sm text-white/55">Choose the day we post it, and see what&apos;s already planned.</p>
           </div>
         </div>
-        <ArrowRight className="h-5 w-5 shrink-0 text-white/60 transition group-hover:translate-x-1 group-hover:text-white" aria-hidden="true" />
+        <ArrowRight
+          className="h-5 w-5 shrink-0 text-white/60 transition group-hover:translate-x-1 group-hover:text-white"
+          aria-hidden="true"
+        />
       </Link>
     </div>
   );

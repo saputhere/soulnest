@@ -23,7 +23,12 @@ export async function HomeAuthChip() {
     <div className="flex items-center gap-2">
       <NotificationSlot />
       <Link href="/account" className={PILL} title={label}>
-        <UserRound className="h-4 w-4" aria-hidden="true" />
+        {names.avatarData ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={names.avatarData} alt="" className="h-6 w-6 rounded-full object-cover" />
+        ) : (
+          <UserRound className="h-4 w-4" aria-hidden="true" />
+        )}
         <span className="max-w-[10rem] truncate">{label}</span>
       </Link>
       <form action={signOutFromHome}>

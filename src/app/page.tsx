@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { BackgroundMusic } from "@/components/audio/BackgroundMusic";
@@ -40,7 +41,7 @@ export default function HomePage() {
             {siteContent.hero.headline}
           </h1>
 
-          <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
+          <p className="mx-auto mt-5 max-w-4xl text-base leading-relaxed text-ink-muted sm:text-lg">
             {siteContent.hero.subheadline}
           </p>
 
@@ -53,11 +54,9 @@ export default function HomePage() {
             {siteContent.hero.primaryCta}
           </a>
 
-          <p className="mt-4 text-sm tracking-wide text-ink-muted">{siteContent.plan.name}</p>
+          <p className="mt-4 text-sm tracking-wide text-ink-muted">{siteContent.plan.priceLabel}</p>
 
-          <SubscribeHighlight />
-
-          <section aria-labelledby="explore-heading" className="mt-16 w-full max-w-5xl">
+          <section aria-labelledby="explore-heading" className="mt-16 w-full max-w-6xl">
             <h2 id="explore-heading" className="font-serif text-2xl text-white sm:text-3xl">
               Explore SoulNest
             </h2>
@@ -66,14 +65,19 @@ export default function HomePage() {
               <FeatureHub />
             </div>
           </section>
+
+          <SubscribeHighlight />
         </main>
 
         <Suspense fallback={null}>
           <PatreonPostsSection />
         </Suspense>
 
-        <footer className="flex flex-col items-center gap-1 pb-6 pt-4 text-xs text-ink-muted">
+        <footer className="flex flex-col items-center gap-2 pb-6 pt-4 text-xs text-ink-muted">
           <p>{siteContent.footer.tagline}</p>
+          <Link href="/security" className="underline-offset-4 hover:text-white hover:underline">
+            Security and privacy
+          </Link>
           <p>
             © <CopyrightYear /> {siteContent.brand.name}
           </p>

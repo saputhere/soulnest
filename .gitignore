@@ -11,6 +11,7 @@ build/
 # Environment files (secrets must never be committed)
 .env
 .env*.local
+env.txt
 
 # Vercel
 .vercel

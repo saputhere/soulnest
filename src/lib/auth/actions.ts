@@ -6,6 +6,8 @@ import { checkEmailDomain, suggestEmailFix } from "@/lib/auth/emailDomain";
 import { createLocalAccount } from "@/lib/auth/localAccounts";
 import { hashPassword } from "@/lib/auth/passwords";
 import { loginSchema, signupSchema } from "@/lib/auth/schemas";
+import { headers } from "next/headers";
+import { consumeRateLimit } from "@/lib/security/rateLimit";
 
 export type AuthFormState =
   | { readonly status: "idle" }
@@ -20,6 +22,11 @@ function text(formData: FormData, name: string): string {
 function safeRedirect(formData: FormData): string {
   const target = text(formData, "redirectTo");
   return target.startsWith("/") && !target.startsWith("//") ? target : "/";
+}
+
+async function clientAddress(): Promise<string> {
+  const forwarded = (await headers()).get("x-forwarded-for");
+  return forwarded?.split(",")[0]?.trim() || "unknown";
 }
 
 async function signInLocal(email: string, password: string, redirectTo: string): Promise<AuthFormState> {
@@ -39,6 +46,14 @@ export async function signInWithPatreonTo(formData: FormData): Promise<void> {
 }
 
 export async function signInWithPassword(_previous: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const ip = await clientAddress();
+  const email = text(formData, "email").trim().toLowerCase();
+  const allowed =
+    (await consumeRateLimit(`login-ip:${ip}`, 30, 900)) &&
+    (await consumeRateLimit(`login-email:${email}`, 8, 900));
+  if (!allowed) {
+    return { status: "error", message: "Too many attempts. Please wait 15 minutes and try again." };
+  }
   const parsed = loginSchema.safeParse({
     email: text(formData, "email"),
     password: text(formData, "password"),
@@ -51,6 +66,10 @@ export async function signInWithPassword(_previous: AuthFormState, formData: For
 }
 
 export async function signUpWithPassword(_previous: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const ip = await clientAddress();
+  if (!(await consumeRateLimit(`signup-ip:${ip}`, 5, 3600))) {
+    return { status: "error", message: "Too many sign-ups from this connection. Please try again later." };
+  }
   const parsed = signupSchema.safeParse({
     name: text(formData, "name"),
     displayName: text(formData, "displayName"),

@@ -34,7 +34,7 @@ export const siteContent = {
   hero: {
     badge: "Join our caring community",
     headline: "A Place Where Love Never Stops Arriving.",
-    subheadline:
+        subheadline:
       "Someone you love is thinking of you right now. SoulNest makes sure those feelings never fade: letters that arrive when you need them, handmade prints and keepsakes, and small surprises that remind you you're held.",
     primaryCta: "Subscribe on Patreon",
     secondaryCta: "Explore SoulNest",
@@ -98,7 +98,7 @@ export const siteContent = {
   plan: {
     name: "SoulNest Membership",
     tagline: "Everything SoulNest offers in one simple monthly plan.",
-    priceLabel: "$29 a month · billed by Patreon",
+    priceLabel: "$19 a month · billed by Patreon",
     includes: [
       "A monthly box with printed art, Lomo cards, bookmarks, stickers, journals, and a small gift",
       "Handwritten notes and a surprise letter in your box",
