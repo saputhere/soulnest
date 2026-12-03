@@ -71,12 +71,12 @@ export default function HomePage() {
 
         <footer className="flex flex-col items-center gap-2 pb-6 pt-4 text-xs text-ink-muted">
           <p>{siteContent.footer.tagline}</p>
-          <Link href="/security" className="underline-offset-4 hover:text-white hover:underline">
-            Security and privacy
-          </Link>
-          <p>
-            © <CopyrightYear /> {siteContent.brand.name}
-          </p>
+          <nav aria-label="Legal and security" className="flex flex-wrap justify-center gap-4">
+            <Link href="/security" className="underline-offset-4 hover:text-white hover:underline">Security and privacy</Link>
+            <Link href="/privacy" className="underline-offset-4 hover:text-white hover:underline">Privacy policy</Link>
+            <Link href="/terms" className="underline-offset-4 hover:text-white hover:underline">Terms of use</Link>
+          </nav>
+          <p>© <CopyrightYear /> {siteContent.brand.name}</p>
         </footer>
       </div>
     </div>
