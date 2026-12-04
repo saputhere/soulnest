@@ -159,7 +159,7 @@ export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, childre
                     {pal.awaiting ? (
                       <span className="flex items-center gap-1 text-xs text-[#ffe6bd]">
                         <Clock className="h-3 w-3" aria-hidden="true" />
-                        Awaiting a surprise
+                        A letter is on its way
                       </span>
                     ) : pal.unreadCount > 0 ? (
                       <span className="flex items-center gap-1 text-xs text-[#ffb8d6]">

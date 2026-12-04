@@ -16,6 +16,11 @@ interface LetterRow {
   delivered: boolean;
 }
 
+/** The default arrival time when the sender doesn't choose one. */
+export function defaultDeliverAt(): string {
+  return new Date(Date.now() + DELIVERY_DELAY_HOURS * 60 * 60 * 1000).toISOString();
+}
+
 /** True when the two members are pen pals. Contacts are stored in both directions, so one check is enough. */
 export async function isPenPal(userId: string, partnerId: string): Promise<boolean> {
   const sql = getSql();
@@ -67,8 +72,8 @@ export async function listLetters(userId: string, partnerId: string): Promise<Le
 }
 
 /**
- * Sends a letter. Refused if the two aren't pen pals, or if the sender already has a letter
- * on its way to this person. The check and insert happen in one statement.
+ * Sends a letter for a chosen arrival time. Refused if the two aren't pen pals, or if the sender
+ * already has a letter on its way to this person.
  */
 export async function sendLetter(
   senderId: string,
@@ -77,13 +82,13 @@ export async function sendLetter(
   imageData: string | null,
   stationery: Stationery,
   stampId: string,
+  deliverAt: string,
 ): Promise<SendOutcome> {
   const sql = getSql();
   const rows = (await sql`
     INSERT INTO pen_pal_mail (sender_id, recipient_id, body, image_data, stationery, stamp_id, deliver_at)
     SELECT ${senderId}::uuid, ${recipientId}::uuid, ${body}::text, ${imageData}::text,
-      ${stationery}::text, ${stampId}::text,
-      now() + make_interval(hours => ${DELIVERY_DELAY_HOURS}::int)
+      ${stationery}::text, ${stampId}::text, ${deliverAt}::timestamptz
     WHERE EXISTS (
       SELECT 1 FROM pen_pal_contacts c
       WHERE c.owner_id = ${senderId}::uuid AND c.friend_id = ${recipientId}::uuid
@@ -137,7 +142,11 @@ export async function unreadLetterSummaries(
   return rows.map((row) => ({ partnerId: row.partner_id, name: row.name, count: row.count, lastAt: row.last_at }));
 }
 
-/** Per pen pal: how many arrived letters are unread, and whether a letter from me is on its way. */
+/**
+ * Per pen pal, as the viewer experiences it:
+ * - unread: arrived letters waiting to be opened
+ * - awaiting: a letter is on its way TO the viewer (the sender's own pending letters are never reported)
+ */
 export async function penPalOfficeSummary(userId: string): Promise<Map<string, { unread: number; awaiting: boolean }>> {
   const sql = getSql();
   const rows = (await sql`
@@ -146,11 +155,11 @@ export async function penPalOfficeSummary(userId: string): Promise<Map<string, {
       count(*) FILTER (
         WHERE m.recipient_id = ${userId}::uuid AND m.deliver_at <= now() AND m.read_at IS NULL
       )::int AS unread,
-      bool_or(m.sender_id = ${userId}::uuid AND m.deliver_at > now()) AS awaiting
+      bool_or(m.recipient_id = ${userId}::uuid AND m.deliver_at > now()) AS awaiting
     FROM pen_pal_mail m
     WHERE m.sender_id = ${userId}::uuid OR m.recipient_id = ${userId}::uuid
     GROUP BY 1
-  `) as { partner_id: string; unread: number; awaiting: boolean }[];
+  `) as { partner_id: string; unread: number; awaiting: boolean | null }[];
 
   return new Map(rows.map((row) => [row.partner_id, { unread: row.unread, awaiting: row.awaiting ?? false }]));
 }

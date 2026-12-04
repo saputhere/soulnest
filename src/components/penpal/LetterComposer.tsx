@@ -25,11 +25,17 @@ const PAPER_WIDTH = 720;
 const PAPER_HEIGHT = 900;
 const INK_STROKE = 3;
 const INK_COLORS = ["#3b1f3a", "#b9a2f5", "#ff9e8a", "#22394f"] as const;
+const SRI_LANKA_OFFSET = "+05:30";
 
 function ruledStyle(rule: string): CSSProperties {
   return {
     backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent 39px, ${rule} 39px, ${rule} 40px)`,
   };
+}
+
+/** Today's date in Sri Lanka, as YYYY-MM-DD, for the date picker's minimum. */
+function todayInSriLanka(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });
 }
 
 interface LetterComposerProps {
@@ -46,8 +52,8 @@ interface LetterComposerProps {
 }
 
 /**
- * Letter paper with a date, greeting, text, and drawing layer. The stamp is chosen from the member's collection,
- * and Post plays the envelope animation while the letter is saved.
+ * Letter paper with date, greeting, text, and drawing. Private letters can be scheduled for a chosen
+ * date and time. The stamp sits in a solid square so the ruled lines never show through it.
  */
 export function LetterComposer({
   mode,
@@ -76,6 +82,8 @@ export function LetterComposer({
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
   const [hasInk, setHasInk] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
+  const [sendDate, setSendDate] = useState("");
+  const [sendTime, setSendTime] = useState("");
   const [phase, setPhase] = useState<"writing" | "sealing" | "sent">("writing");
   const [note, setNote] = useState<MailResult | null>(null);
 
@@ -162,19 +170,25 @@ export function LetterComposer({
 
   async function post(): Promise<void> {
     setNote(null);
-    setPhase("sealing");
 
+    // A date or time on its own is incomplete, so ask for both or neither.
+    if ((sendDate && !sendTime) || (!sendDate && sendTime)) {
+      setNote({ status: "error", message: "Choose both a date and a time, or leave both empty for the default delay." });
+      return;
+    }
+    const deliverAt = mode === "private" && sendDate && sendTime ? `${sendDate}T${sendTime}:00${SRI_LANKA_OFFSET}` : null;
+
+    setPhase("sealing");
     const payload: LetterInput = {
       body,
       imageData: hasInk && canvasRef.current ? canvasRef.current.toDataURL("image/png") : null,
       stationery,
       stamp: stampId,
+      deliverAt,
     };
 
     const send =
-      mode === "private" && partnerId
-        ? sendLetterAction({ partnerId, ...payload })
-        : sendPublicLetterAction(payload);
+      mode === "private" && partnerId ? sendLetterAction({ partnerId, ...payload }) : sendPublicLetterAction(payload);
 
     // The envelope animation plays while the server saves the letter.
     const [result] = await Promise.all([send, new Promise((resolve) => setTimeout(resolve, reduceMotion ? 0 : 1600))]);
@@ -185,6 +199,8 @@ export function LetterComposer({
       setTimeout(
         () => {
           setBody("");
+          setSendDate("");
+          setSendTime("");
           clearCanvas();
           setPhase("writing");
           router.refresh();
@@ -210,7 +226,7 @@ export function LetterComposer({
 
   return (
     <div className="space-y-5">
-      {/* Toolbar: paper, stamps, drawing */}
+      {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#241a40]/80 p-3">
         <div className="flex gap-2" role="radiogroup" aria-label="Paper colour">
           {STATIONERY_IDS.map((id) => (
@@ -238,10 +254,10 @@ export function LetterComposer({
                 role="radio"
                 aria-checked={selected}
                 aria-label={owned ? `${stamp.label} stamp` : `${stamp.label} stamp, locked`}
-                title={owned ? stamp.label : stamp.earn?.hint ?? "Locked"}
+                title={owned ? stamp.label : stamp.earn.hint}
                 disabled={!owned}
                 onClick={() => setStampId(stamp.id)}
-                className={`relative h-9 w-7 rounded-sm transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${selected ? "ring-2 ring-[#b5f5da]" : ""}`}
+                className={`relative h-9 w-9 rounded-sm bg-[#fff8ef] p-0.5 transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${selected ? "ring-2 ring-[#b5f5da]" : ""}`}
               >
                 <StampArt stampId={stamp.id} locked={!owned} />
                 {!owned ? (
@@ -291,8 +307,14 @@ export function LetterComposer({
           className="relative aspect-[720/900] w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
           style={{ backgroundColor: paper.paper, color: paper.ink, ...ruledStyle(paper.rule) }}
         >
-          <div className="absolute right-4 top-4 h-20 w-16 sm:right-6 sm:top-6 sm:h-24 sm:w-20" aria-hidden="true">
-            <StampArt stampId={stampId} selected />
+          {/* Stamp: a solid square, so the ruled lines never show around it */}
+          <div
+            className="absolute right-4 top-4 flex h-20 w-20 items-center justify-center rounded-sm bg-[#fff8ef] p-1 shadow-sm sm:right-6 sm:top-6 sm:h-24 sm:w-24"
+            aria-hidden="true"
+          >
+            <div className="h-full w-full">
+              <StampArt stampId={stampId} selected />
+            </div>
           </div>
 
           <p className="absolute left-6 top-6 font-serif text-xs italic opacity-60 sm:left-10 sm:top-8">{today}</p>
@@ -371,15 +393,48 @@ export function LetterComposer({
         </AnimatePresence>
       </div>
 
+      {/* Schedule (private letters only) */}
+      {mode === "private" ? (
+        <fieldset className="rounded-2xl border border-white/10 bg-[#241a40]/80 p-4">
+          <legend className="px-1 text-xs uppercase tracking-[0.18em] text-white/50">Arrival</legend>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1 text-xs text-white/65">
+              Date
+              <input
+                type="date"
+                value={sendDate}
+                min={todayInSriLanka()}
+                onChange={(event) => setSendDate(event.target.value)}
+                disabled={phase !== "writing"}
+                className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm text-white focus:outline-none focus-visible:outline-2 focus-visible:outline-white"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-white/65">
+              Time (Sri Lanka)
+              <input
+                type="time"
+                value={sendTime}
+                onChange={(event) => setSendTime(event.target.value)}
+                disabled={phase !== "writing"}
+                className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm text-white focus:outline-none focus-visible:outline-2 focus-visible:outline-white"
+              />
+            </label>
+            <p className="pb-2 text-xs text-white/45">
+              {sendDate && sendTime
+                ? "Your pen pal receives it at this exact time."
+                : `Leave empty to arrive in ${DELIVERY_DELAY_HOURS} hours.`}
+            </p>
+          </div>
+        </fieldset>
+      ) : null}
+
       {/* Footer */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p role="status" className={`text-sm ${note?.status === "error" ? "text-rose-300" : "text-[#b5f5da]"}`}>
           {phase === "sent" ? (
             <span className="inline-flex items-center gap-1.5">
               <Check className="h-4 w-4" aria-hidden="true" />
-              {mode === "private"
-                ? `Sealed and on its way. Arrives in ${DELIVERY_DELAY_HOURS} hours.`
-                : "Shared with the community."}
+              {mode === "private" ? "Sealed and scheduled." : "Shared with the community."}
             </span>
           ) : (
             note?.message

@@ -26,8 +26,9 @@ import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
 const NO_RELATIONS: Relations = { follow: "none", pen: "none" };
 
 /**
- * Left: membership and members. Centre: posting, public letters, and the feed.
- * Right: settings, stamp album, circle, and pen pals.
+ * Left: membership, members, and stamp album.
+ * Centre: posting, public letters, and the feed.
+ * Right: settings, circle, and pen pals.
  */
 export async function CommunityContent() {
   await connection();
@@ -89,12 +90,13 @@ export async function CommunityContent() {
     <div className="mt-8 grid gap-6 xl:grid-cols-[300px_minmax(0,640px)_280px] xl:justify-center xl:items-start">
       <LiveRefresh />
 
-      {/* Left: membership, then members */}
+      {/* Left: membership, members, stamp album */}
       <aside className="space-y-5 xl:sticky xl:top-6">
         {membership ? <MembershipCard membership={membership} /> : null}
         <MembersPanel count={people.length}>
           <MemberDirectory people={people} relations={directoryRelations} />
         </MembersPanel>
+        <StampAlbum owned={ownedStamps} />
       </aside>
 
       {/* Centre: posting, public letters, feed */}
@@ -115,10 +117,9 @@ export async function CommunityContent() {
         )}
       </section>
 
-      {/* Right: settings, stamps, circle, pen pals */}
+      {/* Right: settings, circle, pen pals */}
       <aside className="space-y-5 xl:sticky xl:top-6">
         <CommunitySettings settings={settings} requests={requests} />
-        <StampAlbum owned={ownedStamps} />
         <CirclePanel followers={followers} following={following} penPals={penPals} />
       </aside>
     </div>

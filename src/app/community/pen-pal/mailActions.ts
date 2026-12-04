@@ -3,25 +3,29 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSignedIn } from "@/lib/account/access";
-import { addPublicLetter } from "@/lib/penpal/publicLetterRepository";
+import { addPublicLetter, markPublicLetterRead } from "@/lib/penpal/publicLetterRepository";
 import { MAX_LETTER_LENGTH, STATIONERY_IDS, type Stationery } from "@/lib/penpal/slowMailRules";
 import * as repo from "@/lib/penpal/slowMailRepository";
+import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { grantEarnedStamps, ownsStamp } from "@/lib/stamps/stampRepository";
 import { isStampId } from "@/lib/stamps/stampCatalog";
-import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { checkImageDataUrl } from "@/lib/social/socialRules";
-import { markPublicLetterRead } from "@/lib/penpal/publicLetterRepository";
 
 export type MailResult = { status: "ok"; message: string } | { status: "error"; message: string };
 
 const ok = (message: string): MailResult => ({ status: "ok", message });
 const fail = (message: string): MailResult => ({ status: "error", message });
 
+const MIN_LEAD_MS = 10 * 60 * 1000;
+const MAX_LEAD_MS = 365 * 24 * 60 * 60 * 1000;
+
 export interface LetterInput {
   readonly body: string;
   readonly imageData: string | null;
   readonly stationery: string;
   readonly stamp: string;
+  /** ISO time with offset, chosen by the sender. Omit for the default delay. */
+  readonly deliverAt?: string | null;
 }
 
 const letterSchema = z.object({
@@ -56,6 +60,17 @@ async function checkLetter(input: LetterInput, viewerId: string): Promise<Checke
   };
 }
 
+/** Turns the sender's chosen time into a valid arrival time. Null means "use the default delay". */
+function resolveArrival(raw: string | null | undefined): { error: string } | { iso: string | null } {
+  if (!raw) return { iso: null };
+  const time = Date.parse(raw);
+  if (Number.isNaN(time)) return { error: "That delivery time isn't valid." };
+  const now = Date.now();
+  if (time < now + MIN_LEAD_MS) return { error: "Choose a time at least 10 minutes from now." };
+  if (time > now + MAX_LEAD_MS) return { error: "Letters can be scheduled up to a year ahead." };
+  return { iso: new Date(time).toISOString() };
+}
+
 export async function sendLetterAction(input: LetterInput & { partnerId: string }): Promise<MailResult> {
   const access = await requireSignedIn();
   if (!access.ok) return fail(access.error);
@@ -65,6 +80,10 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
 
   const checked = await checkLetter(input, me);
   if (!checked.ok) return fail(checked.message);
+
+  const arrival = resolveArrival(input.deliverAt);
+  if ("error" in arrival) return fail(arrival.error);
+  const deliverAt = arrival.iso ?? repo.defaultDeliverAt();
 
   // Twenty letters an hour is far more than a real exchange needs.
   if (!(await consumeRateLimit(`letter:${me}`, 20, 3600))) {
@@ -78,13 +97,16 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
     checked.imageData,
     checked.stationery,
     checked.stamp,
+    deliverAt,
   );
 
   await grantEarnedStamps(me);
   revalidatePath(`/community/pen-pal/${input.partnerId}`);
   revalidatePath("/community/pen-pal");
 
-  if (outcome === "sent") return ok("Your letter is on its way.");
+  if (outcome === "sent") {
+    return ok(arrival.iso ? "Your letter is scheduled." : "Your letter is on its way.");
+  }
   if (outcome === "in_transit") return fail("Your last letter is still on its way. You can write again once it arrives.");
   return fail("You can send letters only to your pen pals.");
 }
@@ -123,6 +145,7 @@ export async function openLetterAction(letterId: string): Promise<MailResult> {
   revalidatePath("/community/pen-pal");
   return ok("Opened.");
 }
+
 export async function markPublicLetterReadAction(letterId: string): Promise<MailResult> {
   const access = await requireSignedIn();
   if (!access.ok) return fail(access.error);
