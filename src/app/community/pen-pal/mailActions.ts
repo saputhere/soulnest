@@ -3,8 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSignedIn } from "@/lib/account/access";
-import { MAX_LETTER_LENGTH, STATIONERY_IDS } from "@/lib/penpal/slowMailRules";
+import { addPublicLetter } from "@/lib/penpal/publicLetterRepository";
+import { MAX_LETTER_LENGTH, STATIONERY_IDS, type Stationery } from "@/lib/penpal/slowMailRules";
 import * as repo from "@/lib/penpal/slowMailRepository";
+import { grantEarnedStamps, ownsStamp } from "@/lib/stamps/stampRepository";
+import { isStampId } from "@/lib/stamps/stampCatalog";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { checkImageDataUrl } from "@/lib/social/socialRules";
 
@@ -13,48 +16,101 @@ export type MailResult = { status: "ok"; message: string } | { status: "error"; 
 const ok = (message: string): MailResult => ({ status: "ok", message });
 const fail = (message: string): MailResult => ({ status: "error", message });
 
-const sendSchema = z.object({
-  partnerId: z.uuid(),
+export interface LetterInput {
+  readonly body: string;
+  readonly imageData: string | null;
+  readonly stationery: string;
+  readonly stamp: string;
+}
+
+const letterSchema = z.object({
   body: z.string().trim().max(MAX_LETTER_LENGTH, `Letters can be up to ${MAX_LETTER_LENGTH} characters.`),
   stationery: z.enum(STATIONERY_IDS),
 });
 
-export async function sendLetterAction(input: {
-  partnerId: string;
-  body: string;
-  imageData: string | null;
-  stationery: string;
-  stamp: string;
-}): Promise<MailResult> {
-  const access = await requireSignedIn();
-  if (!access.ok) return fail(access.error);
+type Checked =
+  | { readonly ok: true; readonly body: string; readonly imageData: string | null; readonly stationery: Stationery; readonly stamp: string }
+  | { readonly ok: false; readonly message: string };
 
-  const parsed = sendSchema.safeParse({ partnerId: input.partnerId, body: input.body, stationery: input.stationery });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check your letter.");
+/** Checks the text, drawing, paper, and stamp. The stamp must exist and be one the member has collected. */
+async function checkLetter(input: LetterInput, viewerId: string): Promise<Checked> {
+  const parsed = letterSchema.safeParse({ body: input.body, stationery: input.stationery });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Please check your letter." };
 
   const image = checkImageDataUrl(input.imageData);
-  if (!image.ok) return fail(image.message);
-  if (!parsed.data.body && !image.value) return fail("Write a letter or add a photo.");
+  if (!image.ok) return { ok: false, message: image.message };
+  if (!parsed.data.body && !image.value) return { ok: false, message: "Write a letter or add a drawing." };
+
+  if (!isStampId(input.stamp)) return { ok: false, message: "That stamp doesn't exist." };
+  if (!(await ownsStamp(viewerId, input.stamp))) {
+    return { ok: false, message: "You haven't collected that stamp yet." };
+  }
+
+  return {
+    ok: true,
+    body: parsed.data.body,
+    imageData: image.value,
+    stationery: parsed.data.stationery,
+    stamp: input.stamp,
+  };
+}
+
+export async function sendLetterAction(input: LetterInput & { partnerId: string }): Promise<MailResult> {
+  const access = await requireSignedIn();
+  if (!access.ok) return fail(access.error);
+  const me = access.viewer.id;
+
+  if (!z.uuid().safeParse(input.partnerId).success) return fail("That pen pal couldn't be found.");
+
+  const checked = await checkLetter(input, me);
+  if (!checked.ok) return fail(checked.message);
 
   // Twenty letters an hour is far more than a real exchange needs.
-  if (!(await consumeRateLimit(`letter:${access.viewer.id}`, 20, 3600))) {
+  if (!(await consumeRateLimit(`letter:${me}`, 20, 3600))) {
     return fail("You've written a lot in one hour. Please take a break and try again later.");
   }
 
   const outcome = await repo.sendLetter(
-    access.viewer.id,
-    parsed.data.partnerId,
-    parsed.data.body,
-    image.value,
-    parsed.data.stationery,
+    me,
+    input.partnerId,
+    checked.body,
+    checked.imageData,
+    checked.stationery,
+    checked.stamp,
   );
 
-  revalidatePath(`/community/pen-pal/${parsed.data.partnerId}`);
+  await grantEarnedStamps(me);
+  revalidatePath(`/community/pen-pal/${input.partnerId}`);
   revalidatePath("/community/pen-pal");
 
   if (outcome === "sent") return ok("Your letter is on its way.");
   if (outcome === "in_transit") return fail("Your last letter is still on its way. You can write again once it arrives.");
   return fail("You can send letters only to your pen pals.");
+}
+
+export async function sendPublicLetterAction(input: LetterInput): Promise<MailResult> {
+  const access = await requireSignedIn();
+  if (!access.ok) return fail(access.error);
+  const me = access.viewer.id;
+
+  const checked = await checkLetter(input, me);
+  if (!checked.ok) return fail(checked.message);
+
+  if (!(await consumeRateLimit(`public-letter:${me}`, 5, 3600))) {
+    return fail("You've shared several public letters this hour. Please try again a little later.");
+  }
+
+  const id = await addPublicLetter(me, {
+    body: checked.body,
+    imageData: checked.imageData,
+    stationery: checked.stationery,
+    stampId: checked.stamp,
+  });
+  if (!id) return fail("Choose your community name before sharing a letter.");
+
+  await grantEarnedStamps(me);
+  revalidatePath("/community");
+  return ok("Your letter is shared with the community.");
 }
 
 export async function openLetterAction(letterId: string): Promise<MailResult> {

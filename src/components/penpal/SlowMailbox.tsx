@@ -5,16 +5,14 @@ import { Clock, Feather, Mail, MailOpen } from "lucide-react";
 import { useState } from "react";
 import { openLetterAction } from "@/app/community/pen-pal/mailActions";
 import { LetterComposer } from "@/components/penpal/LetterComposer";
-import {
-  arrivalLabel,
-  STATIONERY,
-  type Letter,
-} from "@/lib/penpal/slowMailRules";
+import { StampArt } from "@/components/stamps/StampArt";
+import { arrivalLabel, STATIONERY, type Letter } from "@/lib/penpal/slowMailRules";
 
 interface SlowMailboxProps {
   readonly partnerId: string;
   readonly partnerName: string;
   readonly letters: readonly Letter[];
+  readonly ownedStamps: readonly string[];
 }
 
 const CARD = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-6 shadow-xl backdrop-blur sm:p-7";
@@ -25,7 +23,15 @@ function ruledPaper(rule: string): React.CSSProperties {
   };
 }
 
-function LetterItem({ letter, partnerName, onOpened }: { letter: Letter; partnerName: string; onOpened: (id: string) => void }) {
+function LetterItem({
+  letter,
+  partnerName,
+  onOpened,
+}: {
+  readonly letter: Letter;
+  readonly partnerName: string;
+  readonly onOpened: (id: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const paper = STATIONERY[letter.stationery];
   const isUnread = !letter.mine && letter.readAt === null;
@@ -64,12 +70,21 @@ function LetterItem({ letter, partnerName, onOpened }: { letter: Letter; partner
         className="flex w-full items-center justify-between gap-4 bg-white/[0.04] px-4 py-3 text-left transition hover:bg-white/[0.08]"
       >
         <span className="flex items-center gap-3">
-          {isUnread ? <Mail className="h-5 w-5 text-[#ffd29a]" aria-hidden="true" /> : <MailOpen className="h-5 w-5 text-white/50" aria-hidden="true" />}
+          <span className="h-8 w-6 shrink-0">
+            <StampArt stampId={letter.stampId} />
+          </span>
+          {isUnread ? (
+            <Mail className="h-5 w-5 text-[#ffd29a]" aria-hidden="true" />
+          ) : (
+            <MailOpen className="h-5 w-5 text-white/50" aria-hidden="true" />
+          )}
           <span className="text-sm text-white/85">
             {letter.mine ? "You wrote" : `From ${partnerName}`} · {arrivalLabel(letter.mine ? letter.sentAt : letter.deliverAt)}
           </span>
         </span>
-        {isUnread ? <span className="rounded-full bg-[#ffb8d6] px-2 py-0.5 text-[10px] font-semibold text-[#2a1f4a]">New</span> : null}
+        {isUnread ? (
+          <span className="rounded-full bg-[#ffb8d6] px-2 py-0.5 text-[10px] font-semibold text-[#2a1f4a]">New</span>
+        ) : null}
       </button>
 
       <AnimatePresence initial={false}>
@@ -89,7 +104,12 @@ function LetterItem({ letter, partnerName, onOpened }: { letter: Letter; partner
               >
                 {letter.imageData ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={letter.imageData} alt="Drawing in the letter" loading="lazy" className="mb-4 max-h-72 rounded-xl bg-white object-contain" />
+                  <img
+                    src={letter.imageData}
+                    alt="Drawing in the letter"
+                    loading="lazy"
+                    className="mb-4 max-h-72 rounded-xl bg-white object-contain"
+                  />
                 ) : null}
                 {letter.body ? <p className="whitespace-pre-line break-words">{letter.body}</p> : null}
               </div>
@@ -102,17 +122,25 @@ function LetterItem({ letter, partnerName, onOpened }: { letter: Letter; partner
 }
 
 /** Letter history for one pen pal, with the composer above it. */
-export function SlowMailbox({ partnerId, partnerName, letters: initial }: SlowMailboxProps) {
+export function SlowMailbox({ partnerId, partnerName, letters: initial, ownedStamps }: SlowMailboxProps) {
   const [letters, setLetters] = useState(initial);
   const hasOutgoingInTransit = letters.some((letter) => letter.mine && !letter.delivered);
 
   function markOpened(id: string): void {
-    setLetters((current) => current.map((letter) => (letter.id === id ? { ...letter, readAt: new Date().toISOString() } : letter)));
+    setLetters((current) =>
+      current.map((letter) => (letter.id === id ? { ...letter, readAt: new Date().toISOString() } : letter)),
+    );
   }
 
   return (
     <div className="space-y-6">
-      <LetterComposer partnerId={partnerId} partnerName={partnerName} blocked={hasOutgoingInTransit} />
+      <LetterComposer
+        mode="private"
+        partnerId={partnerId}
+        partnerName={partnerName}
+        blocked={hasOutgoingInTransit}
+        ownedStamps={ownedStamps}
+      />
 
       <section className={CARD} aria-labelledby="mailbox-heading">
         <h2 id="mailbox-heading" className="flex items-center gap-2 font-serif text-2xl text-white">

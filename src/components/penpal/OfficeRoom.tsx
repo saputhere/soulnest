@@ -112,7 +112,7 @@ export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, childre
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
-            className="absolute right-6 top-24 z-10 w-[min(22rem,calc(100vw-3rem))] rounded-3xl border border-white/10 bg-[#241a40]/95 p-6 shadow-2xl backdrop-blur"
+            className="absolute left-6 top-28 z-10 w-[min(22rem,calc(100vw-3rem))] rounded-3xl border border-white/10 bg-[#241a40]/95 p-6 shadow-2xl backdrop-blur"
           >
             <button
               type="button"

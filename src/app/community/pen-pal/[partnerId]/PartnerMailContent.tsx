@@ -6,6 +6,7 @@ import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { SlowMailbox } from "@/components/penpal/SlowMailbox";
 import { getViewer } from "@/lib/community/viewer";
 import { isPenPal, listLetters } from "@/lib/penpal/slowMailRepository";
+import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
 import { getProfile } from "@/lib/social/socialRepository";
 
 interface PartnerMailContentProps {
@@ -33,7 +34,12 @@ export async function PartnerMailContent({ params }: PartnerMailContentProps) {
   // Letters are only for pen pals. Anyone else gets a plain "not found".
   if (!(await isPenPal(viewer.id, partnerId))) notFound();
 
-  const [profile, letters] = await Promise.all([getProfile(viewer.id, partnerId), listLetters(viewer.id, partnerId)]);
+  await grantEarnedStamps(viewer.id);
+  const [profile, letters, owned] = await Promise.all([
+    getProfile(viewer.id, partnerId),
+    listLetters(viewer.id, partnerId),
+    ownedStampIds(viewer.id),
+  ]);
   if (!profile) notFound();
 
   return (
@@ -46,7 +52,7 @@ export async function PartnerMailContent({ params }: PartnerMailContentProps) {
           Letters from this pen pal are private to the two of you. Please be kind, and only share what you&apos;re comfortable with.
         </p>
       </header>
-      <SlowMailbox partnerId={partnerId} partnerName={profile.name} letters={letters} />
+      <SlowMailbox partnerId={partnerId} partnerName={profile.name} letters={letters} ownedStamps={owned} />
     </>
   );
 }

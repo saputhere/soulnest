@@ -5,25 +5,29 @@ import { GuestPreview } from "@/components/community/GuestPreview";
 import { NameSetup } from "@/components/community/NameSetup";
 import { NewPostForm } from "@/components/community/NewPostForm";
 import { PostCard } from "@/components/community/PostCard";
+import { PublicLettersSection } from "@/components/community/PublicLettersSection";
 import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { CirclePanel } from "@/components/social/CirclePanel";
 import { CommunitySettings } from "@/components/social/CommunitySettings";
 import { MemberDirectory } from "@/components/social/MemberDirectory";
 import { MembersPanel } from "@/components/social/MembersPanel";
+import { StampAlbum } from "@/components/stamps/StampAlbum";
 import { siteContent } from "@/content/siteContent";
 import { getMemberName, listVisiblePosts } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
 import { getMembership } from "@/lib/members/membershipRepository";
+import { listPublicLetters } from "@/lib/penpal/publicLetterRepository";
 import { getRelationsFor, listPenContacts, type Relations } from "@/lib/penpal/penPalContactsRepository";
 import { searchPeople } from "@/lib/social/directoryRepository";
 import { listFollowers, listFollowing } from "@/lib/social/circleRepository";
 import { getSocialSettings, listIncomingRequests } from "@/lib/social/socialRepository";
+import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
 
 const NO_RELATIONS: Relations = { follow: "none", pen: "none" };
 
 /**
- * Left column: membership and subscription, then the members panel.
- * Centre: posting and the feed. Right: your settings, circle, and pen pals.
+ * Left: membership and members. Centre: posting, public letters, and the feed.
+ * Right: settings, stamp album, circle, and pen pals.
  */
 export async function CommunityContent() {
   await connection();
@@ -67,10 +71,14 @@ export async function CommunityContent() {
   const posts = await listVisiblePosts(viewer);
   const relations = await getRelationsFor(viewer.id, [...new Set(posts.map((post) => post.authorId))]);
 
-  const [followers, following, penContacts] = await Promise.all([
+  await grantEarnedStamps(viewer.id);
+
+  const [followers, following, penContacts, publicLetters, ownedStamps] = await Promise.all([
     listFollowers(viewer.id),
     listFollowing(viewer.id),
     listPenContacts(viewer.id),
+    listPublicLetters(viewer.id),
+    ownedStampIds(viewer.id),
   ]);
   const penPals = penContacts.map((contact) => ({ id: contact.id, name: contact.name }));
 
@@ -81,7 +89,7 @@ export async function CommunityContent() {
     <div className="mt-8 grid gap-6 xl:grid-cols-[300px_minmax(0,640px)_280px] xl:justify-center xl:items-start">
       <LiveRefresh />
 
-      {/* Left: membership first, then the members panel */}
+      {/* Left: membership, then members */}
       <aside className="space-y-5 xl:sticky xl:top-6">
         {membership ? <MembershipCard membership={membership} /> : null}
         <MembersPanel count={people.length}>
@@ -89,9 +97,11 @@ export async function CommunityContent() {
         </MembersPanel>
       </aside>
 
-      {/* Centre: posting and feed */}
+      {/* Centre: posting, public letters, feed */}
       <section className="mx-auto w-full max-w-[640px] min-w-0 space-y-5">
         {displayName ? <NewPostForm displayName={displayName} /> : <NameSetup />}
+
+        {displayName ? <PublicLettersSection letters={publicLetters} ownedStamps={ownedStamps} /> : null}
 
         {posts.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center">
@@ -105,9 +115,10 @@ export async function CommunityContent() {
         )}
       </section>
 
-      {/* Right: settings, circle, and pen pals */}
+      {/* Right: settings, stamps, circle, pen pals */}
       <aside className="space-y-5 xl:sticky xl:top-6">
         <CommunitySettings settings={settings} requests={requests} />
+        <StampAlbum owned={ownedStamps} />
         <CirclePanel followers={followers} following={following} penPals={penPals} />
       </aside>
     </div>

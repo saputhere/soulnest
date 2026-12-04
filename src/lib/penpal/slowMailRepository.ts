@@ -9,6 +9,7 @@ interface LetterRow {
   body: string | null;
   image_data: string | null;
   stationery: Stationery;
+  stamp_id: string;
   sent_at: string;
   deliver_at: string;
   read_at: string | null;
@@ -27,8 +28,8 @@ export async function isPenPal(userId: string, partnerId: string): Promise<boole
 }
 
 /**
- * Letters between the viewer and one pen pal, newest first. The body of a letter from the partner is
- * returned only after it has been delivered, so a sealed letter never reaches the browser early.
+ * Letters between the viewer and one pen pal, newest first. A partner's letter has its body and
+ * drawing returned only after delivery, so a sealed letter never reaches the browser early.
  */
 export async function listLetters(userId: string, partnerId: string): Promise<Letter[]> {
   const sql = getSql();
@@ -37,6 +38,7 @@ export async function listLetters(userId: string, partnerId: string): Promise<Le
       m.id,
       m.sender_id,
       m.stationery,
+      m.stamp_id,
       m.sent_at::text,
       m.deliver_at::text,
       m.read_at::text,
@@ -58,6 +60,7 @@ export async function listLetters(userId: string, partnerId: string): Promise<Le
     deliverAt: row.deliver_at,
     readAt: row.read_at,
     stationery: row.stationery,
+    stampId: row.stamp_id,
     body: row.body,
     imageData: row.image_data,
   }));
@@ -73,11 +76,13 @@ export async function sendLetter(
   body: string,
   imageData: string | null,
   stationery: Stationery,
+  stampId: string,
 ): Promise<SendOutcome> {
   const sql = getSql();
   const rows = (await sql`
-    INSERT INTO pen_pal_mail (sender_id, recipient_id, body, image_data, stationery, deliver_at)
-    SELECT ${senderId}::uuid, ${recipientId}::uuid, ${body}::text, ${imageData}::text, ${stationery}::text,
+    INSERT INTO pen_pal_mail (sender_id, recipient_id, body, image_data, stationery, stamp_id, deliver_at)
+    SELECT ${senderId}::uuid, ${recipientId}::uuid, ${body}::text, ${imageData}::text,
+      ${stationery}::text, ${stampId}::text,
       now() + make_interval(hours => ${DELIVERY_DELAY_HOURS}::int)
     WHERE EXISTS (
       SELECT 1 FROM pen_pal_contacts c

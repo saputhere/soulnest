@@ -1,10 +1,16 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Brush, Check, Clock, Eraser, Mail, Send, Undo2 } from "lucide-react";
+import { Brush, Check, Clock, Eraser, Lock, Mail, Send, Undo2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { sendLetterAction, type MailResult } from "@/app/community/pen-pal/mailActions";
+import {
+  sendLetterAction,
+  sendPublicLetterAction,
+  type LetterInput,
+  type MailResult,
+} from "@/app/community/pen-pal/mailActions";
+import { StampArt } from "@/components/stamps/StampArt";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import {
   DELIVERY_DELAY_HOURS,
@@ -13,20 +19,12 @@ import {
   STATIONERY_IDS,
   type Stationery,
 } from "@/lib/penpal/slowMailRules";
-
-/** Stamp designs. Each is a self-contained SVG, so no image files are needed. */
-const STAMPS = [
-  { id: "moon", label: "Moon", color: "#b9a2f5", path: "M14 2a10 10 0 1 0 8 16 8 8 0 1 1-8-16z" },
-  { id: "star", label: "Star", color: "#ffd98a", path: "M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z" },
-  { id: "flower", label: "Flower", color: "#ffb8d6", path: "M12 2a4 4 0 0 1 4 4 4 4 0 0 1 4 4 4 4 0 0 1-4 4 4 4 0 0 1-4 4 4 4 0 0 1-4-4 4 4 0 0 1-4-4 4 4 0 0 1 4-4 4 4 0 0 1 4-4z" },
-  { id: "leaf", label: "Leaf", color: "#b5f5da", path: "M4 20C4 10 10 4 20 4c0 10-6 16-16 16zM4 20l8-8" },
-] as const;
-
-type StampId = (typeof STAMPS)[number]["id"];
+import { STAMPS, type StampId } from "@/lib/stamps/stampCatalog";
 
 const PAPER_WIDTH = 720;
 const PAPER_HEIGHT = 900;
 const INK_STROKE = 3;
+const INK_COLORS = ["#3b1f3a", "#b9a2f5", "#ff9e8a", "#22394f"] as const;
 
 function ruledStyle(rule: string): CSSProperties {
   return {
@@ -34,38 +32,32 @@ function ruledStyle(rule: string): CSSProperties {
   };
 }
 
-/** Postage stamp drawn as SVG, with a dashed perforated edge. */
-function PostageStamp({ stampId, selected }: { readonly stampId: StampId; readonly selected: boolean }) {
-  const stamp = STAMPS.find((item) => item.id === stampId) ?? STAMPS[0];
-  return (
-    <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
-      <rect
-        x="0.5"
-        y="0.5"
-        width="23"
-        height="23"
-        rx="2"
-        fill="#fff8ef"
-        stroke={selected ? "#3b1f3a" : "#c9b59a"}
-        strokeWidth="1"
-        strokeDasharray="1.2 1"
-      />
-      <path d={stamp.path} fill={stamp.color} stroke="#3b1f3a" strokeWidth="0.6" transform="translate(2 2) scale(0.8)" />
-    </svg>
-  );
-}
-
 interface LetterComposerProps {
-  readonly partnerId: string;
-  readonly partnerName: string;
+  readonly mode: "private" | "public";
+  /** Required in private mode. */
+  readonly partnerId?: string;
+  /** Required in private mode. */
+  readonly partnerName?: string;
   readonly blocked: boolean;
+  /** Stamps the member has collected. Locked stamps are shown but can't be chosen. */
+  readonly ownedStamps: readonly string[];
+  readonly onDone?: () => void;
+  readonly onCancel?: () => void;
 }
 
 /**
- * Standard letter layout: date and greeting at the top, text in the middle, and a stamp
- * top-right. Members can draw on the paper, then press Post for the envelope animation.
+ * Letter paper with a date, greeting, text, and drawing layer. The stamp is chosen from the member's collection,
+ * and Post plays the envelope animation while the letter is saved.
  */
-export function LetterComposer({ partnerId, partnerName, blocked }: LetterComposerProps) {
+export function LetterComposer({
+  mode,
+  partnerId,
+  partnerName,
+  blocked,
+  ownedStamps,
+  onDone,
+  onCancel,
+}: LetterComposerProps) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -73,11 +65,15 @@ export function LetterComposer({ partnerId, partnerName, blocked }: LetterCompos
   const lastRef = useRef<{ x: number; y: number } | null>(null);
   const historyRef = useRef<ImageData[]>([]);
 
+  const defaultStamp: StampId = ownedStamps.includes("flower")
+    ? "flower"
+    : (ownedStamps[0] as StampId) ?? "flower";
+
   const [stationery, setStationery] = useState<Stationery>("cream");
-  const [stampId, setStampId] = useState<StampId>("flower");
+  const [stampId, setStampId] = useState<StampId>(defaultStamp);
   const [body, setBody] = useState("");
   const [drawMode, setDrawMode] = useState(false);
-  const [inkColor, setInkColor] = useState("#3b1f3a");
+  const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
   const [hasInk, setHasInk] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [phase, setPhase] = useState<"writing" | "sealing" | "sent">("writing");
@@ -90,6 +86,7 @@ export function LetterComposer({ partnerId, partnerName, blocked }: LetterCompos
     month: "long",
     year: "numeric",
   });
+  const greeting = mode === "private" ? `Dear ${partnerName ?? "friend"},` : "Dear friends,";
   const canPost = !blocked && phase === "writing" && (body.trim().length > 0 || hasInk);
 
   function pointOn(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -163,17 +160,24 @@ export function LetterComposer({ partnerId, partnerName, blocked }: LetterCompos
     clearCanvas();
   }
 
-  /** Exports the drawing layer as a PNG, then sends the letter. The envelope animation runs while it saves. */
   async function post(): Promise<void> {
     setNote(null);
     setPhase("sealing");
 
-    const imageData = hasInk && canvasRef.current ? canvasRef.current.toDataURL("image/png") : null;
+    const payload: LetterInput = {
+      body,
+      imageData: hasInk && canvasRef.current ? canvasRef.current.toDataURL("image/png") : null,
+      stationery,
+      stamp: stampId,
+    };
 
-    const [result] = await Promise.all([
-      sendLetterAction({ partnerId, body, imageData, stationery, stamp: stampId }),
-      new Promise((resolve) => setTimeout(resolve, reduceMotion ? 0 : 1600)),
-    ]);
+    const send =
+      mode === "private" && partnerId
+        ? sendLetterAction({ partnerId, ...payload })
+        : sendPublicLetterAction(payload);
+
+    // The envelope animation plays while the server saves the letter.
+    const [result] = await Promise.all([send, new Promise((resolve) => setTimeout(resolve, reduceMotion ? 0 : 1600))]);
 
     if (result.status === "ok") {
       setPhase("sent");
@@ -184,6 +188,7 @@ export function LetterComposer({ partnerId, partnerName, blocked }: LetterCompos
           clearCanvas();
           setPhase("writing");
           router.refresh();
+          onDone?.();
         },
         reduceMotion ? 0 : 1800,
       );
@@ -205,7 +210,7 @@ export function LetterComposer({ partnerId, partnerName, blocked }: LetterCompos
 
   return (
     <div className="space-y-5">
-      {/* Toolbar */}
+      {/* Toolbar: paper, stamps, drawing */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#241a40]/80 p-3">
         <div className="flex gap-2" role="radiogroup" aria-label="Paper colour">
           {STATIONERY_IDS.map((id) => (
@@ -222,20 +227,29 @@ export function LetterComposer({ partnerId, partnerName, blocked }: LetterCompos
           ))}
         </div>
 
-        <div className="flex gap-1.5" role="radiogroup" aria-label="Stamp">
-          {STAMPS.map((stamp) => (
-            <button
-              key={stamp.id}
-              type="button"
-              role="radio"
-              aria-checked={stampId === stamp.id}
-              aria-label={`${stamp.label} stamp`}
-              onClick={() => setStampId(stamp.id)}
-              className={`h-9 w-7 rounded-sm transition hover:-translate-y-0.5 ${stampId === stamp.id ? "ring-2 ring-[#b5f5da]" : ""}`}
-            >
-              <PostageStamp stampId={stamp.id} selected={stampId === stamp.id} />
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Stamp">
+          {STAMPS.map((stamp) => {
+            const owned = ownedStamps.includes(stamp.id);
+            const selected = stampId === stamp.id;
+            return (
+              <button
+                key={stamp.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-label={owned ? `${stamp.label} stamp` : `${stamp.label} stamp, locked`}
+                title={owned ? stamp.label : stamp.earn?.hint ?? "Locked"}
+                disabled={!owned}
+                onClick={() => setStampId(stamp.id)}
+                className={`relative h-9 w-7 rounded-sm transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${selected ? "ring-2 ring-[#b5f5da]" : ""}`}
+              >
+                <StampArt stampId={stamp.id} locked={!owned} />
+                {!owned ? (
+                  <Lock className="absolute bottom-0.5 right-0.5 h-2.5 w-2.5 text-[#3b1f3a]" aria-hidden="true" />
+                ) : null}
+              </button>
+            );
+          })}
         </div>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -250,7 +264,7 @@ export function LetterComposer({ partnerId, partnerName, blocked }: LetterCompos
           </button>
           {drawMode ? (
             <>
-              {["#3b1f3a", "#b9a2f5", "#ff9e8a", "#22394f"].map((color) => (
+              {INK_COLORS.map((color) => (
                 <button
                   key={color}
                   type="button"
@@ -278,11 +292,11 @@ export function LetterComposer({ partnerId, partnerName, blocked }: LetterCompos
           style={{ backgroundColor: paper.paper, color: paper.ink, ...ruledStyle(paper.rule) }}
         >
           <div className="absolute right-4 top-4 h-20 w-16 sm:right-6 sm:top-6 sm:h-24 sm:w-20" aria-hidden="true">
-            <PostageStamp stampId={stampId} selected />
+            <StampArt stampId={stampId} selected />
           </div>
 
           <p className="absolute left-6 top-6 font-serif text-xs italic opacity-60 sm:left-10 sm:top-8">{today}</p>
-          <p className="absolute left-6 top-16 font-serif text-lg sm:left-10 sm:top-20">Dear {partnerName},</p>
+          <p className="absolute left-6 top-16 font-serif text-lg sm:left-10 sm:top-20">{greeting}</p>
 
           <label htmlFor="letter-body" className="sr-only">
             Your letter
@@ -314,7 +328,7 @@ export function LetterComposer({ partnerId, partnerName, blocked }: LetterCompos
           />
         </div>
 
-        {/* Envelope animation: the letter slides in, the seal appears, and the envelope flies off. */}
+        {/* Envelope animation */}
         <AnimatePresence>
           {phase === "sealing" || phase === "sent" ? (
             <motion.div
@@ -357,22 +371,32 @@ export function LetterComposer({ partnerId, partnerName, blocked }: LetterCompos
         </AnimatePresence>
       </div>
 
-      {/* Footer: send */}
+      {/* Footer */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p role="status" className={`text-sm ${note?.status === "error" ? "text-rose-300" : "text-[#b5f5da]"}`}>
           {phase === "sent" ? (
             <span className="inline-flex items-center gap-1.5">
               <Check className="h-4 w-4" aria-hidden="true" />
-              Sealed and on its way. Arrives in {DELIVERY_DELAY_HOURS} hours.
+              {mode === "private"
+                ? `Sealed and on its way. Arrives in ${DELIVERY_DELAY_HOURS} hours.`
+                : "Shared with the community."}
             </span>
           ) : (
             note?.message
           )}
         </p>
-        <button type="button" onClick={post} disabled={!canPost} className={`${BTN_PRIMARY} gap-2`}>
-          <Send className="h-3.5 w-3.5" aria-hidden="true" />
-          {phase === "writing" ? "Post letter" : "Sealing..."}
-        </button>
+        <div className="flex gap-2">
+          {onCancel ? (
+            <button type="button" onClick={onCancel} disabled={phase !== "writing"} className={BTN_SECONDARY}>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              Cancel
+            </button>
+          ) : null}
+          <button type="button" onClick={post} disabled={!canPost} className={`${BTN_PRIMARY} gap-2`}>
+            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+            {phase === "writing" ? "Post letter" : "Sealing..."}
+          </button>
+        </div>
       </div>
     </div>
   );

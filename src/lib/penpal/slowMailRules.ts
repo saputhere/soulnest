@@ -23,6 +23,7 @@ export interface Letter {
   readonly deliverAt: string;
   readonly readAt: string | null;
   readonly stationery: Stationery;
+  readonly stampId: string;
   readonly body: string | null;
   readonly imageData: string | null;
 }
