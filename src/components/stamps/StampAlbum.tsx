@@ -1,9 +1,23 @@
-import { STAMPS } from "@/lib/stamps/stampCatalog";
+import { STAMPS, type Rarity } from "@/lib/stamps/stampCatalog";
 import { StampArt } from "./StampArt";
 
 const CARD = "rounded-3xl border border-white/10 bg-[#241a40]/75 p-6 shadow-xl backdrop-blur";
 
-/** Every stamp in the collection. Collected ones are in colour, and locked ones show how to earn them. */
+const RARITY_LABEL: Record<Rarity, string> = {
+  common: "Common",
+  rare: "Rare",
+  epic: "Epic",
+  legendary: "Legendary",
+};
+
+const RARITY_TEXT: Record<Rarity, string> = {
+  common: "text-white/55",
+  rare: "text-[#c5b3ff]",
+  epic: "text-[#ffb27a]",
+  legendary: "text-[#ffd98a]",
+};
+
+/** Every stamp in the collection. Collected stamps are in colour, and locked ones show how to earn them. */
 export function StampAlbum({ owned }: { readonly owned: readonly string[] }) {
   const ownedSet = new Set(owned);
   const locked = STAMPS.filter((stamp) => !ownedSet.has(stamp.id));
@@ -17,15 +31,24 @@ export function StampAlbum({ owned }: { readonly owned: readonly string[] }) {
         {ownedSet.size} of {STAMPS.length} collected
       </p>
 
-      <ul className="mt-4 grid grid-cols-5 gap-3">
+      <ul className="mt-4 grid grid-cols-4 gap-3">
         {STAMPS.map((stamp) => {
           const have = ownedSet.has(stamp.id);
           return (
-            <li key={stamp.id} className="flex flex-col items-center gap-1" title={have ? stamp.label : stamp.earn?.hint ?? "Locked"}>
-              <div className="h-12 w-10">
+            <li
+              key={stamp.id}
+              className="flex flex-col items-center gap-1"
+              title={have ? `${stamp.label} (${RARITY_LABEL[stamp.rarity]})` : stamp.earn.hint}
+            >
+              <div className="h-14 w-11">
                 <StampArt stampId={stamp.id} locked={!have} />
               </div>
-              <span className="text-[10px] text-white/55">{have ? stamp.label : "Locked"}</span>
+              <span className="text-center text-[10px] leading-tight text-white/65">
+                {have ? stamp.label : "Locked"}
+              </span>
+              <span className={`text-[9px] uppercase tracking-wide ${RARITY_TEXT[stamp.rarity]}`}>
+                {RARITY_LABEL[stamp.rarity]}
+              </span>
             </li>
           );
         })}
@@ -35,13 +58,11 @@ export function StampAlbum({ owned }: { readonly owned: readonly string[] }) {
         <div className="mt-5 border-t border-white/10 pt-4">
           <p className="text-[11px] uppercase tracking-[0.18em] text-white/45">How to earn</p>
           <ul className="mt-2 space-y-1 text-xs text-white/60">
-            {locked
-              .filter((stamp) => stamp.earn)
-              .map((stamp) => (
-                <li key={stamp.id}>
-                  {stamp.label}: {stamp.earn?.hint}
-                </li>
-              ))}
+            {locked.map((stamp) => (
+              <li key={stamp.id}>
+                {stamp.label}: {stamp.earn.hint}
+              </li>
+            ))}
           </ul>
         </div>
       ) : null}

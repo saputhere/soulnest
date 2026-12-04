@@ -2,6 +2,7 @@
 
 import { Globe, PenLine } from "lucide-react";
 import { useState } from "react";
+import { markPublicLetterReadAction } from "@/app/community/pen-pal/mailActions";
 import { LetterComposer } from "@/components/penpal/LetterComposer";
 import { StampArt } from "@/components/stamps/StampArt";
 import { BTN_PRIMARY } from "@/components/ui/buttonStyles";
@@ -23,6 +24,13 @@ function PublicLetterCard({ letter }: { readonly letter: PublicLetter }) {
   const [open, setOpen] = useState(false);
   const paper = STATIONERY[letter.stationery];
 
+  function toggle(): void {
+    const next = !open;
+    setOpen(next);
+    // Opening someone else's letter counts as reading it, which feeds the Wanderer stamp.
+    if (next && !letter.mine) void markPublicLetterReadAction(letter.id);
+  }
+
   return (
     <li className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
       <div className="flex items-start justify-between gap-3">
@@ -42,7 +50,7 @@ function PublicLetterCard({ letter }: { readonly letter: PublicLetter }) {
 
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggle}
         aria-expanded={open}
         className="mt-3 w-full rounded-xl p-4 text-left font-serif text-sm leading-7 transition hover:brightness-95"
         style={{ backgroundColor: paper.paper, color: paper.ink }}
@@ -54,7 +62,12 @@ function PublicLetterCard({ letter }: { readonly letter: PublicLetter }) {
 
       {open && letter.imageData ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={letter.imageData} alt="Drawing in the letter" loading="lazy" className="mt-3 max-h-80 w-full rounded-xl bg-white object-contain" />
+        <img
+          src={letter.imageData}
+          alt="Drawing in the letter"
+          loading="lazy"
+          className="mt-3 max-h-80 w-full rounded-xl bg-white object-contain"
+        />
       ) : null}
       {!open && letter.imageData ? (
         <p className="mt-2 text-xs text-white/50">Includes a drawing. Open to see it.</p>

@@ -76,3 +76,31 @@ export async function addPublicLetter(
 
   return rows[0]?.id ?? null;
 }
+/**
+ * Records that a member opened a public letter. Only letters the reader is allowed to see can be recorded,
+ * using the same privacy rule as the feed.
+ */
+export async function markPublicLetterRead(readerId: string, letterId: string): Promise<boolean> {
+  const sql = getSql();
+  const rows = (await sql`
+    INSERT INTO public_letter_reads (user_id, letter_id)
+    SELECT ${readerId}::uuid, pl.id
+    FROM public_letters pl
+    JOIN users u ON u.id = pl.author_id
+    WHERE pl.id = ${letterId}::uuid
+      AND pl.author_id <> ${readerId}::uuid
+      AND (
+        u.is_private = false
+        OR EXISTS (
+          SELECT 1 FROM follows f
+          WHERE f.follower_id = ${readerId}::uuid
+            AND f.followee_id = pl.author_id
+            AND f.status = 'accepted'
+        )
+      )
+    ON CONFLICT (user_id, letter_id) DO NOTHING
+    RETURNING letter_id
+  `) as { letter_id: string }[];
+
+  return rows.length > 0;
+}

@@ -1,4 +1,4 @@
-import { findStamp, STAMPS } from "@/lib/stamps/stampCatalog";
+import { stampOrFallback } from "@/lib/stamps/stampCatalog";
 
 interface StampArtProps {
   readonly stampId: string;
@@ -7,15 +7,11 @@ interface StampArtProps {
   readonly className?: string;
 }
 
-/** A postage stamp drawn as SVG, with a perforated edge. Locked stamps appear greyed out. */
+/** A postage stamp drawn as SVG, with a perforated frame. The artwork sits inside the frame, and locked stamps look greyed out. */
 export function StampArt({ stampId, locked = false, selected = false, className = "" }: StampArtProps) {
-  const stamp = findStamp(stampId) ?? STAMPS[0];
+  const stamp = stampOrFallback(stampId);
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className={`h-full w-full ${locked ? "opacity-40 grayscale" : ""} ${className}`}
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 24 24" className={`h-full w-full ${locked ? "opacity-40 grayscale" : ""} ${className}`} aria-hidden="true">
       <rect
         x="0.5"
         y="0.5"
@@ -27,13 +23,19 @@ export function StampArt({ stampId, locked = false, selected = false, className 
         strokeWidth="1"
         strokeDasharray="1.2 1"
       />
-      <path
-        d={stamp.path}
-        fill={stamp.color}
-        stroke="#3b1f3a"
-        strokeWidth="0.6"
-        transform="translate(2 2) scale(0.8)"
-      />
+      <g transform="translate(3 3) scale(0.75)">
+        <path d={stamp.path} fill={stamp.color} stroke="#3b1f3a" strokeWidth="0.8" strokeLinejoin="round" />
+        {stamp.detail ? (
+          <path
+            d={stamp.detail}
+            fill="none"
+            stroke="#3b1f3a"
+            strokeWidth="1.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : null}
+      </g>
     </svg>
   );
 }

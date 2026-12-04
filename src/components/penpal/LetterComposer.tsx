@@ -65,9 +65,9 @@ export function LetterComposer({
   const lastRef = useRef<{ x: number; y: number } | null>(null);
   const historyRef = useRef<ImageData[]>([]);
 
-  const defaultStamp: StampId = ownedStamps.includes("flower")
-    ? "flower"
-    : (ownedStamps[0] as StampId) ?? "flower";
+  const defaultStamp: StampId = ownedStamps.includes("first-letter")
+    ? "first-letter"
+    : ((ownedStamps[0] as StampId | undefined) ?? "first-letter");
 
   const [stationery, setStationery] = useState<Stationery>("cream");
   const [stampId, setStampId] = useState<StampId>(defaultStamp);

@@ -10,6 +10,7 @@ import { grantEarnedStamps, ownsStamp } from "@/lib/stamps/stampRepository";
 import { isStampId } from "@/lib/stamps/stampCatalog";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { checkImageDataUrl } from "@/lib/social/socialRules";
+import { markPublicLetterRead } from "@/lib/penpal/publicLetterRepository";
 
 export type MailResult = { status: "ok"; message: string } | { status: "error"; message: string };
 
@@ -120,5 +121,14 @@ export async function openLetterAction(letterId: string): Promise<MailResult> {
 
   await repo.markLetterRead(access.viewer.id, letterId);
   revalidatePath("/community/pen-pal");
+  return ok("Opened.");
+}
+export async function markPublicLetterReadAction(letterId: string): Promise<MailResult> {
+  const access = await requireSignedIn();
+  if (!access.ok) return fail(access.error);
+  if (!z.uuid().safeParse(letterId).success) return fail("This letter couldn't be opened.");
+
+  const recorded = await markPublicLetterRead(access.viewer.id, letterId);
+  if (recorded) await grantEarnedStamps(access.viewer.id);
   return ok("Opened.");
 }
