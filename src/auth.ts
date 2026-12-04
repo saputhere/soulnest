@@ -116,8 +116,8 @@ export const authConfig: NextAuthConfig = {
     },
 
     session({ session, token }) {
-      session.user.id = token.userId ?? "";
-      session.user.role = token.role ?? "member";
+      session.user.id = typeof token.userId === "string" ? token.userId : "";
+      session.user.role = token.role === "admin" ? "admin" : "member";
       return session;
     },
   },

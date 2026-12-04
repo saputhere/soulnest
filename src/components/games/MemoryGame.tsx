@@ -23,6 +23,9 @@ const CARDS: readonly { readonly Icon: LucideIcon; readonly label: string }[] = 
 const FLIP_BACK_MS = 800;
 const FLIP_EASE = [0.22, 1, 0.36, 1] as const;
 
+/** Keeps each face hidden when it faces away, so only the side toward the viewer shows. */
+const HIDDEN_BACK = { backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" } as const;
+
 function shuffle<T>(items: readonly T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -130,34 +133,46 @@ export function MemoryGame({ best }: MemoryGameProps) {
               const isMatched = matched.includes(index);
 
               return (
-                <motion.button
+                <button
                   key={index}
                   type="button"
                   onClick={() => flip(index)}
-                  whileHover={isRevealed ? undefined : { y: -3 }}
-                  whileTap={isRevealed ? undefined : { scale: 0.95 }}
                   aria-label={isRevealed ? `Card: ${card.label}` : "Hidden card"}
-                  className="relative aspect-square [perspective:800px] focus-visible:outline-2 focus-visible:outline-white"
+                  className="relative aspect-square focus-visible:outline-2 focus-visible:outline-white"
+                  style={{ perspective: "800px" }}
                 >
+                  {/* Only this wrapper rotates. Framer Motion sets its transform, and the faces stay untouched. */}
                   <motion.div
-                    className="relative h-full w-full [transform-style:preserve-3d]"
+                    className="relative h-full w-full"
+                    style={{ transformStyle: "preserve-3d" }}
                     animate={{ rotateY: isRevealed ? 180 : 0 }}
                     transition={{ duration: 0.5, ease: FLIP_EASE }}
                   >
-                    <span className="absolute inset-0 flex items-center justify-center rounded-2xl border border-white/15 bg-gradient-to-br from-[#c9f7e3]/25 to-[#cfeaff]/10 text-white/70 [backface-visibility:hidden]">
+                    {/* Front face: shows the sparkle. */}
+                    <span
+                      className="absolute inset-0 flex items-center justify-center rounded-2xl border border-white/15 bg-gradient-to-br from-[#c9f7e3]/25 to-[#cfeaff]/10 text-white/70"
+                      style={HIDDEN_BACK}
+                    >
                       <Sparkles className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <motion.span
-                      animate={isMatched ? { scale: [1, 1.12, 1] } : { scale: 1 }}
-                      transition={{ duration: 0.5 }}
-                      className={`absolute inset-0 flex items-center justify-center rounded-2xl border text-[#f5eefc] [backface-visibility:hidden] [transform:rotateY(180deg)] ${
+
+                    {/* Back face: the symbol. Pre-rotated, so it's correct once the wrapper turns. */}
+                    <span
+                      className={`absolute inset-0 flex items-center justify-center rounded-2xl border text-[#f5eefc] ${
                         isMatched ? "border-[#b5f5da]/60 bg-[#b5f5da]/20" : "border-white/20 bg-white/10"
                       }`}
+                      style={{ ...HIDDEN_BACK, transform: "rotateY(180deg)" }}
                     >
-                      <card.Icon className="h-7 w-7 sm:h-9 sm:w-9" aria-hidden="true" />
-                    </motion.span>
+                      <motion.span
+                        className="flex h-full w-full items-center justify-center"
+                        animate={isMatched ? { scale: [1, 1.12, 1] } : { scale: 1 }}
+                        transition={{ duration: 0.5 }}
+                      >
+                        <card.Icon className="h-7 w-7 sm:h-9 sm:w-9" aria-hidden="true" />
+                      </motion.span>
+                    </span>
                   </motion.div>
-                </motion.button>
+                </button>
               );
             })}
       </div>

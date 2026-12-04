@@ -1,4 +1,4 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createPost } from "@/lib/community/communityRepository";
 import { createPostSchema } from "@/lib/community/postSchema";
@@ -31,15 +31,21 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: image.message }, { status: 400 });
   }
 
+  // Anything other than "private" is treated as public, so a bad value can't make a post private by accident.
+  const visibility = (json as { visibility?: unknown }).visibility === "private" ? "private" : "public";
+
   const id = await createPost(viewer.id, {
     kind: parsed.data.kind,
     body: parsed.data.body,
     imageData: image.value,
+    visibility,
   });
   if (!id) {
     return NextResponse.json({ error: "Choose your community name before sharing." }, { status: 403 });
   }
 
-  notifyFollowersOfPost(viewer.id);
-  return NextResponse.json({ id }, { status: 201 });
+  // Only public posts email followers. Private posts stay within the circle.
+  if (visibility === "public") notifyFollowersOfPost(viewer.id);
+
+  return NextResponse.json({ id, visibility }, { status: 201 });
 }

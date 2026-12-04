@@ -1,6 +1,6 @@
 "use client";
 
-import { Brush } from "lucide-react";
+import { Brush, Globe, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { DrawingPad } from "@/components/draw/DrawingPad";
@@ -14,6 +14,18 @@ const KIND_LABELS: Record<PostKind, string> = {
   reflection: "Reflection",
 };
 
+type Visibility = "public" | "private";
+
+const VISIBILITY_OPTIONS: readonly {
+  readonly value: Visibility;
+  readonly label: string;
+  readonly hint: string;
+  readonly Icon: typeof Globe;
+}[] = [
+  { value: "public", label: "Public", hint: "Every member can see this.", Icon: Globe },
+  { value: "private", label: "Private", hint: "Only you and your followers.", Icon: Lock },
+];
+
 interface NewPostFormProps {
   readonly displayName: string;
 }
@@ -21,6 +33,7 @@ interface NewPostFormProps {
 export function NewPostForm({ displayName }: NewPostFormProps) {
   const router = useRouter();
   const [kind, setKind] = useState<PostKind>("thought");
+  const [visibility, setVisibility] = useState<Visibility>("public");
   const [body, setBody] = useState("");
   const [image, setImage] = useState<string | null>(null);
   const [drawing, setDrawing] = useState(false);
@@ -36,7 +49,7 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
       const response = await fetch("/api/community/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, body, imageData: image }),
+        body: JSON.stringify({ kind, body, imageData: image, visibility }),
       });
       const data = (await response.json()) as { error?: string };
 
@@ -47,7 +60,10 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
 
       setBody("");
       setImage(null);
-      setMessage({ tone: "ok", text: "Shared. Thank you for opening your heart here." });
+      setMessage({
+        tone: "ok",
+        text: visibility === "private" ? "Shared privately with your followers." : "Shared. Thank you for opening your heart here.",
+      });
       router.refresh();
     } catch {
       setMessage({ tone: "error", text: "Something went wrong. Please try again." });
@@ -57,6 +73,7 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
   }
 
   const remaining = MAX_POST_LENGTH - body.length;
+  const current = VISIBILITY_OPTIONS.find((option) => option.value === visibility);
 
   return (
     <>
@@ -87,6 +104,29 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
               {KIND_LABELS[option]}
             </button>
           ))}
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Who can see this">
+            {VISIBILITY_OPTIONS.map(({ value, label, Icon }) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={visibility === value}
+                onClick={() => setVisibility(value)}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition ${
+                  visibility === value
+                    ? "bg-[#b5f5da]/20 text-[#b5f5da] ring-1 ring-[#b5f5da]/50"
+                    : "border border-white/20 text-white/75 hover:bg-white/10"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+          {current ? <p className="text-xs text-white/45">{current.hint}</p> : null}
         </div>
 
         <label className="block">

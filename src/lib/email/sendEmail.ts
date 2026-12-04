@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { createTransport, type Transporter } from "nodemailer";
 
 const HTML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -20,16 +20,16 @@ export class EmailError extends Error {
   }
 }
 
-let transporter: nodemailer.Transporter | null = null;
+let transporter: Transporter | null = null;
 
-function getTransporter(): nodemailer.Transporter {
+function getTransporter(): Transporter {
   if (!transporter) {
     const host = process.env.SMTP_HOST;
     const user = process.env.SMTP_USER;
     const pass = process.env.SMTP_PASS;
     if (!host || !user || !pass) throw new EmailError("Email is not configured.");
 
-    transporter = nodemailer.createTransport({
+    transporter = createTransport({
       host,
       port: Number(process.env.SMTP_PORT ?? 587),
       secure: false,
@@ -46,7 +46,7 @@ function safeReason(error: unknown): string {
   return message.replace(/[^\s@<>]+@[^\s@<>]+/g, "[email]").slice(0, 240);
 }
 
-/** Sends one email over SMTP. Logs the reason on failure (with no recipient addresses). */
+/** Sends one email over SMTP. Logs the reason on failure, with no recipient addresses. */
 export async function sendEmail(to: string, subject: string, html: string, text: string): Promise<void> {
   const from = process.env.EMAIL_FROM;
   if (!from) {

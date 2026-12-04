@@ -1,11 +1,13 @@
 import { getSql } from "@/lib/db";
-import type { CreatePostInput, PostKind, ReportReason } from "./postSchema";
+import type { PostKind, ReportReason } from "./postSchema";
 import type { Viewer } from "./viewer";
 
 /** A post is hidden automatically once this many different members have reported it. */
 export const REPORT_HIDE_THRESHOLD = 3;
 
 const FEED_LIMIT = 50;
+
+export type PostVisibility = "public" | "private";
 
 export interface FeedComment {
   readonly id: string;
@@ -21,6 +23,7 @@ export interface FeedComment {
 export interface FeedPost {
   readonly id: string;
   readonly kind: PostKind;
+  readonly visibility: PostVisibility;
   readonly body: string;
   readonly imageUrl: string | null;
   readonly displayName: string;
@@ -38,6 +41,7 @@ export interface FeedPost {
 interface PostRow {
   id: string;
   kind: PostKind;
+  visibility: PostVisibility;
   body: string;
   image_url: string | null;
   display_name: string;
@@ -66,6 +70,52 @@ function canModify(authorId: string, viewer: Viewer | null): boolean {
 
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
+}
+
+/**
+ * Whether a viewer may see a post. Public posts follow the author's account privacy.
+ * Private posts are visible to the author and to accepted followers only.
+ * Every feed, like, comment, and report action checks this on the server.
+ */
+export async function canSeePost(postId: string, viewerId: string | null): Promise<boolean> {
+  const sql = getSql();
+  const rows = (await sql`
+    SELECT 1 AS ok
+    FROM posts p
+    JOIN users u ON u.id = p.user_id
+    WHERE p.id = ${postId}::uuid
+      AND p.status = 'visible'
+      AND (
+        (
+          p.visibility = 'public'
+          AND (
+            u.is_private = false
+            OR p.user_id = ${viewerId}::uuid
+            OR EXISTS (
+              SELECT 1 FROM follows f
+              WHERE f.follower_id = ${viewerId}::uuid
+                AND f.followee_id = p.user_id
+                AND f.status = 'accepted'
+            )
+          )
+        )
+        OR (
+          p.visibility = 'private'
+          AND (
+            p.user_id = ${viewerId}::uuid
+            OR EXISTS (
+              SELECT 1 FROM follows f
+              WHERE f.follower_id = ${viewerId}::uuid
+                AND f.followee_id = p.user_id
+                AND f.status = 'accepted'
+            )
+          )
+        )
+      )
+    LIMIT 1
+  `) as { ok: number }[];
+
+  return rows.length > 0;
 }
 
 /** Returns the member's chosen name, or null if they haven't chosen one yet. */
@@ -100,7 +150,7 @@ export async function setMemberName(userId: string, name: string): Promise<SetNa
 }
 
 /**
- * Returns the latest visible posts with likes, comments, and permissions for this viewer.
+ * Returns the latest posts the viewer may see, with likes, comments, and permissions.
  * Names come from the member's saved name. Legacy posts without a member name keep their stored name.
  */
 export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[]> {
@@ -111,6 +161,7 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
     SELECT
       p.id,
       p.kind,
+      p.visibility,
       p.body,
       COALESCE(p.image_data, p.image_url) AS image_url,
       COALESCE(u.display_name, p.display_name) AS display_name,
@@ -123,15 +174,32 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
       ) AS liked_by_me
     FROM posts p
     JOIN users u ON u.id = p.user_id
-        WHERE p.status = 'visible'
+    WHERE p.status = 'visible'
       AND (
-        u.is_private = false
-        OR p.user_id = ${viewerId}::uuid
-        OR EXISTS (
-          SELECT 1 FROM follows f
-          WHERE f.follower_id = ${viewerId}::uuid
-            AND f.followee_id = p.user_id
-            AND f.status = 'accepted'
+        (
+          p.visibility = 'public'
+          AND (
+            u.is_private = false
+            OR p.user_id = ${viewerId}::uuid
+            OR EXISTS (
+              SELECT 1 FROM follows f
+              WHERE f.follower_id = ${viewerId}::uuid
+                AND f.followee_id = p.user_id
+                AND f.status = 'accepted'
+            )
+          )
+        )
+        OR (
+          p.visibility = 'private'
+          AND (
+            p.user_id = ${viewerId}::uuid
+            OR EXISTS (
+              SELECT 1 FROM follows f
+              WHERE f.follower_id = ${viewerId}::uuid
+                AND f.followee_id = p.user_id
+                AND f.status = 'accepted'
+            )
+          )
         )
       )
     ORDER BY p.created_at DESC
@@ -140,6 +208,7 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
 
   if (posts.length === 0) return [];
 
+  const postIds = posts.map((row) => row.id);
   const comments = (await sql`
     SELECT
       c.id,
@@ -150,16 +219,14 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
       u.full_name AS real_name
     FROM comments c
     JOIN users u ON u.id = c.user_id
-    WHERE c.post_id IN (
-      SELECT id FROM posts WHERE status = 'visible' ORDER BY created_at DESC LIMIT ${FEED_LIMIT}
-    )
+    WHERE c.post_id = ANY(${postIds}::uuid[])
     ORDER BY c.created_at ASC
   `) as CommentRow[];
 
   const commentsByPost = new Map<string, FeedComment[]>();
   for (const row of comments) {
     const list = commentsByPost.get(row.post_id) ?? [];
-      list.push({
+    list.push({
       id: row.id,
       displayName: row.display_name,
       body: row.body,
@@ -174,6 +241,7 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
     id: row.id,
     authorId: row.author_id,
     kind: row.kind,
+    visibility: row.visibility,
     body: row.body,
     imageUrl: row.image_url,
     displayName: row.display_name,
@@ -190,12 +258,13 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
 /** Creates a post using the member's saved name. Returns null if the member hasn't chosen one. */
 export async function createPost(
   userId: string,
-  input: { kind: PostKind; body: string; imageData: string | null },
+  input: { kind: PostKind; body: string; imageData: string | null; visibility: PostVisibility },
 ): Promise<string | null> {
   const sql = getSql();
   const rows = (await sql`
-    INSERT INTO posts (user_id, display_name, kind, body, image_data)
-    SELECT u.id, u.display_name, ${input.kind}::text, ${input.body}::text, ${input.imageData}::text
+    INSERT INTO posts (user_id, display_name, kind, body, image_data, visibility)
+    SELECT u.id, u.display_name, ${input.kind}::text, ${input.body}::text, ${input.imageData}::text,
+      ${input.visibility}::text
     FROM users u
     WHERE u.id = ${userId}::uuid AND u.display_name IS NOT NULL
     RETURNING id
@@ -217,8 +286,16 @@ export async function deletePost(postId: string, viewer: Viewer): Promise<boolea
   return rows.length > 0;
 }
 
-/** Likes or unlikes a post for this member. Returns the new state and count. */
-export async function toggleLike(postId: string, userId: string): Promise<{ liked: boolean; likeCount: number }> {
+/**
+ * Likes or unlikes a post for this member. Returns null if the viewer can't see the post,
+ * so a hidden post can't be liked by someone who knows its ID.
+ */
+export async function toggleLike(
+  postId: string,
+  userId: string,
+): Promise<{ liked: boolean; likeCount: number } | null> {
+  if (!(await canSeePost(postId, userId))) return null;
+
   const sql = getSql();
 
   const removed = (await sql`
@@ -231,8 +308,7 @@ export async function toggleLike(postId: string, userId: string): Promise<{ like
   if (removed.length === 0) {
     const added = (await sql`
       INSERT INTO post_likes (post_id, user_id)
-      SELECT p.id, ${userId}::uuid FROM posts p
-      WHERE p.id = ${postId}::uuid AND p.status = 'visible'
+      VALUES (${postId}::uuid, ${userId}::uuid)
       ON CONFLICT (post_id, user_id) DO NOTHING
       RETURNING post_id
     `) as { post_id: string }[];
@@ -246,15 +322,19 @@ export async function toggleLike(postId: string, userId: string): Promise<{ like
   return { liked, likeCount: counted.likes };
 }
 
-/** Adds a comment using the member's saved name. */
+/**
+ * Adds a comment using the member's saved name. Only visible posts can be commented on.
+ */
 export async function createComment(postId: string, userId: string, body: string): Promise<CommentResult> {
+  if (!(await canSeePost(postId, userId))) return { status: "unavailable" };
+
   const sql = getSql();
   const rows = (await sql`
     INSERT INTO comments (post_id, user_id, display_name, body)
     SELECT p.id, u.id, u.display_name, ${body}::text
     FROM posts p
     JOIN users u ON u.id = ${userId}::uuid
-    WHERE p.id = ${postId}::uuid AND p.status = 'visible' AND u.display_name IS NOT NULL
+    WHERE p.id = ${postId}::uuid AND u.display_name IS NOT NULL
     RETURNING id
   `) as { id: string }[];
 
@@ -279,9 +359,11 @@ export async function deleteComment(commentId: string, viewer: Viewer): Promise<
 
 /**
  * Records a report once per member and hides the post when the threshold is reached.
- * Returns false if the report was already recorded, the post doesn't exist, or the member reported their own post.
+ * Returns false if the viewer can't see the post, already reported it, or wrote it.
  */
 export async function reportPost(postId: string, reporterId: string, reason: ReportReason): Promise<boolean> {
+  if (!(await canSeePost(postId, reporterId))) return false;
+
   const sql = getSql();
   const rows = (await sql`
     WITH inserted AS (
