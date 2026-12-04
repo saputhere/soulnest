@@ -1,0 +1,133 @@
+import { getSql } from "@/lib/db";
+import { DELIVERY_DELAY_HOURS, type Letter, type Stationery } from "./slowMailRules";
+
+export type SendOutcome = "sent" | "in_transit" | "not_connected";
+
+interface LetterRow {
+  id: string;
+  sender_id: string;
+  body: string | null;
+  image_data: string | null;
+  stationery: Stationery;
+  sent_at: string;
+  deliver_at: string;
+  read_at: string | null;
+  delivered: boolean;
+}
+
+/** True when the two members are pen pals. Contacts are stored in both directions, so one check is enough. */
+export async function isPenPal(userId: string, partnerId: string): Promise<boolean> {
+  const sql = getSql();
+  const rows = (await sql`
+    SELECT 1 AS ok FROM pen_pal_contacts
+    WHERE owner_id = ${userId}::uuid AND friend_id = ${partnerId}::uuid
+    LIMIT 1
+  `) as { ok: number }[];
+  return rows.length > 0;
+}
+
+/**
+ * Letters between the viewer and one pen pal, newest first. The body of a letter from the partner is
+ * returned only after it has been delivered, so a sealed letter never reaches the browser early.
+ */
+export async function listLetters(userId: string, partnerId: string): Promise<Letter[]> {
+  const sql = getSql();
+  const rows = (await sql`
+    SELECT
+      m.id,
+      m.sender_id,
+      m.stationery,
+      m.sent_at::text,
+      m.deliver_at::text,
+      m.read_at::text,
+      (m.deliver_at <= now()) AS delivered,
+      CASE WHEN m.sender_id = ${userId}::uuid OR m.deliver_at <= now() THEN m.body ELSE NULL END AS body,
+      CASE WHEN m.sender_id = ${userId}::uuid OR m.deliver_at <= now() THEN m.image_data ELSE NULL END AS image_data
+    FROM pen_pal_mail m
+    WHERE (m.sender_id = ${userId}::uuid AND m.recipient_id = ${partnerId}::uuid)
+       OR (m.sender_id = ${partnerId}::uuid AND m.recipient_id = ${userId}::uuid)
+    ORDER BY m.sent_at DESC
+    LIMIT 100
+  `) as LetterRow[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    mine: row.sender_id === userId,
+    delivered: row.delivered,
+    sentAt: row.sent_at,
+    deliverAt: row.deliver_at,
+    readAt: row.read_at,
+    stationery: row.stationery,
+    body: row.body,
+    imageData: row.image_data,
+  }));
+}
+
+/**
+ * Sends a letter. Refused if the two aren't pen pals, or if the sender already has a letter
+ * on its way to this person. The check and insert happen in one statement.
+ */
+export async function sendLetter(
+  senderId: string,
+  recipientId: string,
+  body: string,
+  imageData: string | null,
+  stationery: Stationery,
+): Promise<SendOutcome> {
+  const sql = getSql();
+  const rows = (await sql`
+    INSERT INTO pen_pal_mail (sender_id, recipient_id, body, image_data, stationery, deliver_at)
+    SELECT ${senderId}::uuid, ${recipientId}::uuid, ${body}::text, ${imageData}::text, ${stationery}::text,
+      now() + make_interval(hours => ${DELIVERY_DELAY_HOURS}::int)
+    WHERE EXISTS (
+      SELECT 1 FROM pen_pal_contacts c
+      WHERE c.owner_id = ${senderId}::uuid AND c.friend_id = ${recipientId}::uuid
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM pen_pal_mail m
+      WHERE m.sender_id = ${senderId}::uuid
+        AND m.recipient_id = ${recipientId}::uuid
+        AND m.deliver_at > now()
+    )
+    RETURNING id
+  `) as { id: string }[];
+
+  if (rows.length > 0) return "sent";
+  return (await isPenPal(senderId, recipientId)) ? "in_transit" : "not_connected";
+}
+
+/** Marks an arrived letter as read. Only the recipient can do this, and only after delivery. */
+export async function markLetterRead(recipientId: string, letterId: string): Promise<boolean> {
+  const sql = getSql();
+  const rows = (await sql`
+    UPDATE pen_pal_mail
+    SET read_at = now()
+    WHERE id = ${letterId}::uuid
+      AND recipient_id = ${recipientId}::uuid
+      AND deliver_at <= now()
+      AND read_at IS NULL
+    RETURNING id
+  `) as { id: string }[];
+  return rows.length > 0;
+}
+
+/** Delivered, unread letters grouped by sender. Used by the notification bell. */
+export async function unreadLetterSummaries(
+  userId: string,
+): Promise<{ partnerId: string; name: string; count: number; lastAt: string }[]> {
+  const sql = getSql();
+  const rows = (await sql`
+    SELECT m.sender_id AS partner_id,
+      COALESCE(u.display_name, 'Member') AS name,
+      count(*)::int AS count,
+      max(m.deliver_at)::text AS last_at
+    FROM pen_pal_mail m
+    JOIN users u ON u.id = m.sender_id
+    WHERE m.recipient_id = ${userId}::uuid
+      AND m.deliver_at <= now()
+      AND m.read_at IS NULL
+    GROUP BY m.sender_id, u.display_name
+  `) as { partner_id: string; name: string; count: number; last_at: string }[];
+
+  return rows.map((row) => ({ partnerId: row.partner_id, name: row.name, count: row.count, lastAt: row.last_at }));
+}

@@ -42,3 +42,5 @@ create-community-tables.mjs
 
 # Local folders not part of the project
 parteon items/
+
+soulnest-social-skill.md

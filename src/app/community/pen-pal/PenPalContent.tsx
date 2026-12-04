@@ -1,4 +1,5 @@
 import { Lock, Mail, MapPin, Phone, Search, Users } from "lucide-react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { LiveRefresh } from "@/components/live/LiveRefresh";
@@ -62,8 +63,14 @@ function ContactCard({ contact }: { readonly contact: PenContact }) {
           {contact.name.charAt(0).toUpperCase()}
         </span>
         <div className="min-w-0 text-sm font-semibold">
-          <MessageAction partnerId={contact.id} name={contact.name} approved />
-          <p className="text-xs font-normal text-white/45">Pen pal</p>
+          <Link
+            href={`/community/pen-pal/${contact.id}`}
+            className="inline-flex min-w-0 items-center gap-1.5 text-white hover:text-[#b5f5da]"
+          >
+            <span className="truncate">{contact.name}</span>
+            <Mail className="h-4 w-4 shrink-0 text-[#ffd29a]" aria-hidden="true" />
+          </Link>
+          <p className="text-xs font-normal text-white/45">Pen pal · Write slow letters</p>
         </div>
       </div>
 

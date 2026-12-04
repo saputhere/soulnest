@@ -1,5 +1,6 @@
 import { getSql } from "@/lib/db";
 import { listIncomingPenRequests, type IncomingPenRequest } from "@/lib/penpal/penPalContactsRepository";
+import { unreadLetterSummaries } from "@/lib/penpal/slowMailRepository";
 import { listIncomingRequests, type IncomingRequest } from "@/lib/social/socialRepository";
 
 export interface UnreadThread {
@@ -18,6 +19,7 @@ export interface NotificationSummary {
   readonly badge: number;
 }
 
+/** Direct messages received since the member last opened the bell. */
 async function unreadMessages(userId: string): Promise<UnreadThread[]> {
   const sql = getSql();
   const rows = (await sql`
@@ -42,28 +44,15 @@ async function unreadMessages(userId: string): Promise<UnreadThread[]> {
   }));
 }
 
+/** Letters that have arrived and haven't been opened. Clears only when the letter is read. */
 async function unreadLetters(userId: string): Promise<UnreadThread[]> {
-  const sql = getSql();
-  const rows = (await sql`
-    SELECT pl.sender_id AS partner_id,
-      COALESCE(u.display_name, 'Member') AS name,
-      count(*)::int AS count,
-      max(pl.created_at)::text AS last_at
-    FROM pen_pal_letters pl
-    JOIN pen_pal_links pk ON pk.pen_pal_id = pl.pen_pal_id AND pk.user_id = ${userId}::uuid
-    JOIN users u ON u.id = pl.sender_id
-    JOIN users me ON me.id = ${userId}::uuid
-    WHERE pl.sender_id <> ${userId}::uuid
-      AND pl.created_at > COALESCE(me.notifications_seen_at, 'epoch'::timestamptz)
-    GROUP BY pl.sender_id, u.display_name
-  `) as { partner_id: string; name: string; count: number; last_at: string }[];
-
+  const rows = await unreadLetterSummaries(userId);
   return rows.map((row) => ({
-    partnerId: row.partner_id,
+    partnerId: row.partnerId,
     name: row.name,
     count: row.count,
     kind: "letter" as const,
-    lastAt: row.last_at,
+    lastAt: row.lastAt,
   }));
 }
 
@@ -86,7 +75,7 @@ export async function getNotificationSummary(userId: string): Promise<Notificati
   };
 }
 
-/** Clears the unread state. Pending requests stay until they're answered. */
+/** Clears the message unread state. Pending requests and unread letters stay until answered or opened. */
 export async function markNotificationsSeen(userId: string): Promise<void> {
   const sql = getSql();
   await sql`UPDATE users SET notifications_seen_at = now() WHERE id = ${userId}::uuid`;

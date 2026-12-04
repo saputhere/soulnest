@@ -7,8 +7,8 @@ import { useState, useTransition, type ReactNode } from "react";
 import { markNotificationsSeenAction } from "@/app/community/notifications/actions";
 import { respondPenPalRequestAction } from "@/app/community/penpal/actions";
 import { respondToRequestAction } from "@/app/community/social/actions";
-import type { NotificationSummary } from "@/lib/social/notificationRepository";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
+import type { NotificationSummary } from "@/lib/social/notificationRepository";
 
 const OK = BTN_PRIMARY;
 const NO = BTN_SECONDARY;
@@ -25,25 +25,32 @@ function Section({ title, children }: { readonly title: string; readonly childre
 export function NotificationBell({ summary }: { readonly summary: NotificationSummary }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [seen, setSeen] = useState(false);
+  const [messagesSeen, setMessagesSeen] = useState(false);
   const [pending, start] = useTransition();
   const [note, setNote] = useState<string | null>(null);
 
-  const unreadTotal = seen ? 0 : summary.unread.reduce((sum, thread) => sum + thread.count, 0);
+  // Messages clear when the bell is opened. Letters clear only when the letter itself is opened.
+  const messageUnread = summary.unread
+    .filter((thread) => thread.kind === "message")
+    .reduce((sum, thread) => sum + thread.count, 0);
+  const letterUnread = summary.unread
+    .filter((thread) => thread.kind === "letter")
+    .reduce((sum, thread) => sum + thread.count, 0);
+  const unreadTotal = (messagesSeen ? 0 : messageUnread) + letterUnread;
   const badge = summary.followRequests.length + summary.penRequests.length + unreadTotal;
+
   const isEmpty =
     summary.followRequests.length === 0 && summary.penRequests.length === 0 && summary.unread.length === 0;
 
   function toggle(): void {
     if (open) {
       setOpen(false);
-      // Refresh on close so the server-side unread state catches up.
-      if (seen) router.refresh();
+      if (messagesSeen) router.refresh();
       return;
     }
     setOpen(true);
-    if (!seen) {
-      setSeen(true);
+    if (!messagesSeen && messageUnread > 0) {
+      setMessagesSeen(true);
       void markNotificationsSeenAction();
     }
   }
@@ -83,12 +90,7 @@ export function NotificationBell({ summary }: { readonly summary: NotificationSu
 
       {open ? (
         <>
-          <button
-            type="button"
-            aria-label="Close notifications"
-            onClick={toggle}
-            className="fixed inset-0 z-40 cursor-default"
-          />
+          <button type="button" aria-label="Close notifications" onClick={toggle} className="fixed inset-0 z-40 cursor-default" />
           <div
             role="dialog"
             aria-label="Notifications"
@@ -151,22 +153,26 @@ export function NotificationBell({ summary }: { readonly summary: NotificationSu
             ) : null}
 
             {summary.unread.length > 0 ? (
-              <Section title="New messages">
+              <Section title="New">
                 {summary.unread.map((thread) => (
                   <Link
                     key={`${thread.kind}-${thread.partnerId}`}
-                    href={thread.kind === "letter" ? "/community/pen-pal" : `/community/messages/${thread.partnerId}`}
+                    href={
+                      thread.kind === "letter"
+                        ? `/community/pen-pal/${thread.partnerId}`
+                        : `/community/messages/${thread.partnerId}`
+                    }
                     onClick={() => setOpen(false)}
                     className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-3 py-2.5 transition hover:bg-white/[0.08]"
                   >
                     <span className="flex min-w-0 items-center gap-2 text-sm text-white/85">
                       {thread.kind === "letter" ? (
-                        <Mail className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
+                        <Mail className="h-4 w-4 shrink-0 text-[#ffd29a]" aria-hidden="true" />
                       ) : (
                         <MessageCircle className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
                       )}
                       <span className="truncate">
-                        {thread.kind === "letter" ? "New letter from" : "New message from"} {thread.name}
+                        {thread.kind === "letter" ? "A letter from" : "New message from"} {thread.name}
                       </span>
                     </span>
                     <span className="shrink-0 rounded-full bg-[#ffb8d6] px-2 py-0.5 text-[10px] font-semibold text-[#2a1f4a]">
