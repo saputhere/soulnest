@@ -107,6 +107,11 @@ export function NotificationBell({ summary }: { readonly summary: NotificationSu
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
+                        {letterUnread > 0 ? (
+              <p className="rounded-xl bg-[#ffd29a]/10 px-3 py-2 text-sm text-[#ffe6bd]">
+                You have {letterUnread} {letterUnread === 1 ? "letter" : "letters"} in your letter box.
+              </p>
+            ) : null}
 
             {summary.followRequests.length > 0 ? (
               <Section title="Follow requests">
@@ -172,7 +177,9 @@ export function NotificationBell({ summary }: { readonly summary: NotificationSu
                         <MessageCircle className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
                       )}
                       <span className="truncate">
-                        {thread.kind === "letter" ? "A letter from" : "New message from"} {thread.name}
+                        {thread.kind === "letter"
+                          ? `You have ${thread.count} ${thread.count === 1 ? "letter" : "letters"} from ${thread.name}`
+                          : `New message from ${thread.name}`}
                       </span>
                     </span>
                     <span className="shrink-0 rounded-full bg-[#ffb8d6] px-2 py-0.5 text-[10px] font-semibold text-[#2a1f4a]">

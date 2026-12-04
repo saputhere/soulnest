@@ -131,3 +131,21 @@ export async function unreadLetterSummaries(
 
   return rows.map((row) => ({ partnerId: row.partner_id, name: row.name, count: row.count, lastAt: row.last_at }));
 }
+
+/** Per pen pal: how many arrived letters are unread, and whether a letter from me is on its way. */
+export async function penPalOfficeSummary(userId: string): Promise<Map<string, { unread: number; awaiting: boolean }>> {
+  const sql = getSql();
+  const rows = (await sql`
+    SELECT
+      CASE WHEN m.sender_id = ${userId}::uuid THEN m.recipient_id ELSE m.sender_id END AS partner_id,
+      count(*) FILTER (
+        WHERE m.recipient_id = ${userId}::uuid AND m.deliver_at <= now() AND m.read_at IS NULL
+      )::int AS unread,
+      bool_or(m.sender_id = ${userId}::uuid AND m.deliver_at > now()) AS awaiting
+    FROM pen_pal_mail m
+    WHERE m.sender_id = ${userId}::uuid OR m.recipient_id = ${userId}::uuid
+    GROUP BY 1
+  `) as { partner_id: string; unread: number; awaiting: boolean }[];
+
+  return new Map(rows.map((row) => [row.partner_id, { unread: row.unread, awaiting: row.awaiting ?? false }]));
+}

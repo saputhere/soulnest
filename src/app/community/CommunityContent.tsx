@@ -15,6 +15,9 @@ import { getMembership } from "@/lib/members/membershipRepository";
 import { getRelationsFor, listPenContacts, type Relations } from "@/lib/penpal/penPalContactsRepository";
 import { listFollowers, listFollowing } from "@/lib/social/circleRepository";
 import { getSocialSettings, listIncomingRequests } from "@/lib/social/socialRepository";
+import { MembersPanel } from "@/components/social/MembersPanel";
+import { MemberDirectory } from "@/components/social/MemberDirectory";
+import { searchPeople } from "@/lib/social/directoryRepository";
 
 const NO_RELATIONS: Relations = { follow: "none", pen: "none" };
 
@@ -68,6 +71,8 @@ export async function CommunityContent() {
     listFollowing(viewer.id),
     listPenContacts(viewer.id),
   ]);
+  const people = await searchPeople(viewer.id, "");
+  const directoryRelations = await getRelationsFor(viewer.id, people.map((person) => person.id));
   const penPals = penContacts.map((contact) => ({ id: contact.id, name: contact.name }));
 
   return (
@@ -81,7 +86,9 @@ export async function CommunityContent() {
 
       <section className="mx-auto w-full max-w-[640px] min-w-0 space-y-5">
         {displayName ? <NewPostForm displayName={displayName} /> : <NameSetup />}
-
+        <MembersPanel count={people.length}>
+          <MemberDirectory people={people} relations={directoryRelations} />
+        </MembersPanel>
         {posts.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center">
             <p className="font-serif text-xl text-white/80">The space is quiet for now.</p>
