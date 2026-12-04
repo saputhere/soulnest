@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { AuthDialog } from "@/components/auth/AuthDialog";
+import { LaneDrive } from "@/components/games/LaneDrive";
 import { MemoryGame } from "@/components/games/MemoryGame";
 import { QuizGame } from "@/components/games/QuizGame";
 import { getViewer } from "@/lib/community/viewer";
@@ -38,6 +39,10 @@ export async function GameContent({ params, searchParams }: GameContentProps) {
 
   if (game.kind === "memory") {
     return <MemoryGame key={runKey} best={best} />;
+  }
+
+  if (game.kind === "drive") {
+    return <LaneDrive key={runKey} best={best} />;
   }
 
   if (!isQuizGame(game.id)) notFound();

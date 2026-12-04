@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Flower2, Handshake, Puzzle, Sparkles, Star, type LucideIcon } from "lucide-react";
+import { Car, Flower2, Handshake, Puzzle, Sparkles, Star, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { GameInfo } from "@/lib/games/gameCatalog";
 import { containerVariants, itemVariants } from "./PlayKit";
@@ -10,12 +10,14 @@ const ICON: Record<string, LucideIcon> = {
   "memory-garden": Flower2,
   "brain-spark": Sparkles,
   "pattern-puzzles": Puzzle,
+  "lane-drive": Car,
 };
 
 const TONE: Record<string, string> = {
   "memory-garden": "from-[#c9f7e3]/30 to-[#cfeaff]/5",
   "brain-spark": "from-[#fff3b8]/30 to-[#ffd1e5]/5",
   "pattern-puzzles": "from-[#e3d7ff]/30 to-[#cfeaff]/5",
+  "lane-drive": "from-[#ffd29a]/30 to-[#ffb8d6]/5",
 };
 
 interface GameTilesProps {
@@ -25,7 +27,12 @@ interface GameTilesProps {
 
 export function GameTiles({ games, bests }: GameTilesProps) {
   return (
-    <motion.ul variants={containerVariants} initial="hidden" animate="show" className="mt-10 grid gap-5 sm:grid-cols-3">
+    <motion.ul
+      variants={containerVariants}
+      initial="hidden"
+      animate="show"
+      className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
+    >
       {games.map((game) => {
         const Icon = ICON[game.id] ?? Sparkles;
         const best = bests[game.id];
@@ -56,7 +63,7 @@ export function GameTiles({ games, bests }: GameTilesProps) {
         );
       })}
 
-      <motion.li variants={itemVariants} whileHover={{ y: -6 }} className="h-full sm:col-span-3">
+      <motion.li variants={itemVariants} whileHover={{ y: -6 }} className="h-full sm:col-span-2 lg:col-span-4">
         <Link
           href="/play/team"
           className="group flex flex-col items-start gap-4 overflow-hidden rounded-3xl border border-[#b5f5da]/25 bg-gradient-to-r from-[#b5f5da]/10 via-[#cfeaff]/5 to-[#ffd1e5]/10 p-6 shadow-xl transition hover:border-[#b5f5da]/45 sm:flex-row sm:items-center sm:justify-between sm:p-7"
