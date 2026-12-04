@@ -24,6 +24,7 @@ export async function sendLetterAction(input: {
   body: string;
   imageData: string | null;
   stationery: string;
+  stamp: string;
 }): Promise<MailResult> {
   const access = await requireSignedIn();
   if (!access.ok) return fail(access.error);
