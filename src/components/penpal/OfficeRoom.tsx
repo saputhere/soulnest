@@ -352,7 +352,7 @@ export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, childre
       {/* Pen pal card: a sidebar on wide screens, a slide-in drawer on smaller ones */}
       <aside
         id="pen-pal-card"
-        className={`absolute bottom-20 right-3 top-20 z-30 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#241a40]/95 shadow-2xl backdrop-blur transition-[transform,visibility] duration-300 min-[1400px]:visible min-[1400px]:bottom-6 min-[1400px]:right-6 min-[1400px]:top-28 min-[1400px]:z-10 min-[1400px]:w-[min(20rem,calc(100vw-3rem))] min-[1400px]:translate-x-0 min-[1400px]:bg-[#241a40]/85 ${
+        className={`absolute bottom-28 right-3 top-24 z-30 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#241a40]/95 shadow-2xl backdrop-blur transition-[transform,visibility] duration-300 min-[1400px]:visible min-[1400px]:bottom-6 min-[1400px]:right-6 min-[1400px]:top-28 min-[1400px]:z-10 min-[1400px]:w-[min(20rem,calc(100vw-3rem))] min-[1400px]:translate-x-0 min-[1400px]:bg-[#241a40]/85 ${
           palsOpen ? "visible translate-x-0" : "invisible translate-x-[calc(100%+1rem)]"
         }`}
       >
@@ -405,14 +405,14 @@ export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, childre
         {children ? <div className="border-t border-white/10 p-4">{children}</div> : null}
       </aside>
 
-      {/* Drawer toggle. Hidden on wide screens, where the card is always visible. */}
+      {/* Drawer toggle, top right level with the Home button. Hidden on wide screens, where the card is always visible. */}
       <button
         type="button"
         onClick={() => setPalsOpen((open) => !open)}
         aria-expanded={palsOpen}
         aria-controls="pen-pal-card"
         aria-label={palsOpen ? "Close pen pals" : unreadTotal > 0 ? `Open pen pals, ${unreadTotal} new letters` : "Open pen pals"}
-        className="absolute bottom-5 right-4 z-40 flex h-12 items-center gap-2 rounded-full border border-white/15 bg-[#241a40]/90 px-4 text-sm font-semibold text-white shadow-xl backdrop-blur transition hover:bg-[#2e2252] focus-visible:outline-2 focus-visible:outline-white min-[1400px]:hidden"
+        className="absolute right-4 top-5 z-40 flex h-12 items-center gap-2 rounded-full border border-white/15 bg-[#241a40]/90 px-4 text-sm font-semibold text-white shadow-xl backdrop-blur transition hover:bg-[#2e2252] focus-visible:outline-2 focus-visible:outline-white sm:right-8 sm:top-8 min-[1400px]:hidden"
       >
         {palsOpen ? (
           <X className="h-4 w-4" aria-hidden="true" />
