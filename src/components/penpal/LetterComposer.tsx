@@ -50,11 +50,26 @@ const SRI_LANKA_OFFSET = "+05:30";
 const HOUR_MS = 60 * 60 * 1000;
 const HIDE_SCROLLBAR = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
-/** The paper is 18 lines wide. Every text row uses one line, so text sits on the rules. */
+/**
+ * The paper is 18 rows wide and 22.5 rows tall (4:5). Each text element starts on a row boundary and
+ * is one row high, so its text sits between two ruled lines.
+ */
 const LINES_ACROSS = 18;
 const row = (lines: number) => `${((lines * 100) / LINES_ACROSS).toFixed(4)}cqw`;
 const ruled = (rule: string) =>
   `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${row(1)} - 1px), ${rule} calc(${row(1)} - 1px), ${rule} ${row(1)})`;
+
+/** Row positions on the paper. Change these in one place to move the layout. */
+const ROW = {
+  date: 0,
+  arrival: 1,
+  greeting: 2,
+  bodyTop: 5,
+  bodyRows: 12,
+  closing: 17,
+  signatureTop: 18,
+  signatureRows: 3,
+} as const;
 
 const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-5 shadow-xl backdrop-blur";
 const LABEL = "text-[11px] uppercase tracking-[0.2em] text-white/50";
@@ -319,7 +334,7 @@ export function LetterComposer({
         <AnimatePresence initial={false}>
           {timing === "scheduled" ? (
             <motion.div
-              key="calendar"
+              key="schedule"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
@@ -342,8 +357,8 @@ export function LetterComposer({
 
         <div className="mt-3 flex min-h-[72px] items-center justify-center rounded-xl bg-[#fff8ef] px-4 py-3">
           {signature ? (
-            <div className="h-12 w-full" style={{ fontSize: "26px" }}>
-              <SignatureView signature={signature} ink="#3b1f3a" className="h-full w-full" />
+            <div className="flex h-12 w-full items-center justify-center" style={{ fontSize: "26px" }}>
+              <SignatureView signature={signature} ink="#3b1f3a" className="h-full max-w-full" />
             </div>
           ) : (
             <p className="text-xs text-[#3b1f3a]/55">No signature on this letter.</p>
@@ -530,7 +545,15 @@ export function LetterComposer({
 
           <p
             className="absolute font-serif italic"
-            style={{ top: row(0), left: "8cqw", right: "26cqw", lineHeight: row(1), fontSize: "2.4cqw", opacity: 0.6 }}
+            style={{
+              top: row(ROW.date),
+              left: "8cqw",
+              right: "26cqw",
+              height: row(1),
+              lineHeight: row(1),
+              fontSize: "2.4cqw",
+              opacity: 0.6,
+            }}
           >
             {today}
           </p>
@@ -538,7 +561,15 @@ export function LetterComposer({
           {arrivalLine ? (
             <p
               className="absolute font-serif italic"
-              style={{ top: row(1), left: "8cqw", right: "26cqw", lineHeight: row(1), fontSize: "2.4cqw", opacity: 0.8 }}
+              style={{
+                top: row(ROW.arrival),
+                left: "8cqw",
+                right: "26cqw",
+                height: row(1),
+                lineHeight: row(1),
+                fontSize: "2.4cqw",
+                opacity: 0.8,
+              }}
             >
               {arrivalLine}
             </p>
@@ -546,7 +577,14 @@ export function LetterComposer({
 
           <p
             className="absolute font-serif"
-            style={{ top: row(2), left: "8cqw", right: "26cqw", lineHeight: row(1), fontSize: "4cqw" }}
+            style={{
+              top: row(ROW.greeting),
+              left: "8cqw",
+              right: "26cqw",
+              height: row(1),
+              lineHeight: row(1),
+              fontSize: "4cqw",
+            }}
           >
             {greeting}
           </p>
@@ -563,20 +601,27 @@ export function LetterComposer({
             placeholder="Write your letter here..."
             className={`absolute resize-none overflow-y-auto bg-transparent font-serif placeholder:opacity-40 focus:outline-none ${HIDE_SCROLLBAR}`}
             style={{
-              top: row(5),
+              top: row(ROW.bodyTop),
               left: "8cqw",
               right: "8cqw",
-              height: row(13.5),
+              height: row(ROW.bodyRows),
               lineHeight: row(1),
               fontSize: "3.9cqw",
               color: paper.ink,
               padding: 0,
+              margin: 0,
+              border: 0,
             }}
           />
 
           <p
-            className="absolute font-serif"
-            style={{ top: row(18.6), right: "8cqw", lineHeight: row(1), fontSize: "4cqw" }}
+            className="absolute right-[8cqw] text-right font-serif"
+            style={{
+              top: row(ROW.closing),
+              height: row(1),
+              lineHeight: row(1),
+              fontSize: "4cqw",
+            }}
           >
             With love,
           </p>
@@ -584,9 +629,15 @@ export function LetterComposer({
           {signature && mode === "private" ? (
             <div
               className="absolute flex items-center justify-end"
-              style={{ top: row(19.4), right: "8cqw", width: "26cqw", height: row(2.6), fontSize: "4.6cqw" }}
+              style={{
+                top: row(ROW.signatureTop),
+                right: "8cqw",
+                width: "34cqw",
+                height: row(ROW.signatureRows),
+                fontSize: "4.6cqw",
+              }}
             >
-              <SignatureView signature={signature} ink={paper.ink} className="h-full w-full text-right" />
+              <SignatureView signature={signature} ink={paper.ink} className="h-full max-w-full" />
             </div>
           ) : null}
 

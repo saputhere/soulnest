@@ -1,6 +1,6 @@
 "use client";
 
-import { Keyboard, PenLine, Upload, Eraser } from "lucide-react";
+import { Eraser, Keyboard, PenLine, Upload } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import { ImageError, prepareImage } from "@/lib/social/compressImage";
@@ -132,8 +132,8 @@ export function SignatureEditor({ saveLabel, onSave, onCancel, busy = false }: S
   }
 
   return (
-    <div className="space-y-4">
-      <div role="tablist" aria-label="Signature method" className="inline-flex rounded-full bg-white/5 p-1">
+    <div className="w-full min-w-0 space-y-4">
+      <div role="tablist" aria-label="Signature method" className="grid grid-cols-3 gap-1 rounded-2xl bg-white/5 p-1">
         {TABS.map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -141,12 +141,12 @@ export function SignatureEditor({ saveLabel, onSave, onCancel, busy = false }: S
             role="tab"
             aria-selected={mode === id}
             onClick={() => setMode(id)}
-            className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-xs font-semibold transition ${
+            className={`flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition ${
               mode === id ? "bg-[#b5f5da]/20 text-[#b5f5da]" : "text-white/65 hover:text-white"
             }`}
           >
-            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-            {label}
+            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{label}</span>
           </button>
         ))}
       </div>
@@ -160,11 +160,11 @@ export function SignatureEditor({ saveLabel, onSave, onCancel, busy = false }: S
               onChange={(event) => setTyped(event.target.value)}
               maxLength={SIGNATURE_TEXT_MAX}
               placeholder="Type your name"
-              className="w-full rounded-xl border border-white/15 bg-[#1e1638]/80 px-4 py-3 text-sm text-white placeholder:text-white/35 focus:border-[#b5f5da]/60 focus:outline-none"
+              className="w-full min-w-0 rounded-xl border border-white/15 bg-[#1e1638]/80 px-4 py-3 text-sm text-white placeholder:text-white/35 focus:border-[#b5f5da]/60 focus:outline-none"
             />
           </label>
-          <div className="flex min-h-[90px] items-center justify-center rounded-2xl bg-[#fff8ef] px-6 py-4">
-            <span className="max-w-full truncate font-serif text-4xl italic text-[#3b1f3a]">
+          <div className="flex min-h-[90px] items-center justify-center overflow-hidden rounded-2xl bg-[#fff8ef] px-4 py-4">
+            <span className="max-w-full truncate font-serif text-3xl italic text-[#3b1f3a]">
               {typed.trim() || "Your name"}
             </span>
           </div>
@@ -188,9 +188,9 @@ export function SignatureEditor({ saveLabel, onSave, onCancel, busy = false }: S
               style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }}
             />
           </div>
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-white/45">Sign with your mouse, finger, or stylus.</p>
-            <button type="button" onClick={clearDrawing} className={BTN_SECONDARY}>
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 text-xs text-white/45">Sign with your mouse, finger, or stylus.</p>
+            <button type="button" onClick={clearDrawing} className={`${BTN_SECONDARY} shrink-0`}>
               <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
               Clear
             </button>
@@ -200,8 +200,12 @@ export function SignatureEditor({ saveLabel, onSave, onCancel, busy = false }: S
 
       {mode === "upload" ? (
         <div className="space-y-3">
-          <label className={`${BTN_SECONDARY} cursor-pointer ${preparing ? "pointer-events-none opacity-50" : ""}`}>
-            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+          <label
+            className={`inline-flex max-w-full cursor-pointer items-center gap-2 whitespace-nowrap ${BTN_SECONDARY} ${
+              preparing ? "pointer-events-none opacity-50" : ""
+            }`}
+          >
+            <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {preparing ? "Preparing..." : "Choose an image"}
             <input
               type="file"
@@ -211,11 +215,17 @@ export function SignatureEditor({ saveLabel, onSave, onCancel, busy = false }: S
               disabled={preparing}
             />
           </label>
-          <p className="text-xs text-white/45">JPG, PNG, or WebP. A photo of your signature on white paper works well.</p>
-          <div className="flex min-h-[90px] items-center justify-center rounded-2xl bg-[#fff8ef] p-4">
+          <p className="text-xs leading-relaxed text-white/45">
+            JPG, PNG, or WebP. A photo of your signature on white paper works well.
+          </p>
+          <div className="flex min-h-[90px] items-center justify-center overflow-hidden rounded-2xl bg-[#fff8ef] p-4">
             {uploaded ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={uploaded} alt="Uploaded signature preview" className="max-h-24 object-contain mix-blend-multiply" />
+              <img
+                src={uploaded}
+                alt="Uploaded signature preview"
+                className="max-h-24 max-w-full object-contain mix-blend-multiply"
+              />
             ) : (
               <span className="text-sm text-[#3b1f3a]/50">No image chosen</span>
             )}
