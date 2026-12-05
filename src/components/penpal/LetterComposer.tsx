@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Brush, Check, Clock, Eraser, Lock, Mail, Send, Undo2, X } from "lucide-react";
+import { Brush, CalendarClock, Check, Clock, Eraser, Lock, Mail, Send, Undo2, X, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
@@ -27,16 +27,35 @@ const INK_STROKE = 3;
 const INK_COLORS = ["#3b1f3a", "#b9a2f5", "#ff9e8a", "#22394f"] as const;
 const SRI_LANKA_OFFSET = "+05:30";
 
+type DeliveryMode = "default" | "scheduled";
+
 function ruledStyle(rule: string): CSSProperties {
   return {
     backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent 39px, ${rule} 39px, ${rule} 40px)`,
   };
 }
 
-/** Today's date in Sri Lanka, as YYYY-MM-DD, for the date picker's minimum. */
+/** Today's date in Sri Lanka, as YYYY-MM-DD, used as the date picker's minimum. */
 function todayInSriLanka(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });
 }
+
+/** Formats a YYYY-MM-DD plus HH:MM pair for display on the letter. */
+function formatPicked(date: string, time: string): string {
+  const instant = new Date(`${date}T${time}:00${SRI_LANKA_OFFSET}`);
+  return instant.toLocaleString("en-GB", {
+    timeZone: "Asia/Colombo",
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+const FIELD =
+  "rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50";
 
 interface LetterComposerProps {
   readonly mode: "private" | "public";
@@ -52,18 +71,10 @@ interface LetterComposerProps {
 }
 
 /**
- * Letter paper with date, greeting, text, and drawing. Private letters can be scheduled for a chosen
- * date and time. The stamp sits in a solid square so the ruled lines never show through it.
+ * Letter paper with a delivery choice at the top. Scheduled letters show the chosen arrival
+ * date on the paper. The stamp is shown at full size, with no dashed edge.
  */
-export function LetterComposer({
-  mode,
-  partnerId,
-  partnerName,
-  blocked,
-  ownedStamps,
-  onDone,
-  onCancel,
-}: LetterComposerProps) {
+export function LetterComposer({ mode, partnerId, partnerName, blocked, ownedStamps, onDone, onCancel }: LetterComposerProps) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -75,6 +86,9 @@ export function LetterComposer({
     ? "first-letter"
     : ((ownedStamps[0] as StampId | undefined) ?? "first-letter");
 
+  const [delivery, setDelivery] = useState<DeliveryMode>("default");
+  const [sendDate, setSendDate] = useState("");
+  const [sendTime, setSendTime] = useState("");
   const [stationery, setStationery] = useState<Stationery>("cream");
   const [stampId, setStampId] = useState<StampId>(defaultStamp);
   const [body, setBody] = useState("");
@@ -82,20 +96,21 @@ export function LetterComposer({
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
   const [hasInk, setHasInk] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
-  const [sendDate, setSendDate] = useState("");
-  const [sendTime, setSendTime] = useState("");
   const [phase, setPhase] = useState<"writing" | "sealing" | "sent">("writing");
   const [note, setNote] = useState<MailResult | null>(null);
 
   const paper = STATIONERY[stationery];
-  const today = new Date().toLocaleDateString("en-GB", {
-    timeZone: "Asia/Colombo",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const isScheduled = mode === "private" && delivery === "scheduled";
+  const scheduledReady = isScheduled && sendDate !== "" && sendTime !== "";
+
+  // The date at the top of the letter: the chosen arrival when scheduled, otherwise today.
+  const letterDate = scheduledReady
+    ? formatPicked(sendDate, sendTime)
+    : new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Colombo", day: "numeric", month: "long", year: "numeric" });
+
   const greeting = mode === "private" ? `Dear ${partnerName ?? "friend"},` : "Dear friends,";
-  const canPost = !blocked && phase === "writing" && (body.trim().length > 0 || hasInk);
+  const canPost =
+    !blocked && phase === "writing" && (body.trim().length > 0 || hasInk) && (!isScheduled || scheduledReady);
 
   function pointOn(event: ReactPointerEvent<HTMLCanvasElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -171,12 +186,12 @@ export function LetterComposer({
   async function post(): Promise<void> {
     setNote(null);
 
-    // A date or time on its own is incomplete, so ask for both or neither.
-    if ((sendDate && !sendTime) || (!sendDate && sendTime)) {
-      setNote({ status: "error", message: "Choose both a date and a time, or leave both empty for the default delay." });
+    if (isScheduled && !scheduledReady) {
+      setNote({ status: "error", message: "Choose both a date and a time for your scheduled letter." });
       return;
     }
-    const deliverAt = mode === "private" && sendDate && sendTime ? `${sendDate}T${sendTime}:00${SRI_LANKA_OFFSET}` : null;
+
+    const deliverAt = isScheduled ? `${sendDate}T${sendTime}:00${SRI_LANKA_OFFSET}` : null;
 
     setPhase("sealing");
     const payload: LetterInput = {
@@ -190,7 +205,6 @@ export function LetterComposer({
     const send =
       mode === "private" && partnerId ? sendLetterAction({ partnerId, ...payload }) : sendPublicLetterAction(payload);
 
-    // The envelope animation plays while the server saves the letter.
     const [result] = await Promise.all([send, new Promise((resolve) => setTimeout(resolve, reduceMotion ? 0 : 1600))]);
 
     if (result.status === "ok") {
@@ -201,6 +215,7 @@ export function LetterComposer({
           setBody("");
           setSendDate("");
           setSendTime("");
+          setDelivery("default");
           clearCanvas();
           setPhase("writing");
           router.refresh();
@@ -226,6 +241,83 @@ export function LetterComposer({
 
   return (
     <div className="space-y-5">
+      {/* Delivery choice, at the top */}
+      {mode === "private" ? (
+        <section className="rounded-2xl border border-white/10 bg-[#241a40]/80 p-4" aria-labelledby="delivery-heading">
+          <h3 id="delivery-heading" className="text-xs uppercase tracking-[0.18em] text-white/50">
+            Delivery
+          </h3>
+          <div role="radiogroup" aria-label="Delivery" className="mt-3 grid grid-cols-2 gap-2 sm:max-w-sm">
+            {(
+              [
+                { id: "default", label: "Default", hint: `Arrives in ${DELIVERY_DELAY_HOURS} hours`, Icon: Zap },
+                { id: "scheduled", label: "Scheduled", hint: "Pick a date and time", Icon: CalendarClock },
+              ] as const
+            ).map(({ id, label, hint, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={delivery === id}
+                onClick={() => setDelivery(id)}
+                disabled={phase !== "writing"}
+                className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition ${
+                  delivery === id
+                    ? "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white"
+                    : "border-white/10 bg-white/[0.03] text-white/75 hover:bg-white/[0.07]"
+                }`}
+              >
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {label}
+                </span>
+                <span className="text-xs text-white/50">{hint}</span>
+              </button>
+            ))}
+          </div>
+
+          <AnimatePresence initial={false}>
+            {isScheduled ? (
+              <motion.div
+                key="schedule"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.3 }}
+                className="overflow-hidden"
+              >
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <label className="flex flex-col gap-1 text-xs text-white/65">
+                    Arrival date
+                    <input
+                      type="date"
+                      value={sendDate}
+                      min={todayInSriLanka()}
+                      onChange={(event) => setSendDate(event.target.value)}
+                      disabled={phase !== "writing"}
+                      className={FIELD}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-white/65">
+                    Arrival time (Sri Lanka)
+                    <input
+                      type="time"
+                      value={sendTime}
+                      onChange={(event) => setSendTime(event.target.value)}
+                      disabled={phase !== "writing"}
+                      className={FIELD}
+                    />
+                  </label>
+                </div>
+                <p className="mt-2 text-xs text-white/45">
+                  Your pen pal receives the letter at this exact time. The date appears on the letter.
+                </p>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </section>
+      ) : null}
+
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#241a40]/80 p-3">
         <div className="flex gap-2" role="radiogroup" aria-label="Paper colour">
@@ -257,11 +349,11 @@ export function LetterComposer({
                 title={owned ? stamp.label : stamp.earn.hint}
                 disabled={!owned}
                 onClick={() => setStampId(stamp.id)}
-                className={`relative h-9 w-9 rounded-sm bg-[#fff8ef] p-0.5 transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${selected ? "ring-2 ring-[#b5f5da]" : ""}`}
+                className={`relative h-10 w-10 rounded-sm transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${selected ? "ring-2 ring-[#b5f5da]" : ""}`}
               >
                 <StampArt stampId={stamp.id} locked={!owned} />
                 {!owned ? (
-                  <Lock className="absolute bottom-0.5 right-0.5 h-2.5 w-2.5 text-[#3b1f3a]" aria-hidden="true" />
+                  <Lock className="absolute bottom-0 right-0 h-3 w-3 text-[#3b1f3a]" aria-hidden="true" />
                 ) : null}
               </button>
             );
@@ -307,17 +399,17 @@ export function LetterComposer({
           className="relative aspect-[720/900] w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
           style={{ backgroundColor: paper.paper, color: paper.ink, ...ruledStyle(paper.rule) }}
         >
-          {/* Stamp: a solid square, so the ruled lines never show around it */}
+          {/* Stamp at full size, in a solid square with no dashed edge */}
           <div
-            className="absolute right-4 top-4 flex h-20 w-20 items-center justify-center rounded-sm bg-[#fff8ef] p-1 shadow-sm sm:right-6 sm:top-6 sm:h-24 sm:w-24"
+            className="absolute right-4 top-4 h-20 w-20 overflow-hidden rounded-sm bg-[#fff8ef] shadow-sm sm:right-6 sm:top-6 sm:h-24 sm:w-24"
             aria-hidden="true"
           >
-            <div className="h-full w-full">
-              <StampArt stampId={stampId} selected />
-            </div>
+            <StampArt stampId={stampId} />
           </div>
 
-          <p className="absolute left-6 top-6 font-serif text-xs italic opacity-60 sm:left-10 sm:top-8">{today}</p>
+          <p className="absolute left-6 right-32 top-6 font-serif text-xs italic opacity-70 sm:left-10 sm:top-8 sm:right-40">
+            {letterDate}
+          </p>
           <p className="absolute left-6 top-16 font-serif text-lg sm:left-10 sm:top-20">{greeting}</p>
 
           <label htmlFor="letter-body" className="sr-only">
@@ -392,41 +484,6 @@ export function LetterComposer({
           ) : null}
         </AnimatePresence>
       </div>
-
-      {/* Schedule (private letters only) */}
-      {mode === "private" ? (
-        <fieldset className="rounded-2xl border border-white/10 bg-[#241a40]/80 p-4">
-          <legend className="px-1 text-xs uppercase tracking-[0.18em] text-white/50">Arrival</legend>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-xs text-white/65">
-              Date
-              <input
-                type="date"
-                value={sendDate}
-                min={todayInSriLanka()}
-                onChange={(event) => setSendDate(event.target.value)}
-                disabled={phase !== "writing"}
-                className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm text-white focus:outline-none focus-visible:outline-2 focus-visible:outline-white"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-white/65">
-              Time (Sri Lanka)
-              <input
-                type="time"
-                value={sendTime}
-                onChange={(event) => setSendTime(event.target.value)}
-                disabled={phase !== "writing"}
-                className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm text-white focus:outline-none focus-visible:outline-2 focus-visible:outline-white"
-              />
-            </label>
-            <p className="pb-2 text-xs text-white/45">
-              {sendDate && sendTime
-                ? "Your pen pal receives it at this exact time."
-                : `Leave empty to arrive in ${DELIVERY_DELAY_HOURS} hours.`}
-            </p>
-          </div>
-        </fieldset>
-      ) : null}
 
       {/* Footer */}
       <div className="flex flex-wrap items-center justify-between gap-4">

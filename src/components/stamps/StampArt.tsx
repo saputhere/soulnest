@@ -7,11 +7,15 @@ interface StampArtProps {
   readonly className?: string;
 }
 
-/** A postage stamp drawn as SVG, with a perforated frame. The artwork sits inside the frame, and locked stamps look greyed out. */
+/** A postage stamp as SVG. Fills its container fully, with no dashed edge. */
 export function StampArt({ stampId, locked = false, selected = false, className = "" }: StampArtProps) {
   const stamp = stampOrFallback(stampId);
   return (
-    <svg viewBox="0 0 24 24" className={`h-full w-full ${locked ? "opacity-40 grayscale" : ""} ${className}`} aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      className={`block h-full w-full ${locked ? "opacity-40 grayscale" : ""} ${className}`}
+      aria-hidden="true"
+    >
       <rect
         x="0.5"
         y="0.5"
@@ -19,11 +23,10 @@ export function StampArt({ stampId, locked = false, selected = false, className 
         height="23"
         rx="2"
         fill="#fff8ef"
-        stroke={selected ? "#3b1f3a" : "#c9b59a"}
+        stroke={selected ? "#3b1f3a" : "none"}
         strokeWidth="1"
-        strokeDasharray="1.2 1"
       />
-      <g transform="translate(3 3) scale(0.75)">
+      <g transform="translate(2.5 2.5) scale(0.8)">
         <path d={stamp.path} fill={stamp.color} stroke="#3b1f3a" strokeWidth="0.8" strokeLinejoin="round" />
         {stamp.detail ? (
           <path

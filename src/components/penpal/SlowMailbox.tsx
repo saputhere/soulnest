@@ -53,7 +53,7 @@ function LetterItem({
         </span>
         <div>
           <p className="text-sm font-semibold text-white">
-            {letter.mine ? "Your letter is on its way" : `A letter from ${partnerName} is on its way`}
+            {letter.mine ? "Your letter is scheduled" : `A letter from ${partnerName} is on its way`}
           </p>
           <p className="text-xs text-white/50">Arrives {arrivalLabel(letter.deliverAt)} (Sri Lanka time)</p>
         </div>
@@ -70,7 +70,7 @@ function LetterItem({
         className="flex w-full items-center justify-between gap-4 bg-white/[0.04] px-4 py-3 text-left transition hover:bg-white/[0.08]"
       >
         <span className="flex items-center gap-3">
-          <span className="h-8 w-6 shrink-0">
+          <span className="h-8 w-8 shrink-0">
             <StampArt stampId={letter.stampId} />
           </span>
           {isUnread ? (
@@ -79,7 +79,8 @@ function LetterItem({
             <MailOpen className="h-5 w-5 text-white/50" aria-hidden="true" />
           )}
           <span className="text-sm text-white/85">
-            {letter.mine ? "You wrote" : `From ${partnerName}`} · {arrivalLabel(letter.mine ? letter.sentAt : letter.deliverAt)}
+            {letter.mine ? "You wrote" : `From ${partnerName}`} ·{" "}
+            {arrivalLabel(letter.mine ? letter.sentAt : letter.deliverAt)}
           </span>
         </span>
         {isUnread ? (
@@ -121,7 +122,7 @@ function LetterItem({
   );
 }
 
-/** Letter history for one pen pal, with the composer above it. */
+/** Slow letters: the composer on the left, and the Letters card on the right. */
 export function SlowMailbox({ partnerId, partnerName, letters: initial, ownedStamps }: SlowMailboxProps) {
   const [letters, setLetters] = useState(initial);
   const hasOutgoingInTransit = letters.some((letter) => letter.mine && !letter.delivered);
@@ -133,16 +134,18 @@ export function SlowMailbox({ partnerId, partnerName, letters: initial, ownedSta
   }
 
   return (
-    <div className="space-y-6">
-      <LetterComposer
-        mode="private"
-        partnerId={partnerId}
-        partnerName={partnerName}
-        blocked={hasOutgoingInTransit}
-        ownedStamps={ownedStamps}
-      />
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <div className="min-w-0">
+        <LetterComposer
+          mode="private"
+          partnerId={partnerId}
+          partnerName={partnerName}
+          blocked={hasOutgoingInTransit}
+          ownedStamps={ownedStamps}
+        />
+      </div>
 
-      <section className={CARD} aria-labelledby="mailbox-heading">
+      <aside className={`${CARD} lg:sticky lg:top-6`} aria-labelledby="mailbox-heading">
         <h2 id="mailbox-heading" className="flex items-center gap-2 font-serif text-2xl text-white">
           <Feather className="h-5 w-5 text-[#b5f5da]" aria-hidden="true" />
           Letters
@@ -150,13 +153,13 @@ export function SlowMailbox({ partnerId, partnerName, letters: initial, ownedSta
         {letters.length === 0 ? (
           <p className="mt-6 text-sm text-white/55">No letters yet.</p>
         ) : (
-          <ul className="mt-5 space-y-3">
+          <ul className="mt-5 max-h-[70dvh] space-y-3 overflow-y-auto pr-1 [scrollbar-width:thin]">
             {letters.map((letter) => (
               <LetterItem key={letter.id} letter={letter} partnerName={partnerName} onOpened={markOpened} />
             ))}
           </ul>
         )}
-      </section>
+      </aside>
     </div>
   );
 }
