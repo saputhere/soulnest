@@ -8,6 +8,7 @@ import { StampArt } from "@/components/stamps/StampArt";
 import { BTN_PRIMARY } from "@/components/ui/buttonStyles";
 import type { PublicLetter } from "@/lib/penpal/publicLetterRepository";
 import { STATIONERY } from "@/lib/penpal/slowMailRules";
+import type { Stationery } from "@/lib/penpal/slowMailRules";
 
 interface PublicLettersSectionProps {
   readonly letters: readonly PublicLetter[];

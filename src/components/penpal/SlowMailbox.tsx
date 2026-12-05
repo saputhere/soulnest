@@ -6,13 +6,22 @@ import { useState } from "react";
 import { openLetterAction } from "@/app/community/pen-pal/mailActions";
 import { LetterComposer } from "@/components/penpal/LetterComposer";
 import { StampArt } from "@/components/stamps/StampArt";
-import { arrivalLabel, STATIONERY, type Letter } from "@/lib/penpal/slowMailRules";
+import type { TransitQuote } from "@/lib/penpal/deliveryZones";
+import {
+  arrivalLabel,
+  MAX_LETTERS_IN_TRANSIT,
+  STATIONERY,
+  type Letter,
+  type Stationery,
+} from "@/lib/penpal/slowMailRules";
 
 interface SlowMailboxProps {
   readonly partnerId: string;
   readonly partnerName: string;
   readonly letters: readonly Letter[];
   readonly ownedStamps: readonly string[];
+  readonly ownedPapers: readonly Stationery[];
+  readonly transit: TransitQuote;
 }
 
 const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-5 shadow-xl backdrop-blur";
@@ -55,7 +64,7 @@ function LetterItem({
         className="flex w-full items-center justify-between gap-3 bg-white/[0.04] px-3 py-2.5 text-left transition hover:bg-white/[0.08]"
       >
         <span className="flex min-w-0 items-center gap-2.5">
-          <span className="h-9 w-9 shrink-0">
+          <span className="block h-11 w-9 shrink-0">
             <StampArt stampId={letter.stampId} />
           </span>
           {isUnread ? (
@@ -64,14 +73,18 @@ function LetterItem({
             <MailOpen className="h-4 w-4 shrink-0 text-white/50" aria-hidden="true" />
           )}
           <span className="min-w-0">
-            <span className="block truncate text-sm text-white/85">{letter.mine ? "You wrote" : `From ${partnerName}`}</span>
+            <span className="block truncate text-sm text-white/85">
+              {letter.mine ? "You wrote" : `From ${partnerName}`}
+            </span>
             <span className="block text-[11px] text-white/45">
               {arrivalLabel(letter.mine ? letter.sentAt : letter.deliverAt)}
             </span>
           </span>
         </span>
         {isUnread ? (
-          <span className="shrink-0 rounded-full bg-[#ffb8d6] px-2 py-0.5 text-[10px] font-semibold text-[#2a1f4a]">New</span>
+          <span className="shrink-0 rounded-full bg-[#ffb8d6] px-2 py-0.5 text-[10px] font-semibold text-[#2a1f4a]">
+            New
+          </span>
         ) : null}
       </button>
 
@@ -109,10 +122,17 @@ function LetterItem({
   );
 }
 
-/** The letter studio, with the delivered letters history passed in as the side panel. */
-export function SlowMailbox({ partnerId, partnerName, letters: initial, ownedStamps }: SlowMailboxProps) {
+/** The letter studio, with delivered letters passed in as the side panel. */
+export function SlowMailbox({
+  partnerId,
+  partnerName,
+  letters: initial,
+  ownedStamps,
+  ownedPapers,
+  transit,
+}: SlowMailboxProps) {
   const [letters, setLetters] = useState(initial);
-  const hasOutgoingInTransit = letters.some((letter) => letter.mine && !letter.delivered);
+  const inTransit = letters.filter((letter) => letter.mine && !letter.delivered).length;
   const delivered = letters.filter((letter) => letter.delivered);
 
   function markOpened(id: string): void {
@@ -144,9 +164,11 @@ export function SlowMailbox({ partnerId, partnerName, letters: initial, ownedSta
       mode="private"
       partnerId={partnerId}
       partnerName={partnerName}
-      blocked={hasOutgoingInTransit}
+      blocked={inTransit >= MAX_LETTERS_IN_TRANSIT}
       ownedStamps={ownedStamps}
+      ownedPapers={ownedPapers}
       history={history}
+      transit={transit}
     />
   );
 }

@@ -1,20 +1,3 @@
-export const STAMP_IDS = [
-  "crown",
-  "first-letter",
-  "wordsmith",
-  "warm-heart",
-  "ember",
-  "starlit",
-  "night-owl",
-  "wanderer",
-  "keeper",
-  "patience",
-  "archivist",
-  "seedling",
-] as const;
-
-export type StampId = (typeof STAMP_IDS)[number];
-
 export type Rarity = "common" | "rare" | "epic" | "legendary";
 
 export type EarnMetric =
@@ -32,16 +15,18 @@ export type EarnMetric =
   | "accountAgeDays";
 
 export interface Stamp {
-  readonly id: StampId;
+  readonly id: string;
   readonly label: string;
   readonly color: string;
-  readonly rarity: Rarity;
-  /** Main outline, drawn in a 24 by 24 box. */
+  /** Main glyph, 24x24 viewBox. Rendered with fill-rule="evenodd" so holes are cut out. */
   readonly path: string;
-  /** Optional inner detail, drawn as a line on top of the main shape. */
+  /** Optional fine-line detail drawn on top in dark ink. */
   readonly detail?: string;
+  readonly rarity: Rarity;
   readonly earn: { readonly metric: EarnMetric; readonly threshold: number; readonly hint: string };
 }
+
+export type StampId = string;
 
 export const STAMPS: readonly Stamp[] = [
   {
@@ -152,18 +137,20 @@ export const STAMPS: readonly Stamp[] = [
   },
 ];
 
+export const STAMP_IDS: readonly string[] = STAMPS.map((stamp) => stamp.id);
+
 /** Available to every member from the start. Everything else must be earned. */
-export const DEFAULT_STAMP_IDS: readonly StampId[] = ["first-letter", "keeper", "seedling", "archivist"];
+export const DEFAULT_STAMP_IDS: readonly string[] = ["first-letter", "keeper", "seedling", "archivist"];
 
 export function findStamp(id: string): Stamp | undefined {
   return STAMPS.find((stamp) => stamp.id === id);
 }
 
-/** Returns the stamp, or the First Letter stamp if the ID is retired or unknown. */
+/** Returns the stamp, or First Letter if the ID is retired or unknown. */
 export function stampOrFallback(id: string): Stamp {
   return findStamp(id) ?? findStamp("first-letter") ?? STAMPS[0];
 }
 
-export function isStampId(value: string): value is StampId {
-  return (STAMP_IDS as readonly string[]).includes(value);
+export function isStampId(value: string): boolean {
+  return STAMP_IDS.includes(value);
 }

@@ -1,5 +1,5 @@
 import { getSql } from "@/lib/db";
-import { DELIVERY_DELAY_HOURS, type Letter, type Stationery } from "./slowMailRules";
+import { DELIVERY_DELAY_HOURS, MAX_LETTERS_IN_TRANSIT, type Letter, type Stationery } from "./slowMailRules";
 
 export type SendOutcome = "sent" | "in_transit" | "not_connected";
 
@@ -73,7 +73,7 @@ export async function listLetters(userId: string, partnerId: string): Promise<Le
 
 /**
  * Sends a letter for a chosen arrival time. Refused if the two aren't pen pals, or if the sender
- * already has a letter on its way to this person.
+ * already has MAX_LETTERS_IN_TRANSIT letters on the way to this person.
  */
 export async function sendLetter(
   senderId: string,
@@ -93,12 +93,12 @@ export async function sendLetter(
       SELECT 1 FROM pen_pal_contacts c
       WHERE c.owner_id = ${senderId}::uuid AND c.friend_id = ${recipientId}::uuid
     )
-    AND NOT EXISTS (
-      SELECT 1 FROM pen_pal_mail m
+    AND (
+      SELECT count(*) FROM pen_pal_mail m
       WHERE m.sender_id = ${senderId}::uuid
         AND m.recipient_id = ${recipientId}::uuid
         AND m.deliver_at > now()
-    )
+    ) < ${MAX_LETTERS_IN_TRANSIT}::int
     RETURNING id
   `) as { id: string }[];
 

@@ -3,8 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSignedIn } from "@/lib/account/access";
+import { transitBetween, SPEED_POST_AVAILABLE } from "@/lib/penpal/deliveryZones";
+import { grantEarnedPapers, ownsPaper } from "@/lib/penpal/paperRepository";
 import { addPublicLetter, markPublicLetterRead } from "@/lib/penpal/publicLetterRepository";
-import { MAX_LETTER_LENGTH, STATIONERY_IDS, type Stationery } from "@/lib/penpal/slowMailRules";
+import {
+  MAX_LETTER_LENGTH,
+  MAX_LETTERS_IN_TRANSIT,
+  STATIONERY_IDS,
+  type Stationery,
+} from "@/lib/penpal/slowMailRules";
 import * as repo from "@/lib/penpal/slowMailRepository";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { grantEarnedStamps, ownsStamp } from "@/lib/stamps/stampRepository";
@@ -18,14 +25,17 @@ const fail = (message: string): MailResult => ({ status: "error", message });
 
 const MIN_LEAD_MS = 10 * 60 * 1000;
 const MAX_LEAD_MS = 365 * 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 export interface LetterInput {
   readonly body: string;
   readonly imageData: string | null;
   readonly stationery: string;
   readonly stamp: string;
-  /** ISO time with offset, chosen by the sender. Omit for the default delay. */
+  /** ISO time with offset, chosen by the sender. Omit for the standard route time. */
   readonly deliverAt?: string | null;
+  /** "standard" is the only working option. "speed" is reserved for the premium service. */
+  readonly service?: "standard" | "speed";
 }
 
 const letterSchema = z.object({
@@ -34,13 +44,25 @@ const letterSchema = z.object({
 });
 
 type Checked =
-  | { readonly ok: true; readonly body: string; readonly imageData: string | null; readonly stationery: Stationery; readonly stamp: string }
+  | {
+      readonly ok: true;
+      readonly body: string;
+      readonly imageData: string | null;
+      readonly stationery: Stationery;
+      readonly stamp: string;
+    }
   | { readonly ok: false; readonly message: string };
 
-/** Checks the text, drawing, paper, and stamp. The stamp must exist and be one the member has collected. */
+/** Checks the text, drawing, paper, and stamp. The paper and stamp must be ones the member has unlocked. */
 async function checkLetter(input: LetterInput, viewerId: string): Promise<Checked> {
   const parsed = letterSchema.safeParse({ body: input.body, stationery: input.stationery });
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Please check your letter." };
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Please check your letter." };
+  }
+
+  if (!(await ownsPaper(viewerId, parsed.data.stationery))) {
+    return { ok: false, message: "You haven't unlocked that paper yet." };
+  }
 
   const image = checkImageDataUrl(input.imageData);
   if (!image.ok) return { ok: false, message: image.message };
@@ -60,14 +82,26 @@ async function checkLetter(input: LetterInput, viewerId: string): Promise<Checke
   };
 }
 
-/** Turns the sender's chosen time into a valid arrival time. Null means "use the default delay". */
-function resolveArrival(raw: string | null | undefined): { error: string } | { iso: string | null } {
+/**
+ * Validates a scheduled arrival. It must be in the future, within a year, and no earlier than the
+ * route allows. Null means the member didn't schedule, so the standard route time applies.
+ */
+function resolveArrival(
+  raw: string | null | undefined,
+  routeHours: number,
+): { error: string } | { iso: string | null } {
   if (!raw) return { iso: null };
+
   const time = Date.parse(raw);
   if (Number.isNaN(time)) return { error: "That delivery time isn't valid." };
+
   const now = Date.now();
-  if (time < now + MIN_LEAD_MS) return { error: "Choose a time at least 10 minutes from now." };
+  const earliest = now + Math.max(MIN_LEAD_MS, routeHours * HOUR_MS);
+  if (time < earliest) {
+    return { error: `This route takes at least ${routeHours} hours. Choose a later time.` };
+  }
   if (time > now + MAX_LEAD_MS) return { error: "Letters can be scheduled up to a year ahead." };
+
   return { iso: new Date(time).toISOString() };
 }
 
@@ -77,13 +111,17 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
   const me = access.viewer.id;
 
   if (!z.uuid().safeParse(input.partnerId).success) return fail("That pen pal couldn't be found.");
+  if (input.service === "speed" && !SPEED_POST_AVAILABLE) return fail("Speed Post is coming soon.");
 
   const checked = await checkLetter(input, me);
   if (!checked.ok) return fail(checked.message);
 
-  const arrival = resolveArrival(input.deliverAt);
+  // The route is worked out here, from the stored addresses. The browser can't choose a faster route.
+  const route = await transitBetween(me, input.partnerId);
+  const arrival = resolveArrival(input.deliverAt, route.hours);
   if ("error" in arrival) return fail(arrival.error);
-  const deliverAt = arrival.iso ?? repo.defaultDeliverAt();
+
+  const deliverAt = arrival.iso ?? new Date(Date.now() + route.hours * HOUR_MS).toISOString();
 
   // Twenty letters an hour is far more than a real exchange needs.
   if (!(await consumeRateLimit(`letter:${me}`, 20, 3600))) {
@@ -101,13 +139,18 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
   );
 
   await grantEarnedStamps(me);
+  await grantEarnedPapers(me);
   revalidatePath(`/community/pen-pal/${input.partnerId}`);
   revalidatePath("/community/pen-pal");
 
   if (outcome === "sent") {
-    return ok(arrival.iso ? "Your letter is scheduled." : "Your letter is on its way.");
+    return ok(arrival.iso ? "Your letter is scheduled." : `Your letter is on its way. ${route.label}.`);
   }
-  if (outcome === "in_transit") return fail("Your last letter is still on its way. You can write again once it arrives.");
+  if (outcome === "in_transit") {
+    return fail(
+      `You already have ${MAX_LETTERS_IN_TRANSIT} letters on the way. You can write again when one arrives.`,
+    );
+  }
   return fail("You can send letters only to your pen pals.");
 }
 
@@ -132,6 +175,7 @@ export async function sendPublicLetterAction(input: LetterInput): Promise<MailRe
   if (!id) return fail("Choose your community name before sharing a letter.");
 
   await grantEarnedStamps(me);
+  await grantEarnedPapers(me);
   revalidatePath("/community");
   return ok("Your letter is shared with the community.");
 }

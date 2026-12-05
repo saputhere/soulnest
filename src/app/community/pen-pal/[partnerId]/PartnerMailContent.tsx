@@ -4,7 +4,9 @@ import { z } from "zod";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { SlowMailbox } from "@/components/penpal/SlowMailbox";
+import { transitBetween } from "@/lib/penpal/deliveryZones";
 import { getViewer } from "@/lib/community/viewer";
+import { grantEarnedPapers, ownedPaperIds } from "@/lib/penpal/paperRepository";
 import { isPenPal, listLetters } from "@/lib/penpal/slowMailRepository";
 import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
 import { getProfile } from "@/lib/social/socialRepository";
@@ -31,28 +33,41 @@ export async function PartnerMailContent({ params }: PartnerMailContentProps) {
     );
   }
 
-  // Letters are only for pen pals. Anyone else gets a plain "not found".
   if (!(await isPenPal(viewer.id, partnerId))) notFound();
 
+  const transit = await transitBetween(viewer.id, partnerId);
+
   await grantEarnedStamps(viewer.id);
-  const [profile, letters, owned] = await Promise.all([
+  await grantEarnedPapers(viewer.id);
+
+  const [profile, letters, stamps, papers] = await Promise.all([
     getProfile(viewer.id, partnerId),
     listLetters(viewer.id, partnerId),
     ownedStampIds(viewer.id),
+    ownedPaperIds(viewer.id),
   ]);
   if (!profile) notFound();
 
   return (
     <>
       <LiveRefresh />
-      <header className="mb-6">
-        <p className="text-xs uppercase tracking-[0.3em] text-white/50">Slow letters</p>
-        <h1 className="mt-2 font-serif text-4xl text-white">{profile.name}</h1>
-        <p className="mt-2 text-sm text-white/55">
-          Letters from this pen pal are private to the two of you. Please be kind, and only share what you&apos;re comfortable with.
+      <header className="mb-8 text-center sm:text-left">
+        <p className="text-xs uppercase tracking-[0.35em] text-[#b5f5da]/70">Writing to</p>
+        <h1 className="mt-2 bg-gradient-to-r from-[#ffd29a] via-[#ffe6f0] to-[#cfeaff] bg-clip-text font-serif text-5xl italic text-transparent sm:text-6xl">
+          {profile.name}
+        </h1>
+        <p className="mt-3 text-sm text-white/55">
+          Your letters are private to the two of you. Be kind, and share what feels good.
         </p>
       </header>
-      <SlowMailbox partnerId={partnerId} partnerName={profile.name} letters={letters} ownedStamps={owned} />
+      <SlowMailbox
+        partnerId={partnerId}
+        partnerName={profile.name}
+        letters={letters}
+        ownedStamps={stamps}
+        ownedPapers={papers}
+        transit={transit}
+      />
     </>
   );
 }

@@ -1,20 +1,37 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Brush, CalendarClock, Check, Clock, Eraser, Lock, Mail, Send, Undo2, X, Zap } from "lucide-react";
+import {
+  Brush,
+  CalendarClock,
+  Check,
+  Clock,
+  Eraser,
+  Lock,
+  Mail,
+  Rocket,
+  Send,
+  Undo2,
+  X,
+  Zap,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   sendLetterAction,
   sendPublicLetterAction,
   type LetterInput,
   type MailResult,
 } from "@/app/community/pen-pal/mailActions";
+import { ScheduleCalendar, type Schedule } from "@/components/penpal/ScheduleCalendar";
 import { StampArt } from "@/components/stamps/StampArt";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
+import type { TransitQuote } from "@/lib/penpal/deliveryZones";
 import {
+  DEFAULT_PAPER_IDS,
   DELIVERY_DELAY_HOURS,
   MAX_LETTER_LENGTH,
+  MAX_LETTERS_IN_TRANSIT,
   STATIONERY,
   STATIONERY_IDS,
   type Stationery,
@@ -26,37 +43,18 @@ const PAPER_HEIGHT = 900;
 const INK_STROKE = 3;
 const INK_COLORS = ["#3b1f3a", "#b9a2f5", "#ff9e8a", "#22394f"] as const;
 const SRI_LANKA_OFFSET = "+05:30";
+const HOUR_MS = 60 * 60 * 1000;
 
-type Timing = "default" | "scheduled";
+/** The paper is 18 lines wide. Every text row uses one line, so text sits on the rules. */
+const LINES_ACROSS = 18;
+const row = (lines: number) => `${((lines * 100) / LINES_ACROSS).toFixed(4)}cqw`;
+const ruled = (rule: string) =>
+  `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${row(1)} - 1px), ${rule} calc(${row(1)} - 1px), ${rule} ${row(1)})`;
 
 const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-5 shadow-xl backdrop-blur";
 const LABEL = "text-[11px] uppercase tracking-[0.2em] text-white/50";
-const INPUT =
-  "w-full rounded-xl border border-white/15 bg-[#1e1638]/80 px-3 py-2 text-sm text-white [color-scheme:dark] focus:border-[#b5f5da]/60 focus:outline-none focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50";
 
-function ruledStyle(rule: string): CSSProperties {
-  return {
-    backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent 39px, ${rule} 39px, ${rule} 40px)`,
-  };
-}
-
-/** Today's date in Sri Lanka, as YYYY-MM-DD, for the date picker's minimum. */
-function todayInSriLanka(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });
-}
-
-/** The chosen arrival, written out for the paper. */
-function arrivalText(date: string, time: string): string {
-  return new Date(`${date}T${time}:00${SRI_LANKA_OFFSET}`).toLocaleString("en-GB", {
-    timeZone: "Asia/Colombo",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+type Timing = "default" | "scheduled";
 
 interface LetterComposerProps {
   readonly mode: "private" | "public";
@@ -64,14 +62,16 @@ interface LetterComposerProps {
   readonly partnerName?: string;
   readonly blocked: boolean;
   readonly ownedStamps: readonly string[];
-  /** Private mode only: the letters history, shown above the composer on small screens and on the right on large ones. */
+  readonly ownedPapers?: readonly Stationery[];
   readonly history?: ReactNode;
+  /** The route between the two members. Private letters only. */
+  readonly transit?: TransitQuote;
   readonly onDone?: () => void;
   readonly onCancel?: () => void;
 }
 
 /**
- * Responsive letter studio. Large screens: delivery and style on the left, paper in the centre, history on the right.
+ * Letter studio. Large screens: delivery and style on the left, paper in the centre, history on the right.
  * Smaller screens: history first, then delivery, then the paper.
  */
 export function LetterComposer({
@@ -80,7 +80,9 @@ export function LetterComposer({
   partnerName,
   blocked,
   ownedStamps,
+  ownedPapers = DEFAULT_PAPER_IDS,
   history,
+  transit,
   onDone,
   onCancel,
 }: LetterComposerProps) {
@@ -93,7 +95,7 @@ export function LetterComposer({
 
   const defaultStamp: StampId = ownedStamps.includes("first-letter")
     ? "first-letter"
-    : ((ownedStamps[0] as StampId | undefined) ?? "first-letter");
+    : (ownedStamps[0] ?? "first-letter");
 
   const [stationery, setStationery] = useState<Stationery>("cream");
   const [stampId, setStampId] = useState<StampId>(defaultStamp);
@@ -103,13 +105,11 @@ export function LetterComposer({
   const [hasInk, setHasInk] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [timing, setTiming] = useState<Timing>("default");
-  const [sendDate, setSendDate] = useState("");
-  const [sendTime, setSendTime] = useState("");
+  const [schedule, setSchedule] = useState<Schedule>({ date: "", time: "" });
   const [phase, setPhase] = useState<"writing" | "sealing" | "sent">("writing");
   const [note, setNote] = useState<MailResult | null>(null);
 
   const paper = STATIONERY[stationery];
-  const minDate = useMemo(() => todayInSriLanka(), []);
   const today = new Date().toLocaleDateString("en-GB", {
     timeZone: "Asia/Colombo",
     day: "numeric",
@@ -117,11 +117,18 @@ export function LetterComposer({
     year: "numeric",
   });
   const greeting = mode === "private" ? `Dear ${partnerName ?? "friend"},` : "Dear friends,";
-
-  const scheduleReady = timing === "default" || (sendDate !== "" && sendTime !== "");
+  const minLeadMs = (transit?.hours ?? 0) * HOUR_MS;
+  const scheduleReady = timing === "default" || (schedule.date !== "" && schedule.time !== "");
   const arrivalLine =
-    mode === "private" && timing === "scheduled" && sendDate && sendTime
-      ? `To arrive ${arrivalText(sendDate, sendTime)}`
+    mode === "private" && timing === "scheduled" && schedule.date && schedule.time
+      ? `To arrive ${new Date(`${schedule.date}T${schedule.time}:00${SRI_LANKA_OFFSET}`).toLocaleString("en-GB", {
+          timeZone: "Asia/Colombo",
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        })}`
       : null;
   const canPost = !blocked && phase === "writing" && (body.trim().length > 0 || hasInk) && scheduleReady;
 
@@ -199,12 +206,12 @@ export function LetterComposer({
   async function post(): Promise<void> {
     setNote(null);
     if (!scheduleReady) {
-      setNote({ status: "error", message: "Choose both a date and a time for a scheduled letter." });
+      setNote({ status: "error", message: "Choose both a day and a time for a scheduled letter." });
       return;
     }
 
     const deliverAt =
-      mode === "private" && timing === "scheduled" ? `${sendDate}T${sendTime}:00${SRI_LANKA_OFFSET}` : null;
+      mode === "private" && timing === "scheduled" ? `${schedule.date}T${schedule.time}:00${SRI_LANKA_OFFSET}` : null;
 
     setPhase("sealing");
     const payload: LetterInput = {
@@ -226,8 +233,7 @@ export function LetterComposer({
       setTimeout(
         () => {
           setBody("");
-          setSendDate("");
-          setSendTime("");
+          setSchedule({ date: "", time: "" });
           setTiming("default");
           clearCanvas();
           setPhase("writing");
@@ -250,68 +256,71 @@ export function LetterComposer({
         </p>
 
         <div role="radiogroup" aria-label="Delivery" className="mt-3 grid grid-cols-2 gap-2">
-          {(
-            [
-              { id: "default", label: "Default", hint: `Arrives in ${DELIVERY_DELAY_HOURS} hours`, Icon: Zap },
-              { id: "scheduled", label: "Scheduled", hint: "Pick a date and time", Icon: CalendarClock },
-            ] as const
-          ).map(({ id, label, hint, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={timing === id}
-              disabled={phase !== "writing"}
-              onClick={() => setTiming(id)}
-              className={`rounded-2xl border p-3 text-left transition disabled:opacity-50 ${
-                timing === id
-                  ? "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white"
-                  : "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]"
-              }`}
-            >
-              <span className="flex items-center gap-2 text-sm font-semibold">
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {label}
-              </span>
-              <span className="mt-1 block text-xs leading-snug text-white/55">{hint}</span>
-            </button>
-          ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={timing === "default"}
+            disabled={phase !== "writing"}
+            onClick={() => setTiming("default")}
+            className={`rounded-2xl border p-3 text-left transition disabled:opacity-50 ${
+              timing === "default"
+                ? "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white"
+                : "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]"
+            }`}
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <Zap className="h-4 w-4" aria-hidden="true" />
+              Standard
+            </span>
+            <span className="mt-1 block text-xs leading-snug text-white/55">
+              {transit?.label ?? `Arrives in ${DELIVERY_DELAY_HOURS} hours`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={timing === "scheduled"}
+            disabled={phase !== "writing"}
+            onClick={() => setTiming("scheduled")}
+            className={`rounded-2xl border p-3 text-left transition disabled:opacity-50 ${
+              timing === "scheduled"
+                ? "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white"
+                : "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]"
+            }`}
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <CalendarClock className="h-4 w-4" aria-hidden="true" />
+              Scheduled
+            </span>
+            <span className="mt-1 block text-xs leading-snug text-white/55">Pick a day and time</span>
+          </button>
+
+          <div
+            aria-disabled="true"
+            className="col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-3 opacity-70"
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold text-white/70">
+              <Rocket className="h-4 w-4" aria-hidden="true" />
+              Speed Post
+            </span>
+            <span className="rounded-full bg-[#ffd29a]/15 px-2.5 py-0.5 text-[10px] uppercase tracking-wider text-[#ffe6bd]">
+              Premium · coming soon
+            </span>
+          </div>
         </div>
 
         <AnimatePresence initial={false}>
           {timing === "scheduled" ? (
             <motion.div
-              key="scheduled-fields"
+              key="calendar"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.3 }}
-              className="overflow-hidden"
+              className="mt-4 overflow-hidden"
             >
-              <div className="mt-4 grid gap-3">
-                <label className="flex flex-col gap-1 text-xs text-white/65">
-                  Date
-                  <input
-                    type="date"
-                    value={sendDate}
-                    min={minDate}
-                    onChange={(event) => setSendDate(event.target.value)}
-                    disabled={phase !== "writing"}
-                    className={INPUT}
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs text-white/65">
-                  Time (Sri Lanka)
-                  <input
-                    type="time"
-                    value={sendTime}
-                    onChange={(event) => setSendTime(event.target.value)}
-                    disabled={phase !== "writing"}
-                    className={INPUT}
-                  />
-                </label>
-              </div>
-              <p className="mt-3 text-xs text-white/45">Your pen pal receives it at this exact time.</p>
+              <ScheduleCalendar value={schedule} onChange={setSchedule} minLeadMs={minLeadMs} />
             </motion.div>
           ) : null}
         </AnimatePresence>
@@ -321,25 +330,40 @@ export function LetterComposer({
   const stylePanel = (
     <section className={PANEL} aria-labelledby="style-heading">
       <p id="style-heading" className={LABEL}>
-        Paper and stamp
+        Paper
       </p>
-
-      <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Paper colour">
-        {STATIONERY_IDS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={stationery === id}
-            aria-label={`${STATIONERY[id].label} paper`}
-            onClick={() => setStationery(id)}
-            className={`h-8 w-8 rounded-full border-2 transition hover:scale-110 ${stationery === id ? "scale-110 border-white" : "border-white/20"}`}
-            style={{ backgroundColor: STATIONERY[id].paper }}
-          />
-        ))}
+      <div role="radiogroup" aria-label="Paper" className="mt-3 flex flex-wrap gap-2">
+        {STATIONERY_IDS.map((id) => {
+          const owned = ownedPapers.includes(id);
+          const def = STATIONERY[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={stationery === id}
+              aria-label={owned ? `${def.label} paper` : `${def.label} paper, locked`}
+              title={owned ? def.label : def.earn?.hint}
+              disabled={!owned}
+              onClick={() => setStationery(id)}
+              className={`relative h-8 w-8 rounded-full border-2 transition hover:scale-110 disabled:cursor-not-allowed ${
+                stationery === id ? "scale-110 border-white" : "border-white/20"
+              }`}
+              style={{ backgroundColor: def.paper }}
+            >
+              {!owned ? (
+                <Lock
+                  className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 text-[#3b1f3a]"
+                  aria-hidden="true"
+                />
+              ) : null}
+            </button>
+          );
+        })}
       </div>
 
-      <div className="mt-4 grid grid-cols-6 gap-2 xl:grid-cols-4" role="radiogroup" aria-label="Stamp">
+      <p className={`${LABEL} mt-5`}>Stamp</p>
+      <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6 xl:grid-cols-4" role="radiogroup" aria-label="Stamp">
         {STAMPS.map((stamp) => {
           const owned = ownedStamps.includes(stamp.id);
           const selected = stampId === stamp.id;
@@ -353,11 +377,16 @@ export function LetterComposer({
               title={owned ? stamp.label : stamp.earn.hint}
               disabled={!owned}
               onClick={() => setStampId(stamp.id)}
-              className={`relative aspect-square rounded-md bg-[#fff8ef] p-1 transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${selected ? "ring-2 ring-[#b5f5da]" : ""}`}
+              className={`relative aspect-[4/5] rounded-md transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${
+                selected ? "ring-2 ring-[#b5f5da] ring-offset-2 ring-offset-[#241a40]" : ""
+              }`}
             >
               <StampArt stampId={stamp.id} locked={!owned} />
               {!owned ? (
-                <Lock className="absolute bottom-0.5 right-0.5 h-2.5 w-2.5 text-[#3b1f3a]" aria-hidden="true" />
+                <Lock
+                  className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#241a40]/80 p-0.5 text-white"
+                  aria-hidden="true"
+                />
               ) : null}
             </button>
           );
@@ -401,32 +430,57 @@ export function LetterComposer({
   const paperBlock = blocked ? (
     <div className="rounded-3xl border border-dashed border-white/15 bg-[#241a40]/80 p-10 text-center">
       <Clock className="mx-auto h-8 w-8 text-[#ffd29a]" aria-hidden="true" />
-      <p className="mt-3 font-serif text-xl text-white">A letter is already on its way</p>
-      <p className="mt-2 text-sm text-white/55">You can write again once it arrives.</p>
+      <p className="mt-3 font-serif text-xl text-white">You have {MAX_LETTERS_IN_TRANSIT} letters on the way</p>
+      <p className="mt-2 text-sm text-white/55">You can write again when one arrives.</p>
     </div>
   ) : (
     <div className="space-y-4">
-      <div className="relative mx-auto w-full max-w-[720px]">
+      <div style={{ containerType: "inline-size" }} className="relative mx-auto w-full max-w-[720px]">
         <div
-          className="relative aspect-[720/900] w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
-          style={{ backgroundColor: paper.paper, color: paper.ink, ...ruledStyle(paper.rule) }}
+          className="relative w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
+          style={{
+            aspectRatio: "4 / 5",
+            backgroundColor: paper.paper,
+            color: paper.ink,
+            backgroundImage: ruled(paper.rule),
+          }}
         >
           <div
-            className="absolute right-4 top-4 h-20 w-20 rounded-sm bg-[#fff8ef] p-1.5 shadow-sm sm:right-6 sm:top-6 sm:h-24 sm:w-24"
+            className="absolute"
+            style={{
+              top: "0.9cqw",
+              right: "6cqw",
+              width: "17cqw",
+              height: "21.25cqw",
+              filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.22))",
+            }}
             aria-hidden="true"
           >
             <StampArt stampId={stampId} />
           </div>
 
-          <p className="absolute left-6 top-6 right-32 font-serif text-xs italic opacity-60 sm:left-10 sm:top-8 sm:right-40">
+          <p
+            className="absolute font-serif italic"
+            style={{ top: row(0), left: "8cqw", right: "26cqw", lineHeight: row(1), fontSize: "2.4cqw", opacity: 0.6 }}
+          >
             {today}
           </p>
+
           {arrivalLine ? (
-            <p className="absolute left-6 top-12 right-32 font-serif text-xs italic opacity-80 sm:left-10 sm:top-14 sm:right-40">
+            <p
+              className="absolute font-serif italic"
+              style={{ top: row(1), left: "8cqw", right: "26cqw", lineHeight: row(1), fontSize: "2.4cqw", opacity: 0.8 }}
+            >
               {arrivalLine}
             </p>
           ) : null}
-          <p className="absolute left-6 top-20 font-serif text-lg sm:left-10 sm:top-24">{greeting}</p>
+
+          <p
+            className="absolute font-serif"
+            style={{ top: row(2), left: "8cqw", right: "26cqw", lineHeight: row(1), fontSize: "4cqw" }}
+          >
+            {greeting}
+          </p>
 
           <label htmlFor="letter-body" className="sr-only">
             Your letter
@@ -438,11 +492,22 @@ export function LetterComposer({
             maxLength={MAX_LETTER_LENGTH}
             disabled={phase !== "writing"}
             placeholder="Write your letter here..."
-            className="absolute inset-x-6 bottom-20 top-32 resize-none bg-transparent font-serif text-lg leading-[40px] placeholder:opacity-40 focus:outline-none sm:inset-x-10 sm:top-36"
-            style={{ color: paper.ink }}
+            className="absolute resize-none bg-transparent font-serif placeholder:opacity-40 focus:outline-none"
+            style={{
+              top: row(5),
+              left: "8cqw",
+              right: "8cqw",
+              height: row(14),
+              lineHeight: row(1),
+              fontSize: "3.9cqw",
+              color: paper.ink,
+              padding: 0,
+            }}
           />
 
-          <p className="absolute bottom-6 right-6 font-serif text-lg sm:bottom-8 sm:right-10">With love,</p>
+          <p className="absolute font-serif" style={{ top: row(20), right: "8cqw", lineHeight: row(1), fontSize: "4cqw" }}>
+            With love,
+          </p>
 
           <canvas
             ref={canvasRef}
@@ -469,7 +534,9 @@ export function LetterComposer({
                 <motion.div
                   className="relative h-[60%] w-[78%] rounded-md bg-gradient-to-b from-[#f2dfc4] to-[#e8cfa8] shadow-2xl"
                   initial={{ y: 0, scale: 1 }}
-                  animate={phase === "sent" ? { y: -420, x: 260, rotate: -8, scale: 0.6, opacity: 0 } : { y: 0, scale: 1 }}
+                  animate={
+                    phase === "sent" ? { y: -420, x: 260, rotate: -8, scale: 0.6, opacity: 0 } : { y: 0, scale: 1 }
+                  }
                   transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <motion.div
@@ -527,7 +594,6 @@ export function LetterComposer({
     </div>
   );
 
-  // Public letters: no delivery or history, just style and paper.
   if (mode === "public") {
     return (
       <div className="space-y-5">
