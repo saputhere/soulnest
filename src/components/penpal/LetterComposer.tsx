@@ -825,6 +825,8 @@ export function LetterComposer({
     </div>
   ) : (
     <div className="space-y-4">
+      <div className="mx-auto w-full max-w-[720px]">{editorPanel}</div>
+
       <div style={{ containerType: "inline-size" }} className="relative mx-auto w-full max-w-[720px]">
         <div
           className="relative w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
@@ -945,8 +947,6 @@ export function LetterComposer({
           </AnimatePresence>
         </div>
       </div>
-
-      <div className="mx-auto w-full max-w-[720px]">{editorPanel}</div>
 
       <div className="mx-auto flex w-full max-w-[720px] flex-wrap items-center justify-between gap-3">
         <p role="status" className={`min-w-0 text-sm ${note?.status === "error" || overLimit ? "text-rose-300" : "text-[#b5f5da]"}`}>
