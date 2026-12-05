@@ -47,7 +47,13 @@ import {
   type LetterInput,
   type MailResult,
 } from "@/app/community/pen-pal/mailActions";
-import { PaperEditor, type FormatKey, type PaperEditorHandle } from "@/components/penpal/letter/PaperEditor";
+import {
+  NO_FORMATS,
+  PaperEditor,
+  type ActiveFormats,
+  type FormatKey,
+  type PaperEditorHandle,
+} from "@/components/penpal/letter/PaperEditor";
 import { ScheduleCalendar, type Schedule } from "@/components/penpal/ScheduleCalendar";
 import { SignatureEditor } from "@/components/signature/SignatureEditor";
 import { SignatureView } from "@/components/signature/SignatureView";
@@ -56,7 +62,6 @@ import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
 import {
   DEFAULT_LETTER_STYLE,
-  DEFAULT_SIZE,
   FONT_IDS,
   FONT_STACK,
   GREETING_MAX,
@@ -119,6 +124,7 @@ type Timing = "default" | "scheduled";
 type PaperField = "greeting" | "closing";
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const sameColor = (a: string | null, b: string) => a !== null && a.toLowerCase() === b.toLowerCase();
 
 function Divider() {
   return <span className="mx-1 h-6 w-px shrink-0 bg-white/10" aria-hidden="true" />;
@@ -161,22 +167,27 @@ function ColorDot({
   label,
   onClick,
   disabled = false,
+  active = false,
 }: {
   readonly color: string;
   readonly label: string;
   readonly onClick: () => void;
   readonly disabled?: boolean;
+  readonly active?: boolean;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
+      aria-pressed={active}
       disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
       onPointerDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="h-7 w-7 shrink-0 rounded-full border-2 border-white/25 transition hover:scale-110 disabled:opacity-40"
+      className={`h-7 w-7 shrink-0 rounded-full border-2 transition hover:scale-110 disabled:opacity-40 ${
+        active ? "scale-110 border-white ring-2 ring-[#b5f5da] ring-offset-2 ring-offset-[#241a40]" : "border-white/25"
+      }`}
       style={{ backgroundColor: color }}
     />
   );
@@ -305,9 +316,7 @@ export function LetterComposer({
   const [raw, setRaw] = useState("");
   const [plain, setPlain] = useState("");
   const [editorKey, setEditorKey] = useState(0);
-  const [selFont, setSelFont] = useState<FontId>(DEFAULT_LETTER_STYLE.font);
-  const [selSize, setSelSize] = useState(DEFAULT_SIZE);
-  const [selSpacing, setSelSpacing] = useState(0);
+  const [active, setActive] = useState<ActiveFormats>(NO_FORMATS);
   const [drawMode, setDrawMode] = useState(false);
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
   const [hasInk, setHasInk] = useState(false);
@@ -318,6 +327,11 @@ export function LetterComposer({
   const [editingSignature, setEditingSignature] = useState(false);
   const [phase, setPhase] = useState<"writing" | "sealing" | "sent">("writing");
   const [note, setNote] = useState<MailResult | null>(null);
+
+  // The selection controls show what the selected text has, falling back to the letter's own settings.
+  const selFont: FontId = active.f ?? letterStyle.font;
+  const selSize = active.z ?? letterStyle.size;
+  const selSpacing = active.k ?? 0;
 
   const paper = STATIONERY[stationery];
   const locked = phase !== "writing";
@@ -426,15 +440,11 @@ export function LetterComposer({
   }
 
   function bumpSelectionSize(delta: number): void {
-    const next = clamp(selSize + delta, MIN_SIZE, MAX_SIZE);
-    setSelSize(next);
-    format("z", String(next));
+    format("z", String(clamp(selSize + delta, MIN_SIZE, MAX_SIZE)));
   }
 
   function bumpSelectionSpacing(delta: number): void {
-    const next = clamp(selSpacing + delta, 0, SPACING_EM.length - 1);
-    setSelSpacing(next);
-    format("k", String(next));
+    format("k", String(clamp(selSpacing + delta, 0, SPACING_EM.length - 1)));
   }
 
   function bumpLetterSize(delta: number): void {
@@ -476,6 +486,7 @@ export function LetterComposer({
           setPlain("");
           setGreetingText("");
           setClosingText("");
+          setActive(NO_FORMATS);
           setEditorKey((key) => key + 1);
           setSchedule({ date: "", time: "" });
           setTiming("default");
@@ -734,40 +745,40 @@ export function LetterComposer({
 
       <div className="mt-3 space-y-2 rounded-2xl border border-white/10 bg-[#241a40]/80 p-3" role="toolbar" aria-label="Text tools">
         <div className={TOOL_ROW}>
-          <ToolButton label="Bold (Ctrl+B)" onClick={() => format("b")} disabled={!canStyle}>
+          <ToolButton label="Bold (Ctrl+B)" onClick={() => format("b")} disabled={!canStyle} active={active.b}>
             <Bold className="h-3.5 w-3.5" aria-hidden="true" />
           </ToolButton>
-          <ToolButton label="Italic (Ctrl+I)" onClick={() => format("i")} disabled={!canStyle}>
+          <ToolButton label="Italic (Ctrl+I)" onClick={() => format("i")} disabled={!canStyle} active={active.i}>
             <Italic className="h-3.5 w-3.5" aria-hidden="true" />
           </ToolButton>
-          <ToolButton label="Underline (Ctrl+U)" onClick={() => format("u")} disabled={!canStyle}>
+          <ToolButton label="Underline (Ctrl+U)" onClick={() => format("u")} disabled={!canStyle} active={active.u}>
             <Underline className="h-3.5 w-3.5" aria-hidden="true" />
           </ToolButton>
-          <ToolButton label="Strikethrough" onClick={() => format("s")} disabled={!canStyle}>
+          <ToolButton label="Strikethrough" onClick={() => format("s")} disabled={!canStyle} active={active.s}>
             <Strikethrough className="h-3.5 w-3.5" aria-hidden="true" />
           </ToolButton>
 
           <Divider />
 
-          <ToolButton label="Upper case" onClick={() => format("t", "upper")} disabled={!canStyle}>
+          <ToolButton label="Upper case" onClick={() => format("t", "upper")} disabled={!canStyle} active={active.t === "upper"}>
             <span className="text-[11px] font-semibold">AA</span>
           </ToolButton>
-          <ToolButton label="Lower case" onClick={() => format("t", "lower")} disabled={!canStyle}>
+          <ToolButton label="Lower case" onClick={() => format("t", "lower")} disabled={!canStyle} active={active.t === "lower"}>
             <span className="text-[11px] font-semibold">aa</span>
           </ToolButton>
-          <ToolButton label="Title case" onClick={() => format("t", "title")} disabled={!canStyle}>
+          <ToolButton label="Title case" onClick={() => format("t", "title")} disabled={!canStyle} active={active.t === "title"}>
             <span className="text-[11px] font-semibold">Aa</span>
           </ToolButton>
 
           <Divider />
 
-          <ToolButton label="Align left" onClick={() => editorRef.current?.align("l")} disabled={!canStyle}>
+          <ToolButton label="Align left" onClick={() => editorRef.current?.align("l")} disabled={!canStyle} active={active.align === "l"}>
             <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
           </ToolButton>
-          <ToolButton label="Align centre" onClick={() => editorRef.current?.align("c")} disabled={!canStyle}>
+          <ToolButton label="Align centre" onClick={() => editorRef.current?.align("c")} disabled={!canStyle} active={active.align === "c"}>
             <AlignCenter className="h-3.5 w-3.5" aria-hidden="true" />
           </ToolButton>
-          <ToolButton label="Align right" onClick={() => editorRef.current?.align("r")} disabled={!canStyle}>
+          <ToolButton label="Align right" onClick={() => editorRef.current?.align("r")} disabled={!canStyle} active={active.align === "r"}>
             <AlignRight className="h-3.5 w-3.5" aria-hidden="true" />
           </ToolButton>
 
@@ -793,12 +804,26 @@ export function LetterComposer({
         <div className={TOOL_ROW}>
           <Type className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
           {TEXT_INK_COLORS.map((color) => (
-            <ColorDot key={color} color={color} label={`Text colour ${color}`} disabled={!canStyle} onClick={() => format("c", color)} />
+            <ColorDot
+              key={color}
+              color={color}
+              label={`Text colour ${color}`}
+              disabled={!canStyle}
+              active={sameColor(active.c, color)}
+              onClick={() => format("c", color)}
+            />
           ))}
           <Divider />
           <Highlighter className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
           {HIGHLIGHT_COLORS.map((color) => (
-            <ColorDot key={color} color={color} label={`Highlight ${color}`} disabled={!canStyle} onClick={() => format("h", color)} />
+            <ColorDot
+              key={color}
+              color={color}
+              label={`Highlight ${color}`}
+              disabled={!canStyle}
+              active={sameColor(active.h, color)}
+              onClick={() => format("h", color)}
+            />
           ))}
         </div>
 
@@ -809,11 +834,7 @@ export function LetterComposer({
               aria-label="Font for selection"
               value={selFont}
               disabled={!canStyle}
-              onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                const next = event.target.value as FontId;
-                setSelFont(next);
-                format("f", next);
-              }}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) => format("f", event.target.value)}
               className="h-9 shrink-0 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
             >
               {FONT_IDS.map((id) => (
@@ -865,7 +886,8 @@ export function LetterComposer({
         </div>
 
         <p className="text-[11px] leading-relaxed text-white/40">
-          Select text on the paper, then press a style. Click the greeting or closing on the paper to change it.
+          Select text on the paper, then press a style. Highlighted buttons show what is already applied, and pressing
+          one again turns it off. Click the greeting or closing on the paper to change it.
         </p>
       </div>
     </section>
@@ -879,6 +901,8 @@ export function LetterComposer({
     </div>
   ) : (
     <div className="space-y-4">
+      <div className="mx-auto w-full max-w-[720px]">{editorPanel}</div>
+
       <div style={{ containerType: "inline-size" }} className="relative mx-auto w-full max-w-[720px]">
         <div
           className="relative w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
@@ -944,6 +968,7 @@ export function LetterComposer({
               setRaw(nextRaw);
               setPlain(nextPlain);
             }}
+            onActiveChange={setActive}
           />
 
           <button
@@ -1056,8 +1081,6 @@ export function LetterComposer({
           />
         ) : null}
       </div>
-
-      <div className="mx-auto w-full max-w-[720px]">{editorPanel}</div>
 
       <div className="mx-auto flex w-full max-w-[720px] flex-wrap items-center justify-between gap-3">
         <p role="status" className={`min-w-0 text-sm ${note?.status === "error" || overLimit ? "text-rose-300" : "text-[#b5f5da]"}`}>
