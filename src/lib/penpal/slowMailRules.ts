@@ -34,6 +34,9 @@ export const STATIONERY_IDS = [
 
 export type Stationery = (typeof STATIONERY_IDS)[number];
 
+/** Activity metrics a paper can be unlocked by. */
+export type PaperMetric = "publicLetters" | "lateNightLetters" | "lettersSent";
+
 export interface Paper {
   readonly label: string;
   readonly paper: string;
@@ -41,11 +44,11 @@ export interface Paper {
   readonly rule: string;
   readonly lines: LineStyle;
   readonly texture: Texture;
-  /** True when the paper needs an active membership. Admins always have access. */
+  /** True when an active membership unlocks this paper. Admins always have access. */
   readonly member: boolean;
-  /** Activity papers: unlocked by writing. null means no activity requirement. */
+  /** When set, writing enough letters unlocks this paper. Papers with both member and earn accept either. */
   readonly earn: null | {
-    readonly metric: "publicLetters" | "lateNightLetters";
+    readonly metric: PaperMetric;
     readonly threshold: number;
     readonly hint: string;
   };
@@ -84,15 +87,41 @@ export const STATIONERY: Record<Stationery, Paper> = {
   dotted: { label: "Dotted", paper: "#f6fbff", ink: "#22394f", rule: "#9fc4e0", lines: "dotted", texture: "plain", member: true, earn: null },
   "double-rule": { label: "Double rule", paper: "#fffdf5", ink: "#3b2a18", rule: "#c9a77a", lines: "double", texture: "plain", member: true, earn: null },
   graph: { label: "Graph", paper: "#f5fff9", ink: "#23403a", rule: "#a9d8c2", lines: "grid", texture: "plain", member: true, earn: null },
-  linen: { label: "Linen", paper: "#f7f1e4", ink: "#3b2f22", rule: "#d8c7a6", lines: "solid", texture: "linen", member: true, earn: null },
+  linen: {
+    label: "Linen",
+    paper: "#f7f1e4",
+    ink: "#3b2f22",
+    rule: "#d8c7a6",
+    lines: "solid",
+    texture: "linen",
+    member: true,
+    earn: { metric: "lettersSent", threshold: 10, hint: "Send 10 letters" },
+  },
   kraft: { label: "Kraft", paper: "#d9b48a", ink: "#3a2412", rule: "#b98f5c", lines: "solid", texture: "kraft", member: true, earn: null },
-  parchment: { label: "Parchment", paper: "#f3e3bf", ink: "#4a3018", rule: "#d2b07a", lines: "solid", texture: "parchment", member: true, earn: null },
+  parchment: {
+    label: "Parchment",
+    paper: "#f3e3bf",
+    ink: "#4a3018",
+    rule: "#d2b07a",
+    lines: "solid",
+    texture: "parchment",
+    member: true,
+    earn: { metric: "publicLetters", threshold: 5, hint: "Write 5 public letters" },
+  },
 };
 
 /** Papers every signed-in member can use without a membership or any activity. */
 export const DEFAULT_PAPER_IDS: readonly Stationery[] = STATIONERY_IDS.filter(
   (id) => STATIONERY[id].earn === null && !STATIONERY[id].member,
 );
+
+/** Tooltip text for a locked paper, telling the member how to unlock it. */
+export function paperHint(id: Stationery): string {
+  const paper = STATIONERY[id];
+  if (paper.member && paper.earn) return `${paper.earn.hint}, or become a member`;
+  if (paper.member) return "Members only";
+  return paper.earn?.hint ?? "";
+}
 
 /** One letter as the viewer may see it. Undelivered letters from a pen pal have no body or signature. */
 export interface Letter {

@@ -85,12 +85,15 @@ import {
   DELIVERY_DELAY_HOURS,
   MAX_LETTER_LENGTH,
   MAX_LETTERS_IN_TRANSIT,
+  paperHint,
   STATIONERY,
   STATIONERY_IDS,
   type Stationery,
 } from "@/lib/penpal/slowMailRules";
+
 import type { Signature } from "@/lib/signature/signatureRules";
 import { STAMPS, type StampId } from "@/lib/stamps/stampCatalog";
+
 
 const PAPER_WIDTH = 720;
 const PAPER_HEIGHT = 900;
@@ -156,9 +159,8 @@ function ToolButton({
       onMouseDown={(event) => event.preventDefault()}
       onPointerDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={`inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-40 ${
-        active ? OPTION_ON : OPTION_OFF
-      }`}
+      className={`inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-40 ${active ? OPTION_ON : OPTION_OFF
+        }`}
     >
       {children}
     </button>
@@ -188,9 +190,8 @@ function ColorDot({
       onMouseDown={(event) => event.preventDefault()}
       onPointerDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={`h-7 w-7 shrink-0 rounded-full border-2 transition hover:scale-110 disabled:opacity-40 ${
-        active ? "scale-110 border-white ring-2 ring-[#b5f5da] ring-offset-2 ring-offset-[#241a40]" : "border-white/25"
-      }`}
+      className={`h-7 w-7 shrink-0 rounded-full border-2 transition hover:scale-110 disabled:opacity-40 ${active ? "scale-110 border-white ring-2 ring-[#b5f5da] ring-offset-2 ring-offset-[#241a40]" : "border-white/25"
+        }`}
       style={{ backgroundColor: color }}
     />
   );
@@ -437,13 +438,13 @@ export function LetterComposer({
   const arrivalLine =
     mode === "private" && timing === "scheduled" && schedule.date && schedule.time
       ? `To arrive ${new Date(`${schedule.date}T${schedule.time}:00${SRI_LANKA_OFFSET}`).toLocaleString("en-GB", {
-          timeZone: "Asia/Colombo",
-          weekday: "short",
-          day: "numeric",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-        })}`
+        timeZone: "Asia/Colombo",
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })}`
       : null;
 
   function pointOn(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -738,12 +739,11 @@ export function LetterComposer({
               role="radio"
               aria-checked={stationery === id}
               aria-label={owned ? `${def.label} paper` : `${def.label} paper, locked`}
-              title={owned ? def.label : def.member ? "Members only" : def.earn?.hint}
+              title={owned ? def.label : paperHint(id)}
               disabled={!owned}
               onClick={() => setStationery(id)}
-              className={`relative h-9 w-9 rounded-full border-2 transition hover:scale-110 disabled:cursor-not-allowed ${
-                stationery === id ? "scale-110 border-white" : "border-white/20"
-              }`}
+              className={`relative h-9 w-9 rounded-full border-2 transition hover:scale-110 disabled:cursor-not-allowed ${stationery === id ? "scale-110 border-white" : "border-white/20"
+                }`}
               style={{ backgroundColor: def.paper }}
             >
               {!owned ? (
@@ -772,9 +772,8 @@ export function LetterComposer({
               title={owned ? stamp.label : stamp.earn.hint}
               disabled={!owned}
               onClick={() => setStampId(stamp.id)}
-              className={`relative aspect-[4/5] rounded-md transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${
-                selected ? "ring-2 ring-[#b5f5da] ring-offset-2 ring-offset-[#241a40]" : ""
-              }`}
+              className={`relative aspect-[4/5] rounded-md transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${selected ? "ring-2 ring-[#b5f5da] ring-offset-2 ring-offset-[#241a40]" : ""
+                }`}
             >
               <StampArt stampId={stamp.id} locked={!owned} />
               {!owned ? (
