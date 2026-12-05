@@ -9,6 +9,7 @@ import { BTN_PRIMARY } from "@/components/ui/buttonStyles";
 import type { PublicLetter } from "@/lib/penpal/publicLetterRepository";
 import { STATIONERY } from "@/lib/penpal/slowMailRules";
 import type { Stationery } from "@/lib/penpal/slowMailRules";
+import { LetterText } from "@/components/penpal/LetterText";
 
 interface PublicLettersSectionProps {
   readonly letters: readonly PublicLetter[];
@@ -56,9 +57,11 @@ function PublicLetterCard({ letter }: { readonly letter: PublicLetter }) {
         className="mt-3 w-full rounded-xl p-4 text-left font-serif text-sm leading-7 transition hover:brightness-95"
         style={{ backgroundColor: paper.paper, color: paper.ink }}
       >
-        <span className={open ? "whitespace-pre-line break-words" : "line-clamp-3 whitespace-pre-line break-words"}>
-          {letter.body || "A drawing"}
-        </span>
+        <LetterText
+          raw={letter.body || ""}
+          ink={paper.ink}
+          className={open ? "" : "line-clamp-3"}
+        />
       </button>
 
       {open && letter.imageData ? (

@@ -2,34 +2,65 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  Bold,
   Brush,
   CalendarClock,
   Check,
   Clock,
   Eraser,
+  Highlighter,
+  Italic,
   Lock,
   Mail,
+  Minus,
   PenLine,
+  Plus,
+  RemoveFormatting,
   Rocket,
   Send,
+  Type,
+  Underline,
   Undo2,
   X,
   Zap,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import {
   sendLetterAction,
   sendPublicLetterAction,
   type LetterInput,
   type MailResult,
 } from "@/app/community/pen-pal/mailActions";
+import { LetterText } from "@/components/penpal/LetterText";
 import { ScheduleCalendar, type Schedule } from "@/components/penpal/ScheduleCalendar";
 import { SignatureEditor } from "@/components/signature/SignatureEditor";
 import { SignatureView } from "@/components/signature/SignatureView";
 import { StampArt } from "@/components/stamps/StampArt";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
+import {
+  DEFAULT_LETTER_STYLE,
+  FONT_IDS,
+  FONT_STACK,
+  HIGHLIGHT_COLORS,
+  joinLetter,
+  MAX_SIZE,
+  MIN_SIZE,
+  stripInlineTags,
+  tagPair,
+  TEXT_INK_COLORS,
+  type FontId,
+  type InlineTag,
+  type LetterStyle,
+} from "@/lib/penpal/letterMarkup";
 import {
   DEFAULT_PAPER_IDS,
   DELIVERY_DELAY_HOURS,
@@ -48,18 +79,13 @@ const INK_STROKE = 3;
 const INK_COLORS = ["#3b1f3a", "#b9a2f5", "#ff9e8a", "#22394f"] as const;
 const SRI_LANKA_OFFSET = "+05:30";
 const HOUR_MS = 60 * 60 * 1000;
-const HIDE_SCROLLBAR = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+/** Room for the style header (about 25 characters) inside the server's 2000 character limit. */
+const TEXT_MAX = MAX_LETTER_LENGTH - 40;
 
-/**
- * The paper is 18 rows wide and 22.5 rows tall (4:5). Each text element starts on a row boundary and
- * is one row high, so its text sits between two ruled lines.
- */
+/** Paper layout in rows. The paper is 18 rows wide and 22.5 rows tall (4:5). */
 const LINES_ACROSS = 18;
 const row = (lines: number) => `${((lines * 100) / LINES_ACROSS).toFixed(4)}cqw`;
-const ruled = (rule: string) =>
-  `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${row(1)} - 1px), ${rule} calc(${row(1)} - 1px), ${rule} ${row(1)})`;
 
-/** Row positions on the paper. Change these in one place to move the layout. */
 const ROW = {
   date: 0,
   arrival: 1,
@@ -77,6 +103,63 @@ const OPTION_ON = "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white";
 const OPTION_OFF = "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]";
 
 type Timing = "default" | "scheduled";
+
+/** A formatting button. It ignores mouse-down so the text selection stays put. */
+function ToolButton({
+  label,
+  onClick,
+  disabled = false,
+  active = false,
+  children,
+}: {
+  readonly label: string;
+  readonly onClick: () => void;
+  readonly disabled?: boolean;
+  readonly active?: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className={`inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-40 ${
+        active ? OPTION_ON : OPTION_OFF
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ColorDot({
+  color,
+  label,
+  onClick,
+  disabled = false,
+}: {
+  readonly color: string;
+  readonly label: string;
+  readonly onClick: () => void;
+  readonly disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className="h-6 w-6 rounded-full border-2 border-white/25 transition hover:scale-110 disabled:opacity-40"
+      style={{ backgroundColor: color }}
+    />
+  );
+}
 
 interface LetterComposerProps {
   readonly mode: "private" | "public";
@@ -114,6 +197,7 @@ export function LetterComposer({
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const editorRef = useRef<HTMLTextAreaElement>(null);
   const drawingRef = useRef(false);
   const lastRef = useRef<{ x: number; y: number } | null>(null);
   const historyRef = useRef<ImageData[]>([]);
@@ -124,7 +208,8 @@ export function LetterComposer({
 
   const [stationery, setStationery] = useState<Stationery>("cream");
   const [stampId, setStampId] = useState<StampId>(defaultStamp);
-  const [body, setBody] = useState("");
+  const [text, setText] = useState("");
+  const [style, setStyle] = useState<LetterStyle>(DEFAULT_LETTER_STYLE);
   const [drawMode, setDrawMode] = useState(false);
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
   const [hasInk, setHasInk] = useState(false);
@@ -137,6 +222,7 @@ export function LetterComposer({
   const [note, setNote] = useState<MailResult | null>(null);
 
   const paper = STATIONERY[stationery];
+  const locked = phase !== "writing";
   const today = new Date().toLocaleDateString("en-GB", {
     timeZone: "Asia/Colombo",
     day: "numeric",
@@ -157,8 +243,7 @@ export function LetterComposer({
           minute: "2-digit",
         })}`
       : null;
-  const canPost = !blocked && phase === "writing" && (body.trim().length > 0 || hasInk) && scheduleReady;
-  const locked = phase !== "writing";
+  const canPost = !blocked && phase === "writing" && (text.trim().length > 0 || hasInk) && scheduleReady;
 
   function pointOn(event: ReactPointerEvent<HTMLCanvasElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -231,6 +316,30 @@ export function LetterComposer({
     clearCanvas();
   }
 
+  /** Wraps the selected text in a style marker. With no selection, it inserts an empty pair and places the cursor inside. */
+  function wrapSelection(tag: InlineTag, color?: string): void {
+    const el = editorRef.current;
+    if (!el || locked) return;
+
+    const [open, close] = tagPair(tag, color);
+    if (text.length + open.length + close.length > TEXT_MAX) return;
+
+    const { selectionStart: start, selectionEnd: end } = el;
+    setText(text.slice(0, start) + open + text.slice(start, end) + close + text.slice(end));
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + open.length, end + open.length);
+    });
+  }
+
+  function bumpSize(delta: number): void {
+    setStyle((current) => ({ ...current, size: Math.min(MAX_SIZE, Math.max(MIN_SIZE, current.size + delta)) }));
+  }
+
+  function chooseFont(event: ChangeEvent<HTMLSelectElement>): void {
+    setStyle((current) => ({ ...current, font: event.target.value as FontId }));
+  }
+
   async function post(): Promise<void> {
     setNote(null);
     if (!scheduleReady) {
@@ -243,7 +352,7 @@ export function LetterComposer({
 
     setPhase("sealing");
     const payload: LetterInput = {
-      body,
+      body: joinLetter(style, text),
       imageData: hasInk && canvasRef.current ? canvasRef.current.toDataURL("image/png") : null,
       stationery,
       stamp: stampId,
@@ -261,7 +370,7 @@ export function LetterComposer({
       setNote(result);
       setTimeout(
         () => {
-          setBody("");
+          setText("");
           setSchedule({ date: "", time: "" });
           setTiming("default");
           clearCanvas();
@@ -339,7 +448,7 @@ export function LetterComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.3 }}
-              className="mt-4 overflow-hidden"
+              className="mt-4"
             >
               <ScheduleCalendar value={schedule} onChange={setSchedule} minLeadMs={minLeadMs} />
             </motion.div>
@@ -511,6 +620,97 @@ export function LetterComposer({
     </section>
   );
 
+  const editorPanel = (
+    <section className={PANEL} aria-labelledby="editor-heading">
+      <p id="editor-heading" className={LABEL}>
+        Write
+      </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Text formatting">
+        <ToolButton label="Bold" onClick={() => wrapSelection("b")} disabled={locked}>
+          <Bold className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+        <ToolButton label="Italic" onClick={() => wrapSelection("i")} disabled={locked}>
+          <Italic className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+        <ToolButton label="Underline" onClick={() => wrapSelection("u")} disabled={locked}>
+          <Underline className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+        <ToolButton label="Remove formatting" onClick={() => setText(stripInlineTags(text))} disabled={locked}>
+          <RemoveFormatting className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+
+        <span className="mx-1 h-6 w-px bg-white/10" aria-hidden="true" />
+
+        <span className="flex items-center gap-1.5">
+          <Highlighter className="h-3.5 w-3.5 text-white/55" aria-hidden="true" />
+          {HIGHLIGHT_COLORS.map((color) => (
+            <ColorDot
+              key={color}
+              color={color}
+              label={`Highlight ${color}`}
+              disabled={locked}
+              onClick={() => wrapSelection("h", color)}
+            />
+          ))}
+        </span>
+
+        <span className="flex items-center gap-1.5">
+          <Type className="h-3.5 w-3.5 text-white/55" aria-hidden="true" />
+          {TEXT_INK_COLORS.map((color) => (
+            <ColorDot
+              key={color}
+              color={color}
+              label={`Text colour ${color}`}
+              disabled={locked}
+              onClick={() => wrapSelection("c", color)}
+            />
+          ))}
+        </span>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="text-xs text-white/55">Font</span>
+        <select
+          aria-label="Font"
+          value={style.font}
+          onChange={chooseFont}
+          disabled={locked}
+          className="h-8 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
+        >
+          {FONT_IDS.map((id) => (
+            <option key={id} value={id}>
+              {FONT_STACK[id].label}
+            </option>
+          ))}
+        </select>
+
+        <span className="ml-2 text-xs text-white/55">Size</span>
+        <ToolButton label="Smaller text" onClick={() => bumpSize(-1)} disabled={locked || style.size <= MIN_SIZE}>
+          <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+        <span className="w-5 text-center text-xs tabular-nums text-white/80">{style.size}</span>
+        <ToolButton label="Larger text" onClick={() => bumpSize(1)} disabled={locked || style.size >= MAX_SIZE}>
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+      </div>
+
+      <textarea
+        ref={editorRef}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        maxLength={TEXT_MAX}
+        disabled={locked}
+        rows={7}
+        placeholder="Write here. Select words, then press a style to apply it."
+        className="mt-4 w-full min-w-0 resize-y rounded-2xl border border-white/10 bg-[#1e1638]/70 p-4 text-sm leading-relaxed text-white placeholder:text-white/35 focus:border-[#b5f5da]/50 focus:outline-none"
+      />
+      <p className="mt-2 text-xs text-white/45">
+        {TEXT_MAX - text.length} characters left. The paper shows the start of a long letter; the full text is delivered.
+      </p>
+    </section>
+  );
+
   const paperBlock = blocked ? (
     <div className="rounded-3xl border border-dashed border-white/15 bg-[#241a40]/80 p-10 text-center">
       <Clock className="mx-auto h-8 w-8 text-[#ffd29a]" aria-hidden="true" />
@@ -518,16 +718,11 @@ export function LetterComposer({
       <p className="mt-2 text-sm text-white/55">You can write again when one arrives.</p>
     </div>
   ) : (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div style={{ containerType: "inline-size" }} className="relative mx-auto w-full max-w-[720px]">
         <div
           className="relative w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
-          style={{
-            aspectRatio: "4 / 5",
-            backgroundColor: paper.paper,
-            color: paper.ink,
-            backgroundImage: ruled(paper.rule),
-          }}
+          style={{ aspectRatio: "4 / 5", backgroundColor: paper.paper, color: paper.ink } as CSSProperties}
         >
           <div
             className="absolute"
@@ -577,51 +772,27 @@ export function LetterComposer({
 
           <p
             className="absolute font-serif"
-            style={{
-              top: row(ROW.greeting),
-              left: "8cqw",
-              right: "26cqw",
-              height: row(1),
-              lineHeight: row(1),
-              fontSize: "4cqw",
-            }}
+            style={{ top: row(ROW.greeting), left: "8cqw", right: "26cqw", height: row(1), lineHeight: row(1), fontSize: "4cqw" }}
           >
             {greeting}
           </p>
 
-          <label htmlFor="letter-body" className="sr-only">
-            Your letter
-          </label>
-          <textarea
-            id="letter-body"
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-            maxLength={MAX_LETTER_LENGTH}
-            disabled={locked}
-            placeholder="Write your letter here..."
-            className={`absolute resize-none overflow-y-auto bg-transparent font-serif placeholder:opacity-40 focus:outline-none ${HIDE_SCROLLBAR}`}
-            style={{
-              top: row(ROW.bodyTop),
-              left: "8cqw",
-              right: "8cqw",
-              height: row(ROW.bodyRows),
-              lineHeight: row(1),
-              fontSize: "3.9cqw",
-              color: paper.ink,
-              padding: 0,
-              margin: 0,
-              border: 0,
-            }}
-          />
+          <div
+            className="absolute overflow-hidden"
+            style={{ top: row(ROW.bodyTop), left: "8cqw", right: "8cqw", height: row(ROW.bodyRows) }}
+          >
+            {text.trim() ? (
+              <LetterText raw={joinLetter(style, text)} ink={paper.ink} unit="cqw" />
+            ) : (
+              <p className="font-serif italic" style={{ fontSize: "3.6cqw", opacity: 0.35, lineHeight: 1.7 }}>
+                Your letter appears here as you write.
+              </p>
+            )}
+          </div>
 
           <p
             className="absolute right-[8cqw] text-right font-serif"
-            style={{
-              top: row(ROW.closing),
-              height: row(1),
-              lineHeight: row(1),
-              fontSize: "4cqw",
-            }}
+            style={{ top: row(ROW.closing), height: row(1), lineHeight: row(1), fontSize: "4cqw" }}
           >
             With love,
           </p>
@@ -698,6 +869,8 @@ export function LetterComposer({
           </AnimatePresence>
         </div>
       </div>
+
+      <div className="mx-auto w-full max-w-[720px]">{editorPanel}</div>
 
       <div className="mx-auto flex w-full max-w-[720px] flex-wrap items-center justify-between gap-4">
         <p role="status" className={`text-sm ${note?.status === "error" ? "text-rose-300" : "text-[#b5f5da]"}`}>

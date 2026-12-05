@@ -5,6 +5,7 @@ import { Feather, Mail, MailOpen } from "lucide-react";
 import { useState } from "react";
 import { openLetterAction } from "@/app/community/pen-pal/mailActions";
 import { LetterComposer } from "@/components/penpal/LetterComposer";
+import { LetterText } from "@/components/penpal/LetterText";
 import { SignatureView } from "@/components/signature/SignatureView";
 import { StampArt } from "@/components/stamps/StampArt";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
@@ -28,12 +29,6 @@ interface SlowMailboxProps {
 }
 
 const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-5 shadow-xl backdrop-blur";
-
-function ruledPaper(rule: string): React.CSSProperties {
-  return {
-    backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent 31px, ${rule} 31px, ${rule} 32px)`,
-  };
-}
 
 /** One delivered letter. Opening an unread letter marks it as read. */
 function LetterItem({
@@ -102,10 +97,7 @@ function LetterItem({
             className="overflow-hidden"
           >
             <div className="p-3">
-              <div
-                className="rounded-xl p-4 font-serif text-sm leading-7 shadow-inner"
-                style={{ backgroundColor: paper.paper, color: paper.ink, ...ruledPaper(paper.rule) }}
-              >
+              <div className="rounded-xl p-4 shadow-inner" style={{ backgroundColor: paper.paper }}>
                 {letter.imageData ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -115,7 +107,7 @@ function LetterItem({
                     className="mb-3 max-h-64 w-full rounded-lg bg-white object-contain"
                   />
                 ) : null}
-                {letter.body ? <p className="whitespace-pre-line break-words">{letter.body}</p> : null}
+                {letter.body ? <LetterText raw={letter.body} ink={paper.ink} /> : null}
                 {letter.signature ? (
                   <div className="mt-4 flex h-14 items-end justify-end" style={{ fontSize: "26px" }}>
                     <SignatureView signature={letter.signature} ink={paper.ink} className="h-full max-w-[60%]" />
