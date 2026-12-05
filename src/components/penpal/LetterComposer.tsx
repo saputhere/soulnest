@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
+  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -60,6 +61,7 @@ import { SignatureView } from "@/components/signature/SignatureView";
 import { StampArt } from "@/components/stamps/StampArt";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
+import { clearDraft, draftKey, loadDraft, saveDraft } from "@/lib/penpal/letterDrafts";
 import {
   DEFAULT_LETTER_STYLE,
   FONT_IDS,
@@ -95,6 +97,7 @@ const INK_STROKE = 3;
 const INK_COLORS = ["#3b1f3a", "#b9a2f5", "#ff9e8a", "#22394f"] as const;
 const SRI_LANKA_OFFSET = "+05:30";
 const HOUR_MS = 60 * 60 * 1000;
+const AUTOSAVE_MS = 800;
 
 const LINES_ACROSS = 18;
 const row = (lines: number) => `${((lines * 100) / LINES_ACROSS).toFixed(4)}cqw`;
@@ -125,6 +128,8 @@ type PaperField = "greeting" | "closing";
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const sameColor = (a: string | null, b: string) => a !== null && a.toLowerCase() === b.toLowerCase();
+const clockTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 function Divider() {
   return <span className="mx-1 h-6 w-px shrink-0 bg-white/10" aria-hidden="true" />;
@@ -193,7 +198,7 @@ function ColorDot({
   );
 }
 
-/** Small popup shown on the paper for typing the greeting or closing. Closes on Enter, Escape, Done, or a click away. */
+/** Small popup for typing the greeting or closing. Closes on Enter, Escape, Done, or a click away. */
 function PaperPopover({
   label,
   value,
@@ -219,12 +224,7 @@ function PaperPopover({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-label={label}
-      className="absolute z-20 rounded-xl border border-white/15 bg-[#241a40] p-2.5 shadow-2xl"
-      style={style}
-    >
+    <div role="dialog" aria-label={label} className="absolute z-20 rounded-xl border border-white/15 bg-[#241a40] p-2.5 shadow-2xl" style={style}>
       <label className="block text-[11px] uppercase tracking-wider text-white/55">
         {label}
         <input
@@ -240,20 +240,10 @@ function PaperPopover({
         />
       </label>
       <div className="mt-2 flex justify-end gap-2">
-        <button
-          type="button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => onChange("")}
-          className={BTN_SECONDARY}
-        >
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onChange("")} className={BTN_SECONDARY}>
           Use default
         </button>
-        <button
-          type="button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={onClose}
-          className={BTN_PRIMARY}
-        >
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onClose} className={BTN_PRIMARY}>
           Done
         </button>
       </div>
@@ -276,8 +266,9 @@ interface LetterComposerProps {
 }
 
 /**
- * Letter studio. The letter is written directly on the paper and styled by selection.
- * Click the greeting or closing on the paper to change it. Empty fields fall back to the defaults.
+ * Letter studio. Writes directly on the paper. Drafts are saved in this browser for each recipient,
+ * saved automatically as you write, and cleared when the letter is sent. Drawings and signatures are not
+ * kept in drafts because they are too large for browser storage.
  */
 export function LetterComposer({
   mode,
@@ -300,6 +291,7 @@ export function LetterComposer({
   const lastRef = useRef<{ x: number; y: number } | null>(null);
   const historyRef = useRef<ImageData[]>([]);
 
+  const storageKey = draftKey(mode, partnerId);
   const defaultStamp: StampId = ownedStamps.includes("first-letter")
     ? "first-letter"
     : (ownedStamps[0] ?? "first-letter");
@@ -316,6 +308,10 @@ export function LetterComposer({
   const [raw, setRaw] = useState("");
   const [plain, setPlain] = useState("");
   const [editorKey, setEditorKey] = useState(0);
+  const [draftRaw, setDraftRaw] = useState<string | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [draftFailed, setDraftFailed] = useState(false);
   const [active, setActive] = useState<ActiveFormats>(NO_FORMATS);
   const [drawMode, setDrawMode] = useState(false);
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
@@ -327,6 +323,78 @@ export function LetterComposer({
   const [editingSignature, setEditingSignature] = useState(false);
   const [phase, setPhase] = useState<"writing" | "sealing" | "sent">("writing");
   const [note, setNote] = useState<MailResult | null>(null);
+
+  // Load a saved draft once the page is in the browser, so server and browser markup match.
+  useEffect(() => {
+    const draft = loadDraft(storageKey);
+    if (draft) {
+      if (ownedPapers.includes(draft.stationery)) setStationery(draft.stationery);
+      if (ownedStamps.includes(draft.stampId)) setStampId(draft.stampId);
+      setLetterStyle({ ...DEFAULT_LETTER_STYLE, font: draft.font, size: draft.size });
+      setGreetingText(draft.greeting);
+      setClosingText(draft.closing);
+      setTiming(draft.timing);
+      setSchedule({ date: draft.date, time: draft.time });
+      setDraftRaw(draft.body);
+      setEditorKey((key) => key + 1);
+      setSavedAt(draft.savedAt);
+    }
+    setDraftReady(true);
+    // Runs once for each recipient. The key changes only when the recipient changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  // Keeps the latest values for the autosave timer, so it never saves an older copy.
+  const latest = useRef({ raw, plain, greetingText, closingText, stationery, stampId, letterStyle, timing, schedule });
+  latest.current = { raw, plain, greetingText, closingText, stationery, stampId, letterStyle, timing, schedule };
+
+  function persistDraft(): void {
+    const current = latest.current;
+    const empty = current.plain.trim() === "" && current.greetingText.trim() === "" && current.closingText.trim() === "";
+    if (empty) {
+      clearDraft(storageKey);
+      setSavedAt(null);
+      setDraftFailed(false);
+      return;
+    }
+    const at = saveDraft(storageKey, {
+      body: current.raw,
+      greeting: current.greetingText,
+      closing: current.closingText,
+      stationery: current.stationery,
+      stampId: current.stampId,
+      font: current.letterStyle.font,
+      size: current.letterStyle.size,
+      timing: current.timing,
+      date: current.schedule.date,
+      time: current.schedule.time,
+    });
+    setSavedAt(at);
+    setDraftFailed(at === null);
+  }
+
+  function discardDraft(): void {
+    clearDraft(storageKey);
+    setGreetingText("");
+    setClosingText("");
+    setRaw("");
+    setPlain("");
+    setDraftRaw(null);
+    setSavedAt(null);
+    setDraftFailed(false);
+    setSchedule({ date: "", time: "" });
+    setTiming("default");
+    setEditorKey((key) => key + 1);
+  }
+
+  // Autosave: saves a short pause after the last change. Paused while a letter is being sent.
+  useEffect(() => {
+    if (!draftReady || phase !== "writing") return;
+    const timer = window.setTimeout(persistDraft, AUTOSAVE_MS);
+    return () => window.clearTimeout(timer);
+    // persistDraft reads the latest values through a ref, so the dependencies below are enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftReady, phase, raw, plain, greetingText, closingText, stationery, stampId, letterStyle, timing, schedule]);
 
   // The selection controls show what the selected text has, falling back to the letter's own settings.
   const selFont: FontId = active.f ?? letterStyle.font;
@@ -343,12 +411,13 @@ export function LetterComposer({
     year: "numeric",
   });
 
+  // What the paper shows is exactly what gets saved, so the recipient reads the same greeting and closing.
   const shownGreeting = sanitiseHeaderText(greetingText, GREETING_MAX) || defaultGreeting;
   const shownClosing = sanitiseHeaderText(closingText, CLOSING_MAX) || defaultClosing;
 
   const minLeadMs = (transit?.hours ?? 0) * HOUR_MS;
   const scheduleReady = timing === "default" || (schedule.date !== "" && schedule.time !== "");
-  const body = joinLetter({ ...letterStyle, greeting: greetingText, closing: closingText }, raw);
+  const body = joinLetter({ ...letterStyle, greeting: shownGreeting, closing: shownClosing }, raw);
   const overLimit = body.length > MAX_LETTER_LENGTH;
   const hasText = plain.trim().length > 0;
   const canPost = !blocked && phase === "writing" && (hasText || hasInk) && scheduleReady && !overLimit;
@@ -478,6 +547,7 @@ export function LetterComposer({
     const [result] = await Promise.all([send, new Promise((resolve) => setTimeout(resolve, reduceMotion ? 0 : 1600))]);
 
     if (result.status === "ok") {
+      clearDraft(storageKey);
       setPhase("sent");
       setNote(result);
       setTimeout(
@@ -486,6 +556,8 @@ export function LetterComposer({
           setPlain("");
           setGreetingText("");
           setClosingText("");
+          setDraftRaw(null);
+          setSavedAt(null);
           setActive(NO_FORMATS);
           setEditorKey((key) => key + 1);
           setSchedule({ date: "", time: "" });
@@ -597,12 +669,7 @@ export function LetterComposer({
               Use my saved
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={() => setEditingSignature((value) => !value)}
-            disabled={locked}
-            className={BTN_SECONDARY}
-          >
+          <button type="button" onClick={() => setEditingSignature((value) => !value)} disabled={locked} className={BTN_SECONDARY}>
             <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
             Sign for this letter
           </button>
@@ -662,10 +729,7 @@ export function LetterComposer({
               style={{ backgroundColor: def.paper }}
             >
               {!owned ? (
-                <Lock
-                  className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 text-[#3b1f3a]"
-                  aria-hidden="true"
-                />
+                <Lock className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 text-[#3b1f3a]" aria-hidden="true" />
               ) : null}
             </button>
           );
@@ -804,26 +868,12 @@ export function LetterComposer({
         <div className={TOOL_ROW}>
           <Type className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
           {TEXT_INK_COLORS.map((color) => (
-            <ColorDot
-              key={color}
-              color={color}
-              label={`Text colour ${color}`}
-              disabled={!canStyle}
-              active={sameColor(active.c, color)}
-              onClick={() => format("c", color)}
-            />
+            <ColorDot key={color} color={color} label={`Text colour ${color}`} disabled={!canStyle} active={sameColor(active.c, color)} onClick={() => format("c", color)} />
           ))}
           <Divider />
           <Highlighter className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
           {HIGHLIGHT_COLORS.map((color) => (
-            <ColorDot
-              key={color}
-              color={color}
-              label={`Highlight ${color}`}
-              disabled={!canStyle}
-              active={sameColor(active.h, color)}
-              onClick={() => format("h", color)}
-            />
+            <ColorDot key={color} color={color} label={`Highlight ${color}`} disabled={!canStyle} active={sameColor(active.h, color)} onClick={() => format("h", color)} />
           ))}
         </div>
 
@@ -886,8 +936,7 @@ export function LetterComposer({
         </div>
 
         <p className="text-[11px] leading-relaxed text-white/40">
-          Select text on the paper, then press a style. Highlighted buttons show what is already applied, and pressing
-          one again turns it off. Click the greeting or closing on the paper to change it.
+          Select text on the paper, then press a style. Highlighted buttons show what is already applied, and pressing one again turns it off. Click the greeting or closing on the paper to change it.
         </p>
       </div>
     </section>
@@ -939,16 +988,7 @@ export function LetterComposer({
             aria-label={`Greeting: ${shownGreeting}. Click to change.`}
             title="Click to change the greeting"
             className="absolute block cursor-text truncate rounded font-serif transition hover:bg-black/5 disabled:cursor-default disabled:hover:bg-transparent"
-            style={{
-              top: row(ROW.greeting),
-              left: "8cqw",
-              right: "26cqw",
-              height: row(1),
-              lineHeight: row(1),
-              fontSize: "4cqw",
-              textAlign: "left",
-              color: "inherit",
-            }}
+            style={{ top: row(ROW.greeting), left: "8cqw", right: "26cqw", height: row(1), lineHeight: row(1), fontSize: "4cqw", textAlign: "left", color: "inherit" }}
           >
             {shownGreeting}
           </button>
@@ -964,6 +1004,7 @@ export function LetterComposer({
             baseCqw={SIZE_CQW[letterStyle.size - 1]}
             editable={canStyle}
             placeholder="Start your letter here. Select any words to style them."
+            initialRaw={draftRaw ?? undefined}
             onChange={(nextRaw, nextPlain) => {
               setRaw(nextRaw);
               setPlain(nextPlain);
@@ -978,16 +1019,7 @@ export function LetterComposer({
             aria-label={`Closing: ${shownClosing}. Click to change.`}
             title="Click to change the closing"
             className="absolute block cursor-text truncate rounded font-serif transition hover:bg-black/5 disabled:cursor-default disabled:hover:bg-transparent"
-            style={{
-              top: row(ROW.closing),
-              right: "8cqw",
-              maxWidth: "60cqw",
-              height: row(1),
-              lineHeight: row(1),
-              fontSize: "4cqw",
-              textAlign: "right",
-              color: "inherit",
-            }}
+            style={{ top: row(ROW.closing), right: "8cqw", maxWidth: "60cqw", height: row(1), lineHeight: row(1), fontSize: "4cqw", textAlign: "right", color: "inherit" }}
           >
             {shownClosing}
           </button>
@@ -1070,16 +1102,31 @@ export function LetterComposer({
             value={closingText}
             placeholder={defaultClosing}
             max={CLOSING_MAX}
-            style={{
-              top: row(ROW.closing),
-              right: "8cqw",
-              width: "min(84cqw, 20rem)",
-              transform: "translateY(calc(-100% - 0.6cqw))",
-            }}
+            style={{ top: row(ROW.closing), right: "8cqw", width: "min(84cqw, 20rem)", transform: "translateY(calc(-100% - 0.6cqw))" }}
             onChange={setClosingText}
             onClose={() => setEditingField(null)}
           />
         ) : null}
+      </div>
+
+      <div className="mx-auto flex w-full max-w-[720px] flex-wrap items-center justify-between gap-3 text-xs text-white/55">
+        <span role="status">
+          {draftFailed
+            ? "Couldn't save the draft on this device. Check browser storage."
+            : savedAt
+              ? `Draft saved at ${clockTime(savedAt)} on this device`
+              : "Drafts save automatically on this device"}
+        </span>
+        <span className="flex gap-2">
+          <button type="button" onClick={persistDraft} disabled={locked} className={BTN_SECONDARY}>
+            Save draft
+          </button>
+          {savedAt ? (
+            <button type="button" onClick={discardDraft} disabled={locked} className={BTN_SECONDARY}>
+              Discard draft
+            </button>
+          ) : null}
+        </span>
       </div>
 
       <div className="mx-auto flex w-full max-w-[720px] flex-wrap items-center justify-between gap-3">

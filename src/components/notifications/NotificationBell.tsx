@@ -3,7 +3,8 @@
 import { Bell, Check, Mail, MessageCircle, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { markNotificationsSeenAction } from "@/app/community/notifications/actions";
 import { respondPenPalRequestAction } from "@/app/community/penpal/actions";
 import { respondToRequestAction } from "@/app/community/social/actions";
@@ -12,6 +13,7 @@ import type { NotificationSummary } from "@/lib/social/notificationRepository";
 
 const OK = BTN_PRIMARY;
 const NO = BTN_SECONDARY;
+const DESKTOP_MIN_WIDTH = 640;
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
@@ -24,10 +26,48 @@ function Section({ title, children }: { readonly title: string; readonly childre
 
 export function NotificationBell({ summary }: { readonly summary: NotificationSummary }) {
   const router = useRouter();
+  const anchorRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [messagesSeen, setMessagesSeen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
   const [pending, start] = useTransition();
   const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => setMounted(true), []);
+
+  // Measures the bell so the desktop panel sits right under it. Phones use a full-width sheet instead.
+  useLayoutEffect(() => {
+    if (!open) return;
+    function measure(): void {
+      const el = anchorRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      setPosition({
+        top: rect.bottom + 8,
+        right: Math.max(8, window.innerWidth - rect.right),
+        maxHeight: window.innerHeight - rect.bottom - 24,
+      });
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent): void {
+      if (event.key === "Escape") close();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // close reads the latest messagesSeen through the function it is defined with on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, messagesSeen]);
 
   // Messages clear when the bell is opened. Letters clear only when the letter itself is opened.
   const messageUnread = summary.unread
@@ -42,10 +82,14 @@ export function NotificationBell({ summary }: { readonly summary: NotificationSu
   const isEmpty =
     summary.followRequests.length === 0 && summary.penRequests.length === 0 && summary.unread.length === 0;
 
+  function close(): void {
+    setOpen(false);
+    if (messagesSeen) router.refresh();
+  }
+
   function toggle(): void {
     if (open) {
-      setOpen(false);
-      if (messagesSeen) router.refresh();
+      close();
       return;
     }
     setOpen(true);
@@ -71,9 +115,144 @@ export function NotificationBell({ summary }: { readonly summary: NotificationSu
     });
   }
 
+  const isDesktop = mounted && typeof window !== "undefined" && window.innerWidth >= DESKTOP_MIN_WIDTH;
+  const panelStyle: CSSProperties | undefined =
+    isDesktop && position
+      ? {
+          top: position.top,
+          right: position.right,
+          left: "auto",
+          bottom: "auto",
+          maxHeight: Math.max(240, position.maxHeight),
+          width: "min(22rem, calc(100vw - 2rem))",
+        }
+      : undefined;
+
+  const panel = (
+    <>
+      <button type="button" aria-label="Close notifications" onClick={close} className="fixed inset-0 z-[60] cursor-default bg-black/20" />
+      <div
+        role="dialog"
+        aria-label="Notifications"
+        style={panelStyle}
+        className="fixed inset-x-3 bottom-4 top-20 z-[70] space-y-5 overflow-y-auto rounded-2xl border border-white/10 bg-[#241a40] p-4 shadow-2xl [scrollbar-width:thin] sm:inset-x-auto"
+      >
+        <div className="flex items-center justify-between">
+          <p className="font-serif text-lg text-white">Notifications</p>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/60 hover:bg-white/10"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {letterUnread > 0 ? (
+          <p className="rounded-xl bg-[#ffd29a]/10 px-3 py-2 text-sm text-[#ffe6bd]">
+            You have {letterUnread} {letterUnread === 1 ? "letter" : "letters"} in your letter box.
+          </p>
+        ) : null}
+
+        {summary.followRequests.length > 0 ? (
+          <Section title="Follow requests">
+            {summary.followRequests.map((request) => (
+              <div
+                key={request.followerId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-3 py-2.5"
+              >
+                <p className="flex min-w-0 items-center gap-2 text-sm text-white/85">
+                  <UserPlus className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
+                  <span className="truncate">{request.name}</span>
+                </p>
+                <div className="flex shrink-0 gap-1.5">
+                  <button type="button" disabled={pending} onClick={() => answerFollow(request.followerId, true)} className={OK}>
+                    <Check className="h-3 w-3" aria-hidden="true" />
+                    Accept
+                  </button>
+                  <button type="button" disabled={pending} onClick={() => answerFollow(request.followerId, false)} className={NO}>
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </Section>
+        ) : null}
+
+        {summary.penRequests.length > 0 ? (
+          <Section title="Pen pal requests">
+            {summary.penRequests.map((request) => (
+              <div
+                key={request.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-3 py-2.5"
+              >
+                <p className="flex min-w-0 items-center gap-2 text-sm text-white/85">
+                  <Mail className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
+                  <span className="truncate">{request.name}</span>
+                </p>
+                <div className="flex shrink-0 gap-1.5">
+                  <button type="button" disabled={pending} onClick={() => answerPenPal(request.id, true)} className={OK}>
+                    <Check className="h-3 w-3" aria-hidden="true" />
+                    Accept
+                  </button>
+                  <button type="button" disabled={pending} onClick={() => answerPenPal(request.id, false)} className={NO}>
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </Section>
+        ) : null}
+
+        {summary.unread.length > 0 ? (
+          <Section title="New">
+            {summary.unread.map((thread) => (
+              <Link
+                key={`${thread.kind}-${thread.partnerId}`}
+                href={
+                  thread.kind === "letter"
+                    ? `/community/pen-pal/${thread.partnerId}`
+                    : `/community/messages/${thread.partnerId}`
+                }
+                onClick={() => setOpen(false)}
+                className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-3 py-2.5 transition hover:bg-white/[0.08]"
+              >
+                <span className="flex min-w-0 items-center gap-2 text-sm text-white/85">
+                  {thread.kind === "letter" ? (
+                    <Mail className="h-4 w-4 shrink-0 text-[#ffd29a]" aria-hidden="true" />
+                  ) : (
+                    <MessageCircle className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
+                  )}
+                  <span className="truncate">
+                    {thread.kind === "letter"
+                      ? `You have ${thread.count} ${thread.count === 1 ? "letter" : "letters"} from ${thread.name}`
+                      : `New message from ${thread.name}`}
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full bg-[#ffb8d6] px-2 py-0.5 text-[10px] font-semibold text-[#2a1f4a]">
+                  {thread.count}
+                </span>
+              </Link>
+            ))}
+          </Section>
+        ) : null}
+
+        {isEmpty ? <p className="py-4 text-center text-sm text-white/50">You&apos;re all caught up.</p> : null}
+
+        {note ? (
+          <p role="status" className="text-xs text-[#b5f5da]">
+            {note}
+          </p>
+        ) : null}
+      </div>
+    </>
+  );
+
   return (
     <div className="relative">
       <button
+        ref={anchorRef}
         type="button"
         onClick={toggle}
         aria-expanded={open}
@@ -88,114 +267,7 @@ export function NotificationBell({ summary }: { readonly summary: NotificationSu
         ) : null}
       </button>
 
-      {open ? (
-        <>
-          <button type="button" aria-label="Close notifications" onClick={toggle} className="fixed inset-0 z-40 cursor-default" />
-          <div
-            role="dialog"
-            aria-label="Notifications"
-            className="absolute right-0 top-12 z-50 max-h-[70dvh] w-[min(22rem,calc(100vw-2.5rem))] space-y-5 overflow-y-auto rounded-2xl border border-white/10 bg-[#241a40] p-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <p className="font-serif text-lg text-white">Notifications</p>
-              <button
-                type="button"
-                onClick={toggle}
-                aria-label="Close"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-                        {letterUnread > 0 ? (
-              <p className="rounded-xl bg-[#ffd29a]/10 px-3 py-2 text-sm text-[#ffe6bd]">
-                You have {letterUnread} {letterUnread === 1 ? "letter" : "letters"} in your letter box.
-              </p>
-            ) : null}
-
-            {summary.followRequests.length > 0 ? (
-              <Section title="Follow requests">
-                {summary.followRequests.map((request) => (
-                  <div key={request.followerId} className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-3 py-2.5">
-                    <p className="flex min-w-0 items-center gap-2 text-sm text-white/85">
-                      <UserPlus className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
-                      <span className="truncate">{request.name}</span>
-                    </p>
-                    <div className="flex shrink-0 gap-1.5">
-                      <button type="button" disabled={pending} onClick={() => answerFollow(request.followerId, true)} className={OK}>
-                        <Check className="h-3 w-3" aria-hidden="true" />
-                        Accept
-                      </button>
-                      <button type="button" disabled={pending} onClick={() => answerFollow(request.followerId, false)} className={NO}>
-                        Decline
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </Section>
-            ) : null}
-
-            {summary.penRequests.length > 0 ? (
-              <Section title="Pen pal requests">
-                {summary.penRequests.map((request) => (
-                  <div key={request.id} className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-3 py-2.5">
-                    <p className="flex min-w-0 items-center gap-2 text-sm text-white/85">
-                      <Mail className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
-                      <span className="truncate">{request.name}</span>
-                    </p>
-                    <div className="flex shrink-0 gap-1.5">
-                      <button type="button" disabled={pending} onClick={() => answerPenPal(request.id, true)} className={OK}>
-                        <Check className="h-3 w-3" aria-hidden="true" />
-                        Accept
-                      </button>
-                      <button type="button" disabled={pending} onClick={() => answerPenPal(request.id, false)} className={NO}>
-                        Decline
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </Section>
-            ) : null}
-
-            {summary.unread.length > 0 ? (
-              <Section title="New">
-                {summary.unread.map((thread) => (
-                  <Link
-                    key={`${thread.kind}-${thread.partnerId}`}
-                    href={
-                      thread.kind === "letter"
-                        ? `/community/pen-pal/${thread.partnerId}`
-                        : `/community/messages/${thread.partnerId}`
-                    }
-                    onClick={() => setOpen(false)}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-3 py-2.5 transition hover:bg-white/[0.08]"
-                  >
-                    <span className="flex min-w-0 items-center gap-2 text-sm text-white/85">
-                      {thread.kind === "letter" ? (
-                        <Mail className="h-4 w-4 shrink-0 text-[#ffd29a]" aria-hidden="true" />
-                      ) : (
-                        <MessageCircle className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
-                      )}
-                      <span className="truncate">
-                        {thread.kind === "letter"
-                          ? `You have ${thread.count} ${thread.count === 1 ? "letter" : "letters"} from ${thread.name}`
-                          : `New message from ${thread.name}`}
-                      </span>
-                    </span>
-                    <span className="shrink-0 rounded-full bg-[#ffb8d6] px-2 py-0.5 text-[10px] font-semibold text-[#2a1f4a]">
-                      {thread.count}
-                    </span>
-                  </Link>
-                ))}
-              </Section>
-            ) : null}
-
-            {isEmpty ? <p className="py-4 text-center text-sm text-white/50">You&apos;re all caught up.</p> : null}
-
-            {note ? <p role="status" className="text-xs text-[#b5f5da]">{note}</p> : null}
-          </div>
-        </>
-      ) : null}
+      {open && mounted ? createPortal(panel, document.body) : null}
     </div>
   );
 }

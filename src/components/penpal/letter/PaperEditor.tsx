@@ -22,7 +22,7 @@ import {
   type CaseId,
   type FontId,
 } from "@/lib/penpal/letterMarkup";
-import { plainText, serializeLetter } from "./serializeLetter";
+import { plainText, renderLetterDom, serializeLetter } from "./serializeLetter";
 
 export type FormatKey = "b" | "i" | "u" | "s" | "h" | "c" | "f" | "z" | "t" | "k";
 
@@ -73,6 +73,8 @@ interface PaperEditorProps {
   readonly baseCqw: number;
   readonly editable: boolean;
   readonly placeholder: string;
+  /** A saved draft's stored markup, restored once when the editor mounts. */
+  readonly initialRaw?: string;
   readonly onChange: (raw: string, plain: string) => void;
   readonly onActiveChange: (formats: ActiveFormats) => void;
 }
@@ -323,7 +325,19 @@ function removeStyle(range: Range, root: HTMLElement, key: FormatKey): Range | n
  * and the ruled lines all behave naturally. Styles are applied to the current selection.
  */
 export const PaperEditor = forwardRef<PaperEditorHandle, PaperEditorProps>(function PaperEditor(props, ref) {
-  const { top, height, lineHeight, ink, fontCss, baseCqw, editable, placeholder, onChange, onActiveChange } = props;
+  const {
+    top,
+    height,
+    lineHeight,
+    ink,
+    fontCss,
+    baseCqw,
+    editable,
+    placeholder,
+    initialRaw,
+    onChange,
+    onActiveChange,
+  } = props;
   const rootRef = useRef<HTMLDivElement>(null);
   const lastRangeRef = useRef<Range | null>(null);
   const lastReportRef = useRef("");
@@ -359,6 +373,16 @@ export const PaperEditor = forwardRef<PaperEditorHandle, PaperEditorProps>(funct
     document.addEventListener("selectionchange", onSelectionChange);
     return () => document.removeEventListener("selectionchange", onSelectionChange);
     // report only reads refs, so the first version is always up to date.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Restores a saved draft once, when the editor mounts. The composer remounts the editor with a new key to do this.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || !initialRaw) return;
+    renderLetterDom(root, initialRaw);
+    emit();
+    // Runs once on mount. initialRaw is only used for the first render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
