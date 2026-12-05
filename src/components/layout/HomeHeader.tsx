@@ -19,16 +19,14 @@ const PAGE_LINKS = [
 interface HomeHeaderProps {
   readonly logo: ReactNode;
   readonly account: ReactNode;
-  readonly music: ReactNode;
 }
 
 /**
- * Desktop: logo, account, and music on one row, with the planet row below.
- * Tablet and phone: logo and a menu button. The menu holds the account controls,
- * music, the planet sections, and page links. PlanetNav is mounted in only one place
- * at a time, so its element IDs stay unique.
+ * Desktop: logo and account on one row, with the planet row below.
+ * Tablet and phone: logo and a menu button. The menu holds the account controls, the planet
+ * sections, and page links. The music player is mounted at page level, so it is not part of the menu.
  */
-export function HomeHeader({ logo, account, music }: HomeHeaderProps) {
+export function HomeHeader({ logo, account }: HomeHeaderProps) {
   const [isDesktop, setIsDesktop] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -60,10 +58,7 @@ export function HomeHeader({ logo, account, music }: HomeHeaderProps) {
         {logo}
 
         {isDesktop ? (
-          <div className="flex items-center gap-3">
-            {account}
-            {music}
-          </div>
+          <div className="flex items-center gap-3">{account}</div>
         ) : (
           <button
             type="button"
@@ -106,10 +101,7 @@ export function HomeHeader({ logo, account, music }: HomeHeaderProps) {
               <h2 id="menu-account" className="mb-3 text-xs uppercase tracking-[0.25em] text-white/45">
                 Account
               </h2>
-              <div className="flex flex-wrap items-center gap-3">
-                {account}
-                {music}
-              </div>
+              <div className="flex flex-wrap items-center gap-3">{account}</div>
             </section>
 
             <section aria-labelledby="menu-sections">

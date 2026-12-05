@@ -8,11 +8,11 @@ import { grantEarnedPapers, ownsPaper } from "@/lib/penpal/paperRepository";
 import { addPublicLetter, markPublicLetterRead } from "@/lib/penpal/publicLetterRepository";
 import { MAX_LETTER_LENGTH, MAX_LETTERS_IN_TRANSIT, STATIONERY_IDS, type Stationery } from "@/lib/penpal/slowMailRules";
 import * as repo from "@/lib/penpal/slowMailRepository";
+import { checkSignature, type Signature } from "@/lib/signature/signatureRules";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { grantEarnedStamps, ownsStamp } from "@/lib/stamps/stampRepository";
 import { isStampId } from "@/lib/stamps/stampCatalog";
 import { checkImageDataUrl } from "@/lib/social/socialRules";
-import { checkSignature, type Signature } from "@/lib/signature/signatureRules";
 
 export type MailResult = { status: "ok"; message: string } | { status: "error"; message: string };
 
@@ -119,8 +119,12 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
   const checked = await checkLetter(input, me);
   if (!checked.ok) return fail(checked.message);
 
-  // The route is worked out here, from the stored addresses. The browser can't choose a faster route.
+  // The route is worked out on the server from saved postal-code coordinates. The browser can't change it.
   const route = await transitBetween(me, input.partnerId);
+  if (!route.ready) {
+    return fail("Both of you need a pen pal profile with a postal code before letters can be sent.");
+  }
+
   const arrival = resolveArrival(input.deliverAt, route.hours);
   if ("error" in arrival) return fail(arrival.error);
 
@@ -148,7 +152,7 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
   revalidatePath("/community/pen-pal");
 
   if (outcome === "sent") {
-    return ok(arrival.iso ? "Your letter is scheduled." : `Your letter is on its way. ${route.label}.`);
+    return ok(arrival.iso ? "Your letter is scheduled." : `Your letter is on its way. ${route.label}`);
   }
   if (outcome === "in_transit") {
     return fail(

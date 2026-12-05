@@ -1,60 +1,62 @@
 import { getSql } from "@/lib/db";
-
-/** Standard transit in hours for each route. Adjust these to match your real postal times. */
-export const TRANSIT_HOURS = {
-  sameCity: 24,
-  domestic: 48,
-  international: 120,
-  unknown: 48,
-} as const;
-
-export type TransitZone = keyof typeof TRANSIT_HOURS;
-
-export interface TransitQuote {
-  readonly zone: TransitZone;
-  readonly hours: number;
-  readonly label: string;
-}
+import { distanceKm, transitHours } from "./penProfileRules";
 
 /** Speed Post is shown in the UI as coming soon. Flip this once the premium service is live. */
 export const SPEED_POST_AVAILABLE = false;
 
-const LABELS: Record<TransitZone, string> = {
-  sameCity: "Same city, about 1 day",
-  domestic: "Within Sri Lanka, about 2 days",
-  international: "International, about 5 days",
-  unknown: "Within Sri Lanka, about 2 days",
-};
-
-function normaliseCity(value: string | null): string {
-  return (value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+export interface TransitQuote {
+  /** False when either member has no pen pal profile, so no route can be worked out. */
+  readonly ready: boolean;
+  readonly hours: number;
+  readonly km: number | null;
+  readonly arrivalAt: string | null;
+  /** Short line for the sender, for example "Arrives about 12 Dec, 09:30 (SL time) · 7,800 km". */
+  readonly label: string;
 }
 
+const NOT_READY: TransitQuote = {
+  ready: false,
+  hours: 0,
+  km: null,
+  arrivalAt: null,
+  label: "Add a postal code to your pen pal profile to see the arrival time.",
+};
+
 /**
- * Works out the route between two members from their saved addresses. Only the zone and timing are
- * returned. The cities are compared on the server and never sent to the browser.
+ * Works out the route between two pen pals from their saved postal-code coordinates.
+ * Only the distance, timing, and estimated arrival are returned. Addresses never reach the browser.
  */
 export async function transitBetween(senderId: string, recipientId: string): Promise<TransitQuote> {
   const sql = getSql();
   const rows = (await sql`
-    SELECT a.user_id, a.city, a.is_domestic
-    FROM member_addresses a
-    WHERE a.user_id IN (${senderId}::uuid, ${recipientId}::uuid)
-  `) as { user_id: string; city: string | null; is_domestic: boolean }[];
+    SELECT user_id, country, lat, lng
+    FROM pen_pal_profiles
+    WHERE user_id IN (${senderId}::uuid, ${recipientId}::uuid)
+  `) as { user_id: string; country: string; lat: number | string; lng: number | string }[];
 
   const sender = rows.find((row) => row.user_id === senderId);
   const recipient = rows.find((row) => row.user_id === recipientId);
+  if (!sender || !recipient) return NOT_READY;
 
-  let zone: TransitZone;
-  if (!sender || !recipient) {
-    zone = "unknown";
-  } else if (!sender.is_domestic || !recipient.is_domestic) {
-    zone = "international";
-  } else if (normaliseCity(sender.city) !== "" && normaliseCity(sender.city) === normaliseCity(recipient.city)) {
-    zone = "sameCity";
-  } else {
-    zone = "domestic";
-  }
+  const from = { lat: Number(sender.lat), lng: Number(sender.lng) };
+  const to = { lat: Number(recipient.lat), lng: Number(recipient.lng) };
+  const km = Math.round(distanceKm(from, to));
+  const hours = transitHours(km, sender.country === recipient.country);
 
-  return { zone, hours: TRANSIT_HOURS[zone], label: LABELS[zone] };
+  const arrival = new Date(Date.now() + hours * 60 * 60 * 1000);
+  const when = arrival.toLocaleString("en-GB", {
+    timeZone: "Asia/Colombo",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  return {
+    ready: true,
+    hours,
+    km,
+    arrivalAt: arrival.toISOString(),
+    label: `Arrives about ${when} (SL time) · ${km.toLocaleString("en-GB")} km`,
+  };
 }

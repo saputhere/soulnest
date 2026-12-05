@@ -31,7 +31,7 @@ const SCROLLBAR = "[scrollbar-width:thin] [scrollbar-color:rgba(181,245,218,0.35
 /** Maps every form state onto the shared status line, which knows only idle, ok, and error. */
 function feedback(state: AuthFormState): { status: "idle" | "ok" | "error"; message?: string } {
   if (state.status === "idle") return { status: "idle" };
-  return { status: state.status === "ok" ? "ok" : "error", message: state.message };
+  return { status: state.status, message: state.message };
 }
 
 interface AuthDialogProps {
@@ -199,7 +199,6 @@ function LoginForm({ redirectTo, onForgot }: { readonly redirectTo: string; read
   const emailError = showEmailError ? emailCheck.error?.issues[0]?.message ?? null : null;
 
   const canSubmit = emailCheck.success && password.length > 0 && !isPending;
-  const unverifiedEmail = state.status === "unverified" ? state.email : null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     if (!canSubmit) {
@@ -230,18 +229,20 @@ function LoginForm({ redirectTo, onForgot }: { readonly redirectTo: string; read
         </button>
       </form>
 
-      {unverifiedEmail ? (
-        <form action={resendAction} className="rounded-xl bg-white/[0.04] p-3">
-          <input type="hidden" name="email" value={unverifiedEmail} />
-          <p className="mb-2 text-xs text-white/55">Didn&apos;t get the email? Check your spam folder, or send it again.</p>
-          <button type="submit" disabled={isResending} className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/10 disabled:opacity-50">
-            {isResending ? "Sending..." : "Resend verification email"}
-          </button>
-          <div className="mt-2">
-            <FormStatus {...feedback(resendState)} />
-          </div>
-        </form>
-      ) : null}
+      <form action={resendAction} className="rounded-xl bg-white/[0.04] p-3">
+        <input type="hidden" name="email" value={email} />
+        <p className="mb-2 text-xs text-white/55">Didn&apos;t get a verification email? Enter your email above, then send it again.</p>
+        <button
+          type="submit"
+          disabled={isResending || !emailCheck.success}
+          className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
+        >
+          {isResending ? "Sending..." : "Resend verification email"}
+        </button>
+        <div className="mt-2">
+          <FormStatus {...feedback(resendState)} />
+        </div>
+      </form>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { BackgroundMusic } from "@/components/audio/BackgroundMusic";
@@ -9,12 +10,16 @@ import { SubscribeHighlight } from "@/components/home/SubscribeHighlight";
 import { CopyrightYear } from "@/components/marketing/CopyrightYear";
 import { UniverseBackground } from "@/components/universe/UniverseBackground";
 import { siteContent } from "@/content/siteContent";
-import Link from "next/link";
 
 export default function HomePage() {
   return (
     <div className="dark relative min-h-dvh bg-canvas text-ink">
       <UniverseBackground />
+
+      {/* Music player sits outside the header and menu, so it keeps playing on every screen size. */}
+      <div className="fixed bottom-4 left-4 z-40">
+        <BackgroundMusic />
+      </div>
 
       <div className="relative z-10 flex min-h-dvh flex-col">
         <HomeHeader
@@ -24,7 +29,6 @@ export default function HomePage() {
               <HomeAuthChip />
             </Suspense>
           }
-          music={<BackgroundMusic />}
         />
 
         <main className="flex flex-col items-center px-6 pb-12 pt-14 text-center">
@@ -72,11 +76,19 @@ export default function HomePage() {
         <footer className="flex flex-col items-center gap-2 pb-6 pt-4 text-xs text-ink-muted">
           <p>{siteContent.footer.tagline}</p>
           <nav aria-label="Legal and security" className="flex flex-wrap justify-center gap-4">
-            <Link href="/security" className="underline-offset-4 hover:text-white hover:underline">Security and privacy</Link>
-            <Link href="/privacy" className="underline-offset-4 hover:text-white hover:underline">Privacy policy</Link>
-            <Link href="/terms" className="underline-offset-4 hover:text-white hover:underline">Terms of use</Link>
+            <Link href="/security" className="underline-offset-4 hover:text-white hover:underline">
+              Security and privacy
+            </Link>
+            <Link href="/privacy" className="underline-offset-4 hover:text-white hover:underline">
+              Privacy policy
+            </Link>
+            <Link href="/terms" className="underline-offset-4 hover:text-white hover:underline">
+              Terms of use
+            </Link>
           </nav>
-          <p>© <CopyrightYear /> {siteContent.brand.name}</p>
+          <p>
+            © <CopyrightYear /> {siteContent.brand.name}
+          </p>
         </footer>
       </div>
     </div>

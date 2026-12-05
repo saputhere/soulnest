@@ -2,6 +2,9 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   Bold,
   Brush,
   CalendarClock,
@@ -14,10 +17,14 @@ import {
   Mail,
   Minus,
   PenLine,
+  Pilcrow,
   Plus,
   RemoveFormatting,
   Rocket,
   Send,
+  Strikethrough,
+  TextSelect,
+  Trash2,
   Type,
   Underline,
   Undo2,
@@ -25,21 +32,14 @@ import {
   Zap,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-  useRef,
-  useState,
-  type ChangeEvent,
-  type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-} from "react";
+import { useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   sendLetterAction,
   sendPublicLetterAction,
   type LetterInput,
   type MailResult,
 } from "@/app/community/pen-pal/mailActions";
-import { LetterText } from "@/components/penpal/LetterText";
+import { PaperEditor, type FormatKey, type PaperEditorHandle } from "@/components/penpal/letter/PaperEditor";
 import { ScheduleCalendar, type Schedule } from "@/components/penpal/ScheduleCalendar";
 import { SignatureEditor } from "@/components/signature/SignatureEditor";
 import { SignatureView } from "@/components/signature/SignatureView";
@@ -48,17 +48,17 @@ import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
 import {
   DEFAULT_LETTER_STYLE,
+  DEFAULT_SIZE,
   FONT_IDS,
   FONT_STACK,
   HIGHLIGHT_COLORS,
   joinLetter,
   MAX_SIZE,
   MIN_SIZE,
-  stripInlineTags,
-  tagPair,
+  SIZE_CQW,
+  SPACING_EM,
   TEXT_INK_COLORS,
   type FontId,
-  type InlineTag,
   type LetterStyle,
 } from "@/lib/penpal/letterMarkup";
 import {
@@ -79,12 +79,12 @@ const INK_STROKE = 3;
 const INK_COLORS = ["#3b1f3a", "#b9a2f5", "#ff9e8a", "#22394f"] as const;
 const SRI_LANKA_OFFSET = "+05:30";
 const HOUR_MS = 60 * 60 * 1000;
-/** Room for the style header (about 25 characters) inside the server's 2000 character limit. */
-const TEXT_MAX = MAX_LETTER_LENGTH - 40;
 
 /** Paper layout in rows. The paper is 18 rows wide and 22.5 rows tall (4:5). */
 const LINES_ACROSS = 18;
 const row = (lines: number) => `${((lines * 100) / LINES_ACROSS).toFixed(4)}cqw`;
+const ruled = (rule: string) =>
+  `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${row(1)} - 1px), ${rule} calc(${row(1)} - 1px), ${rule} ${row(1)})`;
 
 const ROW = {
   date: 0,
@@ -97,14 +97,21 @@ const ROW = {
   signatureRows: 3,
 } as const;
 
-const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-5 shadow-xl backdrop-blur";
+const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-4 shadow-xl backdrop-blur sm:p-5";
 const LABEL = "text-[11px] uppercase tracking-[0.2em] text-white/50";
 const OPTION_ON = "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white";
 const OPTION_OFF = "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]";
+const TOOL_ROW = "flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]";
 
 type Timing = "default" | "scheduled";
 
-/** A formatting button. It ignores mouse-down so the text selection stays put. */
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+function Divider() {
+  return <span className="mx-1 h-6 w-px shrink-0 bg-white/10" aria-hidden="true" />;
+}
+
+/** A toolbar button. It ignores pointer-down so the selection in the letter stays put. */
 function ToolButton({
   label,
   onClick,
@@ -126,8 +133,9 @@ function ToolButton({
       aria-pressed={active}
       disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
+      onPointerDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={`inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-40 ${
+      className={`inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-40 ${
         active ? OPTION_ON : OPTION_OFF
       }`}
     >
@@ -154,8 +162,9 @@ function ColorDot({
       title={label}
       disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
+      onPointerDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="h-6 w-6 rounded-full border-2 border-white/25 transition hover:scale-110 disabled:opacity-40"
+      className="h-7 w-7 shrink-0 rounded-full border-2 border-white/25 transition hover:scale-110 disabled:opacity-40"
       style={{ backgroundColor: color }}
     />
   );
@@ -178,8 +187,9 @@ interface LetterComposerProps {
 }
 
 /**
- * Letter studio. Large screens: delivery, signature, and paper on the left, paper in the centre, history on the right.
- * Smaller screens: history first, then delivery, signature, and style, then the paper.
+ * Letter studio. The letter is written directly on the paper and styled by selection.
+ * Phone: paper and toolbar first, then settings, then letters.
+ * Tablet: settings in two columns. Desktop: settings, paper, and letters side by side.
  */
 export function LetterComposer({
   mode,
@@ -197,7 +207,7 @@ export function LetterComposer({
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const editorRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<PaperEditorHandle>(null);
   const drawingRef = useRef(false);
   const lastRef = useRef<{ x: number; y: number } | null>(null);
   const historyRef = useRef<ImageData[]>([]);
@@ -208,8 +218,13 @@ export function LetterComposer({
 
   const [stationery, setStationery] = useState<Stationery>("cream");
   const [stampId, setStampId] = useState<StampId>(defaultStamp);
-  const [text, setText] = useState("");
-  const [style, setStyle] = useState<LetterStyle>(DEFAULT_LETTER_STYLE);
+  const [letterStyle, setLetterStyle] = useState<LetterStyle>(DEFAULT_LETTER_STYLE);
+  const [raw, setRaw] = useState("");
+  const [plain, setPlain] = useState("");
+  const [editorKey, setEditorKey] = useState(0);
+  const [selFont, setSelFont] = useState<FontId>(DEFAULT_LETTER_STYLE.font);
+  const [selSize, setSelSize] = useState(DEFAULT_SIZE);
+  const [selSpacing, setSelSpacing] = useState(0);
   const [drawMode, setDrawMode] = useState(false);
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
   const [hasInk, setHasInk] = useState(false);
@@ -223,6 +238,7 @@ export function LetterComposer({
 
   const paper = STATIONERY[stationery];
   const locked = phase !== "writing";
+  const canStyle = !locked && !drawMode;
   const today = new Date().toLocaleDateString("en-GB", {
     timeZone: "Asia/Colombo",
     day: "numeric",
@@ -232,6 +248,10 @@ export function LetterComposer({
   const greeting = mode === "private" ? `Dear ${partnerName ?? "friend"},` : "Dear friends,";
   const minLeadMs = (transit?.hours ?? 0) * HOUR_MS;
   const scheduleReady = timing === "default" || (schedule.date !== "" && schedule.time !== "");
+  const body = joinLetter(letterStyle, raw);
+  const overLimit = body.length > MAX_LETTER_LENGTH;
+  const hasText = plain.trim().length > 0;
+  const canPost = !blocked && phase === "writing" && (hasText || hasInk) && scheduleReady && !overLimit;
   const arrivalLine =
     mode === "private" && timing === "scheduled" && schedule.date && schedule.time
       ? `To arrive ${new Date(`${schedule.date}T${schedule.time}:00${SRI_LANKA_OFFSET}`).toLocaleString("en-GB", {
@@ -243,7 +263,6 @@ export function LetterComposer({
           minute: "2-digit",
         })}`
       : null;
-  const canPost = !blocked && phase === "writing" && (text.trim().length > 0 || hasInk) && scheduleReady;
 
   function pointOn(event: ReactPointerEvent<HTMLCanvasElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -316,28 +335,24 @@ export function LetterComposer({
     clearCanvas();
   }
 
-  /** Wraps the selected text in a style marker. With no selection, it inserts an empty pair and places the cursor inside. */
-  function wrapSelection(tag: InlineTag, color?: string): void {
-    const el = editorRef.current;
-    if (!el || locked) return;
-
-    const [open, close] = tagPair(tag, color);
-    if (text.length + open.length + close.length > TEXT_MAX) return;
-
-    const { selectionStart: start, selectionEnd: end } = el;
-    setText(text.slice(0, start) + open + text.slice(start, end) + close + text.slice(end));
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + open.length, end + open.length);
-    });
+  function format(key: FormatKey, value?: string): void {
+    editorRef.current?.format(key, value);
   }
 
-  function bumpSize(delta: number): void {
-    setStyle((current) => ({ ...current, size: Math.min(MAX_SIZE, Math.max(MIN_SIZE, current.size + delta)) }));
+  function bumpSelectionSize(delta: number): void {
+    const next = clamp(selSize + delta, MIN_SIZE, MAX_SIZE);
+    setSelSize(next);
+    format("z", String(next));
   }
 
-  function chooseFont(event: ChangeEvent<HTMLSelectElement>): void {
-    setStyle((current) => ({ ...current, font: event.target.value as FontId }));
+  function bumpSelectionSpacing(delta: number): void {
+    const next = clamp(selSpacing + delta, 0, SPACING_EM.length - 1);
+    setSelSpacing(next);
+    format("k", String(next));
+  }
+
+  function bumpLetterSize(delta: number): void {
+    setLetterStyle((current) => ({ ...current, size: clamp(current.size + delta, MIN_SIZE, MAX_SIZE) }));
   }
 
   async function post(): Promise<void> {
@@ -352,7 +367,7 @@ export function LetterComposer({
 
     setPhase("sealing");
     const payload: LetterInput = {
-      body: joinLetter(style, text),
+      body,
       imageData: hasInk && canvasRef.current ? canvasRef.current.toDataURL("image/png") : null,
       stationery,
       stamp: stampId,
@@ -370,7 +385,9 @@ export function LetterComposer({
       setNote(result);
       setTimeout(
         () => {
-          setText("");
+          setRaw("");
+          setPlain("");
+          setEditorKey((key) => key + 1);
           setSchedule({ date: "", time: "" });
           setTiming("default");
           clearCanvas();
@@ -400,7 +417,7 @@ export function LetterComposer({
             aria-checked={timing === "default"}
             disabled={locked}
             onClick={() => setTiming("default")}
-            className={`rounded-2xl border p-3 text-left transition disabled:opacity-50 ${timing === "default" ? OPTION_ON : OPTION_OFF}`}
+            className={`min-h-16 rounded-2xl border p-3 text-left transition disabled:opacity-50 ${timing === "default" ? OPTION_ON : OPTION_OFF}`}
           >
             <span className="flex items-center gap-2 text-sm font-semibold">
               <Zap className="h-4 w-4" aria-hidden="true" />
@@ -417,7 +434,7 @@ export function LetterComposer({
             aria-checked={timing === "scheduled"}
             disabled={locked}
             onClick={() => setTiming("scheduled")}
-            className={`rounded-2xl border p-3 text-left transition disabled:opacity-50 ${timing === "scheduled" ? OPTION_ON : OPTION_OFF}`}
+            className={`min-h-16 rounded-2xl border p-3 text-left transition disabled:opacity-50 ${timing === "scheduled" ? OPTION_ON : OPTION_OFF}`}
           >
             <span className="flex items-center gap-2 text-sm font-semibold">
               <CalendarClock className="h-4 w-4" aria-hidden="true" />
@@ -464,7 +481,7 @@ export function LetterComposer({
           Signature
         </p>
 
-        <div className="mt-3 flex min-h-[72px] items-center justify-center rounded-xl bg-[#fff8ef] px-4 py-3">
+        <div className="mt-3 flex min-h-[72px] items-center justify-center overflow-hidden rounded-xl bg-[#fff8ef] px-4 py-3">
           {signature ? (
             <div className="flex h-12 w-full items-center justify-center" style={{ fontSize: "26px" }}>
               <SignatureView signature={signature} ink="#3b1f3a" className="h-full max-w-full" />
@@ -539,7 +556,7 @@ export function LetterComposer({
               title={owned ? def.label : def.earn?.hint}
               disabled={!owned}
               onClick={() => setStationery(id)}
-              className={`relative h-8 w-8 rounded-full border-2 transition hover:scale-110 disabled:cursor-not-allowed ${
+              className={`relative h-9 w-9 rounded-full border-2 transition hover:scale-110 disabled:cursor-not-allowed ${
                 stationery === id ? "scale-110 border-white" : "border-white/20"
               }`}
               style={{ backgroundColor: def.paper }}
@@ -604,11 +621,11 @@ export function LetterComposer({
                 type="button"
                 aria-label={`Ink ${color}`}
                 onClick={() => setInkColor(color)}
-                className={`h-6 w-6 rounded-full border-2 ${inkColor === color ? "border-white" : "border-white/20"}`}
+                className={`h-7 w-7 rounded-full border-2 ${inkColor === color ? "border-white" : "border-white/20"}`}
                 style={{ backgroundColor: color }}
               />
             ))}
-            <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" className={BTN_SECONDARY}>
+            <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo drawing" className={BTN_SECONDARY}>
               <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <button type="button" onClick={clearDrawing} aria-label="Clear drawing" className={BTN_SECONDARY}>
@@ -620,95 +637,159 @@ export function LetterComposer({
     </section>
   );
 
-  const editorPanel = (
-    <section className={PANEL} aria-labelledby="editor-heading">
-      <p id="editor-heading" className={LABEL}>
-        Write
-      </p>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Text formatting">
-        <ToolButton label="Bold" onClick={() => wrapSelection("b")} disabled={locked}>
+  const toolbar = (
+    <div className="space-y-2 rounded-2xl border border-white/10 bg-[#241a40]/80 p-3" role="toolbar" aria-label="Text tools">
+      <div className={TOOL_ROW}>
+        <ToolButton label="Bold (Ctrl+B)" onClick={() => format("b")} disabled={!canStyle}>
           <Bold className="h-3.5 w-3.5" aria-hidden="true" />
         </ToolButton>
-        <ToolButton label="Italic" onClick={() => wrapSelection("i")} disabled={locked}>
+        <ToolButton label="Italic (Ctrl+I)" onClick={() => format("i")} disabled={!canStyle}>
           <Italic className="h-3.5 w-3.5" aria-hidden="true" />
         </ToolButton>
-        <ToolButton label="Underline" onClick={() => wrapSelection("u")} disabled={locked}>
+        <ToolButton label="Underline (Ctrl+U)" onClick={() => format("u")} disabled={!canStyle}>
           <Underline className="h-3.5 w-3.5" aria-hidden="true" />
         </ToolButton>
-        <ToolButton label="Remove formatting" onClick={() => setText(stripInlineTags(text))} disabled={locked}>
+        <ToolButton label="Strikethrough" onClick={() => format("s")} disabled={!canStyle}>
+          <Strikethrough className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+
+        <Divider />
+
+        <ToolButton label="Upper case" onClick={() => format("t", "upper")} disabled={!canStyle}>
+          <span className="text-[11px] font-semibold">AA</span>
+        </ToolButton>
+        <ToolButton label="Lower case" onClick={() => format("t", "lower")} disabled={!canStyle}>
+          <span className="text-[11px] font-semibold">aa</span>
+        </ToolButton>
+        <ToolButton label="Title case" onClick={() => format("t", "title")} disabled={!canStyle}>
+          <span className="text-[11px] font-semibold">Aa</span>
+        </ToolButton>
+
+        <Divider />
+
+        <ToolButton label="Align left" onClick={() => editorRef.current?.align("l")} disabled={!canStyle}>
+          <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+        <ToolButton label="Align centre" onClick={() => editorRef.current?.align("c")} disabled={!canStyle}>
+          <AlignCenter className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+        <ToolButton label="Align right" onClick={() => editorRef.current?.align("r")} disabled={!canStyle}>
+          <AlignRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+
+        <Divider />
+
+        <ToolButton label="Select word" onClick={() => editorRef.current?.selectWord()} disabled={!canStyle}>
+          <TextSelect className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+        <ToolButton label="Select paragraph" onClick={() => editorRef.current?.selectParagraph()} disabled={!canStyle}>
+          <Pilcrow className="h-3.5 w-3.5" aria-hidden="true" />
+        </ToolButton>
+
+        <Divider />
+
+        <ToolButton label="Clear styles from selection" onClick={() => editorRef.current?.clearSelection()} disabled={!canStyle}>
           <RemoveFormatting className="h-3.5 w-3.5" aria-hidden="true" />
         </ToolButton>
-
-        <span className="mx-1 h-6 w-px bg-white/10" aria-hidden="true" />
-
-        <span className="flex items-center gap-1.5">
-          <Highlighter className="h-3.5 w-3.5 text-white/55" aria-hidden="true" />
-          {HIGHLIGHT_COLORS.map((color) => (
-            <ColorDot
-              key={color}
-              color={color}
-              label={`Highlight ${color}`}
-              disabled={locked}
-              onClick={() => wrapSelection("h", color)}
-            />
-          ))}
-        </span>
-
-        <span className="flex items-center gap-1.5">
-          <Type className="h-3.5 w-3.5 text-white/55" aria-hidden="true" />
-          {TEXT_INK_COLORS.map((color) => (
-            <ColorDot
-              key={color}
-              color={color}
-              label={`Text colour ${color}`}
-              disabled={locked}
-              onClick={() => wrapSelection("c", color)}
-            />
-          ))}
-        </span>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-white/55">Font</span>
-        <select
-          aria-label="Font"
-          value={style.font}
-          onChange={chooseFont}
-          disabled={locked}
-          className="h-8 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
-        >
-          {FONT_IDS.map((id) => (
-            <option key={id} value={id}>
-              {FONT_STACK[id].label}
-            </option>
-          ))}
-        </select>
-
-        <span className="ml-2 text-xs text-white/55">Size</span>
-        <ToolButton label="Smaller text" onClick={() => bumpSize(-1)} disabled={locked || style.size <= MIN_SIZE}>
-          <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-        <span className="w-5 text-center text-xs tabular-nums text-white/80">{style.size}</span>
-        <ToolButton label="Larger text" onClick={() => bumpSize(1)} disabled={locked || style.size >= MAX_SIZE}>
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        <ToolButton label="Clear all styles" onClick={() => editorRef.current?.clearAll()} disabled={!canStyle}>
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
         </ToolButton>
       </div>
 
-      <textarea
-        ref={editorRef}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        maxLength={TEXT_MAX}
-        disabled={locked}
-        rows={7}
-        placeholder="Write here. Select words, then press a style to apply it."
-        className="mt-4 w-full min-w-0 resize-y rounded-2xl border border-white/10 bg-[#1e1638]/70 p-4 text-sm leading-relaxed text-white placeholder:text-white/35 focus:border-[#b5f5da]/50 focus:outline-none"
-      />
-      <p className="mt-2 text-xs text-white/45">
-        {TEXT_MAX - text.length} characters left. The paper shows the start of a long letter; the full text is delivered.
+      <div className={TOOL_ROW}>
+        <Type className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
+        {TEXT_INK_COLORS.map((color) => (
+          <ColorDot
+            key={color}
+            color={color}
+            label={`Text colour ${color}`}
+            disabled={!canStyle}
+            onClick={() => format("c", color)}
+          />
+        ))}
+        <Divider />
+        <Highlighter className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
+        {HIGHLIGHT_COLORS.map((color) => (
+          <ColorDot
+            key={color}
+            color={color}
+            label={`Highlight ${color}`}
+            disabled={!canStyle}
+            onClick={() => format("h", color)}
+          />
+        ))}
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className={`${TOOL_ROW} rounded-xl bg-white/[0.03] px-2 py-1.5`}>
+          <span className="shrink-0 text-[11px] uppercase tracking-wider text-white/45">Selection</span>
+          <select
+            aria-label="Font for selection"
+            value={selFont}
+            disabled={!canStyle}
+            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+              const next = event.target.value as FontId;
+              setSelFont(next);
+              format("f", next);
+            }}
+            className="h-9 shrink-0 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
+          >
+            {FONT_IDS.map((id) => (
+              <option key={id} value={id}>
+                {FONT_STACK[id].label}
+              </option>
+            ))}
+          </select>
+          <ToolButton label="Smaller selection" onClick={() => bumpSelectionSize(-1)} disabled={!canStyle || selSize <= MIN_SIZE}>
+            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <span className="w-4 shrink-0 text-center text-xs tabular-nums text-white/80">{selSize}</span>
+          <ToolButton label="Larger selection" onClick={() => bumpSelectionSize(1)} disabled={!canStyle || selSize >= MAX_SIZE}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Tighter spacing" onClick={() => bumpSelectionSpacing(-1)} disabled={!canStyle || selSpacing <= 0}>
+            <span className="text-[10px]">· ·</span>
+          </ToolButton>
+          <ToolButton
+            label="Wider spacing"
+            onClick={() => bumpSelectionSpacing(1)}
+            disabled={!canStyle || selSpacing >= SPACING_EM.length - 1}
+          >
+            <span className="text-[10px]">·  ·</span>
+          </ToolButton>
+        </div>
+
+        <div className={`${TOOL_ROW} rounded-xl bg-white/[0.03] px-2 py-1.5`}>
+          <span className="shrink-0 text-[11px] uppercase tracking-wider text-white/45">Whole letter</span>
+          <select
+            aria-label="Font for whole letter"
+            value={letterStyle.font}
+            disabled={!canStyle}
+            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+              setLetterStyle((current) => ({ ...current, font: event.target.value as FontId }))
+            }
+            className="h-9 shrink-0 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
+          >
+            {FONT_IDS.map((id) => (
+              <option key={id} value={id}>
+                {FONT_STACK[id].label}
+              </option>
+            ))}
+          </select>
+          <ToolButton label="Smaller letter text" onClick={() => bumpLetterSize(-1)} disabled={!canStyle || letterStyle.size <= MIN_SIZE}>
+            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <span className="w-4 shrink-0 text-center text-xs tabular-nums text-white/80">{letterStyle.size}</span>
+          <ToolButton label="Larger letter text" onClick={() => bumpLetterSize(1)} disabled={!canStyle || letterStyle.size >= MAX_SIZE}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+        </div>
+      </div>
+
+      <p className="text-[11px] leading-relaxed text-white/40">
+        Select text on the paper, then press a style. Press Select word or Select paragraph to grab a larger part.
       </p>
-    </section>
+    </div>
   );
 
   const paperBlock = blocked ? (
@@ -718,11 +799,18 @@ export function LetterComposer({
       <p className="mt-2 text-sm text-white/55">You can write again when one arrives.</p>
     </div>
   ) : (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      {toolbar}
+
       <div style={{ containerType: "inline-size" }} className="relative mx-auto w-full max-w-[720px]">
         <div
           className="relative w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
-          style={{ aspectRatio: "4 / 5", backgroundColor: paper.paper, color: paper.ink } as CSSProperties}
+          style={{
+            aspectRatio: "4 / 5",
+            backgroundColor: paper.paper,
+            color: paper.ink,
+            backgroundImage: ruled(paper.rule),
+          }}
         >
           <div
             className="absolute"
@@ -772,23 +860,34 @@ export function LetterComposer({
 
           <p
             className="absolute font-serif"
-            style={{ top: row(ROW.greeting), left: "8cqw", right: "26cqw", height: row(1), lineHeight: row(1), fontSize: "4cqw" }}
+            style={{
+              top: row(ROW.greeting),
+              left: "8cqw",
+              right: "26cqw",
+              height: row(1),
+              lineHeight: row(1),
+              fontSize: "4cqw",
+            }}
           >
             {greeting}
           </p>
 
-          <div
-            className="absolute overflow-hidden"
-            style={{ top: row(ROW.bodyTop), left: "8cqw", right: "8cqw", height: row(ROW.bodyRows) }}
-          >
-            {text.trim() ? (
-              <LetterText raw={joinLetter(style, text)} ink={paper.ink} unit="cqw" />
-            ) : (
-              <p className="font-serif italic" style={{ fontSize: "3.6cqw", opacity: 0.35, lineHeight: 1.7 }}>
-                Your letter appears here as you write.
-              </p>
-            )}
-          </div>
+          <PaperEditor
+            key={editorKey}
+            ref={editorRef}
+            top={row(ROW.bodyTop)}
+            height={row(ROW.bodyRows)}
+            lineHeight={row(1)}
+            ink={paper.ink}
+            fontCss={FONT_STACK[letterStyle.font].css}
+            baseCqw={SIZE_CQW[letterStyle.size - 1]}
+            editable={canStyle}
+            placeholder="Start your letter here. Select any words to style them."
+            onChange={(nextRaw, nextPlain) => {
+              setRaw(nextRaw);
+              setPlain(nextPlain);
+            }}
+          />
 
           <p
             className="absolute right-[8cqw] text-right font-serif"
@@ -870,18 +969,24 @@ export function LetterComposer({
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[720px]">{editorPanel}</div>
-
-      <div className="mx-auto flex w-full max-w-[720px] flex-wrap items-center justify-between gap-4">
-        <p role="status" className={`text-sm ${note?.status === "error" ? "text-rose-300" : "text-[#b5f5da]"}`}>
+      <div className="mx-auto flex w-full max-w-[720px] flex-wrap items-center justify-between gap-3">
+        <p
+          role="status"
+          className={`min-w-0 text-sm ${note?.status === "error" || overLimit ? "text-rose-300" : "text-[#b5f5da]"}`}
+        >
           {phase === "sent" ? (
             <span className="inline-flex items-center gap-1.5">
               <Check className="h-4 w-4" aria-hidden="true" />
               {mode === "private" ? "Sealed and on its way." : "Shared with the community."}
             </span>
+          ) : overLimit ? (
+            "This letter is too long with its formatting. Remove some styling or shorten it."
           ) : (
             note?.message
           )}
+        </p>
+        <p className="text-[11px] tabular-nums text-white/40">
+          {body.length} of {MAX_LETTER_LENGTH} stored
         </p>
         <div className="flex gap-2">
           {onCancel ? (
@@ -902,21 +1007,23 @@ export function LetterComposer({
   if (mode === "public") {
     return (
       <div className="space-y-5">
-        {stylePanel}
         {paperBlock}
+        {stylePanel}
       </div>
     );
   }
 
   return (
     <div className="grid gap-5 xl:grid-cols-[280px_minmax(0,1fr)_300px] xl:items-start">
-      <div className="order-1 xl:order-3 xl:sticky xl:top-6">{history}</div>
-      <div className="order-2 space-y-5 xl:order-1">
+      <div className="order-1 min-w-0 xl:order-2">{paperBlock}</div>
+
+      <div className="order-2 grid gap-5 md:grid-cols-2 xl:order-1 xl:grid-cols-1">
         {deliveryPanel}
         {signaturePanel}
         {stylePanel}
       </div>
-      <div className="order-3 min-w-0 xl:order-2">{paperBlock}</div>
+
+      <div className="order-3 min-w-0 xl:sticky xl:top-6 xl:order-3">{history}</div>
     </div>
   );
 }

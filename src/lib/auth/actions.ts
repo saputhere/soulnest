@@ -6,13 +6,8 @@ import { redirect } from "next/navigation";
 import { signIn, signOut } from "@/auth";
 import { checkEmailDomain, suggestEmailFix } from "@/lib/auth/emailDomain";
 import { EmailLimitError, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/auth/emailFlows";
-import {
-  createLocalAccount,
-  findLocalAccount,
-  markEmailVerified,
-  setPasswordHash,
-} from "@/lib/auth/localAccounts";
-import { hashPassword, verifyPassword } from "@/lib/auth/passwords";
+import { createLocalAccount, findLocalAccount, markEmailVerified, setPasswordHash } from "@/lib/auth/localAccounts";
+import { hashPassword } from "@/lib/auth/passwords";
 import {
   emailSchema,
   getPasswordChecks,
@@ -27,11 +22,11 @@ import { consumeRateLimit } from "@/lib/security/rateLimit";
 export type AuthFormState =
   | { readonly status: "idle" }
   | { readonly status: "ok"; readonly message: string }
-  | { readonly status: "error"; readonly message: string }
-  | { readonly status: "unverified"; readonly message: string; readonly email: string };
+  | { readonly status: "error"; readonly message: string };
 
 const GENERIC_RESET_MESSAGE = "If an account exists for that email, we've sent a reset link.";
 const GENERIC_RESEND_MESSAGE = "If that account is waiting for verification, we've sent a new link.";
+const GENERIC_LOGIN_FAILURE = "That email or password isn't right.";
 
 function text(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -54,7 +49,7 @@ async function signInLocal(email: string, password: string, redirectTo: string):
     await signIn("local", { email, password, redirectTo });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { status: "error", message: "That email or password isn't right." };
+      return { status: "error", message: GENERIC_LOGIN_FAILURE };
     }
     throw error;
   }
@@ -79,16 +74,7 @@ export async function signInWithPassword(_previous: AuthFormState, formData: For
     return { status: "error", message: parsed.error.issues[0]?.message ?? "Please check your details." };
   }
 
-  // Explains why login failed when the password is right but the email isn't verified yet.
-  const account = await findLocalAccount(parsed.data.email);
-  if (account && !account.verified && (await verifyPassword(parsed.data.password, account.passwordHash))) {
-    return {
-      status: "unverified",
-      email: parsed.data.email,
-      message: "Please verify your email first. Open the link we sent you, or request a new one below.",
-    };
-  }
-
+  // One answer for every failure: wrong password, unknown email, or unverified account.
   return signInLocal(parsed.data.email, parsed.data.password, safeRedirect(formData));
 }
 

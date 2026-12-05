@@ -1,10 +1,15 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { OfficeRoom, type OfficePal } from "@/components/penpal/OfficeRoom";
 import { getViewer } from "@/lib/community/viewer";
+import { getOwnPenProfile } from "@/lib/penpal/penPalProfileRepository";
 import { listPenContacts } from "@/lib/penpal/penPalContactsRepository";
 import { penPalOfficeSummary } from "@/lib/penpal/slowMailRepository";
+
+const CREATE_LINK =
+  "flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] px-5 py-2.5 text-xs font-semibold text-[#3b1f3a] transition hover:brightness-105";
 
 export async function PenPalOfficeContent() {
   await connection();
@@ -13,14 +18,18 @@ export async function PenPalOfficeContent() {
   if (!viewer) {
     return (
       <OfficeRoom pals={[]} unreadTotal={0} awaitingTotal={0} signedIn={false}>
-        <div className="mt-6 flex justify-center">
+        <div className="flex justify-center">
           <AuthDialog redirectTo="/community/pen-pal" />
         </div>
       </OfficeRoom>
     );
   }
 
-  const [contacts, summary] = await Promise.all([listPenContacts(viewer.id), penPalOfficeSummary(viewer.id)]);
+  const [contacts, summary, profile] = await Promise.all([
+    listPenContacts(viewer.id),
+    penPalOfficeSummary(viewer.id),
+    getOwnPenProfile(viewer.id),
+  ]);
 
   const pals: OfficePal[] = contacts.map((contact) => {
     const stats = summary.get(contact.id);
@@ -38,7 +47,13 @@ export async function PenPalOfficeContent() {
   return (
     <>
       <LiveRefresh />
-      <OfficeRoom pals={pals} unreadTotal={unreadTotal} awaitingTotal={awaitingTotal} signedIn />
+      <OfficeRoom pals={pals} unreadTotal={unreadTotal} awaitingTotal={awaitingTotal} signedIn>
+        {profile ? null : (
+          <Link href="/account/pen-pal" className={CREATE_LINK}>
+            Create your pen pal account
+          </Link>
+        )}
+      </OfficeRoom>
     </>
   );
 }
