@@ -32,7 +32,15 @@ import {
   Zap,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import {
   sendLetterAction,
   sendPublicLetterAction,
@@ -108,6 +116,7 @@ const INPUT =
   "w-full min-w-0 rounded-xl border border-white/15 bg-[#1e1638]/80 px-3 py-2 text-sm text-white placeholder:text-white/35 focus:border-[#b5f5da]/60 focus:outline-none";
 
 type Timing = "default" | "scheduled";
+type PaperField = "greeting" | "closing";
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -173,6 +182,74 @@ function ColorDot({
   );
 }
 
+/** Small popup shown on the paper for typing the greeting or closing. Closes on Enter, Escape, Done, or a click away. */
+function PaperPopover({
+  label,
+  value,
+  placeholder,
+  max,
+  style,
+  onChange,
+  onClose,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly placeholder: string;
+  readonly max: number;
+  readonly style: CSSProperties;
+  readonly onChange: (next: string) => void;
+  readonly onClose: () => void;
+}) {
+  function handleKey(event: ReactKeyboardEvent<HTMLInputElement>): void {
+    if (event.key === "Enter" || event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-label={label}
+      className="absolute z-20 rounded-xl border border-white/15 bg-[#241a40] p-2.5 shadow-2xl"
+      style={style}
+    >
+      <label className="block text-[11px] uppercase tracking-wider text-white/55">
+        {label}
+        <input
+          autoFocus
+          value={value}
+          maxLength={max}
+          placeholder={placeholder}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value)}
+          onKeyDown={handleKey}
+          onFocus={(event) => event.currentTarget.select()}
+          onBlur={onClose}
+          className={`${INPUT} mt-1.5 normal-case tracking-normal`}
+        />
+      </label>
+      <div className="mt-2 flex justify-end gap-2">
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onChange("")}
+          className={BTN_SECONDARY}
+        >
+          Use default
+        </button>
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onClose}
+          className={BTN_PRIMARY}
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
+
 interface LetterComposerProps {
   readonly mode: "private" | "public";
   readonly partnerId?: string;
@@ -189,7 +266,7 @@ interface LetterComposerProps {
 
 /**
  * Letter studio. The letter is written directly on the paper and styled by selection.
- * The greeting and closing can be customised. Empty fields fall back to the defaults.
+ * Click the greeting or closing on the paper to change it. Empty fields fall back to the defaults.
  */
 export function LetterComposer({
   mode,
@@ -224,6 +301,7 @@ export function LetterComposer({
   const [letterStyle, setLetterStyle] = useState<LetterStyle>(DEFAULT_LETTER_STYLE);
   const [greetingText, setGreetingText] = useState("");
   const [closingText, setClosingText] = useState("");
+  const [editingField, setEditingField] = useState<PaperField | null>(null);
   const [raw, setRaw] = useState("");
   const [plain, setPlain] = useState("");
   const [editorKey, setEditorKey] = useState(0);
@@ -365,6 +443,7 @@ export function LetterComposer({
 
   async function post(): Promise<void> {
     setNote(null);
+    setEditingField(null);
     if (!scheduleReady) {
       setNote({ status: "error", message: "Choose both a day and a time for a scheduled letter." });
       return;
@@ -653,32 +732,7 @@ export function LetterComposer({
         Write
       </p>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5 text-xs text-white/60">
-          Greeting
-          <input
-            value={greetingText}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => setGreetingText(event.target.value)}
-            maxLength={GREETING_MAX}
-            disabled={locked}
-            placeholder={defaultGreeting}
-            className={INPUT}
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-xs text-white/60">
-          Closing
-          <input
-            value={closingText}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => setClosingText(event.target.value)}
-            maxLength={CLOSING_MAX}
-            disabled={locked}
-            placeholder={defaultClosing}
-            className={INPUT}
-          />
-        </label>
-      </div>
-
-      <div className="mt-4 space-y-2 rounded-2xl border border-white/10 bg-[#241a40]/80 p-3" role="toolbar" aria-label="Text tools">
+      <div className="mt-3 space-y-2 rounded-2xl border border-white/10 bg-[#241a40]/80 p-3" role="toolbar" aria-label="Text tools">
         <div className={TOOL_ROW}>
           <ToolButton label="Bold (Ctrl+B)" onClick={() => format("b")} disabled={!canStyle}>
             <Bold className="h-3.5 w-3.5" aria-hidden="true" />
@@ -811,7 +865,7 @@ export function LetterComposer({
         </div>
 
         <p className="text-[11px] leading-relaxed text-white/40">
-          Select text on the paper, then press a style. Press Select word or Select paragraph to grab a larger part.
+          Select text on the paper, then press a style. Click the greeting or closing on the paper to change it.
         </p>
       </div>
     </section>
@@ -825,8 +879,6 @@ export function LetterComposer({
     </div>
   ) : (
     <div className="space-y-4">
-      <div className="mx-auto w-full max-w-[720px]">{editorPanel}</div>
-
       <div style={{ containerType: "inline-size" }} className="relative mx-auto w-full max-w-[720px]">
         <div
           className="relative w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
@@ -856,12 +908,26 @@ export function LetterComposer({
             </p>
           ) : null}
 
-          <p
-            className="absolute font-serif"
-            style={{ top: row(ROW.greeting), left: "8cqw", right: "26cqw", height: row(1), lineHeight: row(1), fontSize: "4cqw" }}
+          <button
+            type="button"
+            onClick={() => setEditingField("greeting")}
+            disabled={locked}
+            aria-label={`Greeting: ${shownGreeting}. Click to change.`}
+            title="Click to change the greeting"
+            className="absolute block cursor-text truncate rounded font-serif transition hover:bg-black/5 disabled:cursor-default disabled:hover:bg-transparent"
+            style={{
+              top: row(ROW.greeting),
+              left: "8cqw",
+              right: "26cqw",
+              height: row(1),
+              lineHeight: row(1),
+              fontSize: "4cqw",
+              textAlign: "left",
+              color: "inherit",
+            }}
           >
             {shownGreeting}
-          </p>
+          </button>
 
           <PaperEditor
             key={editorKey}
@@ -880,12 +946,26 @@ export function LetterComposer({
             }}
           />
 
-          <p
-            className="absolute right-[8cqw] text-right font-serif"
-            style={{ top: row(ROW.closing), height: row(1), lineHeight: row(1), fontSize: "4cqw" }}
+          <button
+            type="button"
+            onClick={() => setEditingField("closing")}
+            disabled={locked}
+            aria-label={`Closing: ${shownClosing}. Click to change.`}
+            title="Click to change the closing"
+            className="absolute block cursor-text truncate rounded font-serif transition hover:bg-black/5 disabled:cursor-default disabled:hover:bg-transparent"
+            style={{
+              top: row(ROW.closing),
+              right: "8cqw",
+              maxWidth: "60cqw",
+              height: row(1),
+              lineHeight: row(1),
+              fontSize: "4cqw",
+              textAlign: "right",
+              color: "inherit",
+            }}
           >
             {shownClosing}
-          </p>
+          </button>
 
           {signature && mode === "private" ? (
             <div
@@ -946,7 +1026,38 @@ export function LetterComposer({
             ) : null}
           </AnimatePresence>
         </div>
+
+        {editingField === "greeting" && !locked ? (
+          <PaperPopover
+            label="Greeting"
+            value={greetingText}
+            placeholder={defaultGreeting}
+            max={GREETING_MAX}
+            style={{ top: row(ROW.greeting + 1), left: "8cqw", width: "min(84cqw, 20rem)" }}
+            onChange={setGreetingText}
+            onClose={() => setEditingField(null)}
+          />
+        ) : null}
+
+        {editingField === "closing" && !locked ? (
+          <PaperPopover
+            label="Closing"
+            value={closingText}
+            placeholder={defaultClosing}
+            max={CLOSING_MAX}
+            style={{
+              top: row(ROW.closing),
+              right: "8cqw",
+              width: "min(84cqw, 20rem)",
+              transform: "translateY(calc(-100% - 0.6cqw))",
+            }}
+            onChange={setClosingText}
+            onClose={() => setEditingField(null)}
+          />
+        ) : null}
       </div>
+
+      <div className="mx-auto w-full max-w-[720px]">{editorPanel}</div>
 
       <div className="mx-auto flex w-full max-w-[720px] flex-wrap items-center justify-between gap-3">
         <p role="status" className={`min-w-0 text-sm ${note?.status === "error" || overLimit ? "text-rose-300" : "text-[#b5f5da]"}`}>
