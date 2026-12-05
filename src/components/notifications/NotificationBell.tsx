@@ -13,7 +13,10 @@ import type { NotificationSummary } from "@/lib/social/notificationRepository";
 
 const OK = BTN_PRIMARY;
 const NO = BTN_SECONDARY;
-const DESKTOP_MIN_WIDTH = 640;
+/** Below this width the panel is a full-width sheet. Above it, the panel is anchored to the bell. */
+const SHEET_MAX_WIDTH = 639;
+const PANEL_WIDTH = 352;
+const EDGE_GAP = 12;
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
@@ -30,23 +33,27 @@ export function NotificationBell({ summary }: { readonly summary: NotificationSu
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [messagesSeen, setMessagesSeen] = useState(false);
-  const [position, setPosition] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
+  const [layout, setLayout] = useState<{ top: number; right: number; maxHeight: number; sheet: boolean } | null>(null);
   const [pending, start] = useTransition();
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => setMounted(true), []);
 
-  // Measures the bell so the desktop panel sits right under it. Phones use a full-width sheet instead.
+  // Measures the bell on every open, resize, and scroll, so the panel follows the bell on any device.
   useLayoutEffect(() => {
     if (!open) return;
     function measure(): void {
       const el = anchorRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      setPosition({
-        top: rect.bottom + 8,
-        right: Math.max(8, window.innerWidth - rect.right),
-        maxHeight: window.innerHeight - rect.bottom - 24,
+      const sheet = window.innerWidth <= SHEET_MAX_WIDTH;
+      const top = rect.bottom + 8;
+      setLayout({
+        top,
+        // Keeps the panel inside the screen even when the bell is near the right edge.
+        right: Math.min(Math.max(EDGE_GAP, window.innerWidth - rect.right), window.innerWidth - PANEL_WIDTH - EDGE_GAP),
+        maxHeight: Math.max(200, window.innerHeight - top - EDGE_GAP),
+        sheet,
       });
     }
     measure();
@@ -65,7 +72,6 @@ export function NotificationBell({ summary }: { readonly summary: NotificationSu
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // close reads the latest messagesSeen through the function it is defined with on each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, messagesSeen]);
 
@@ -115,27 +121,21 @@ export function NotificationBell({ summary }: { readonly summary: NotificationSu
     });
   }
 
-  const isDesktop = mounted && typeof window !== "undefined" && window.innerWidth >= DESKTOP_MIN_WIDTH;
-  const panelStyle: CSSProperties | undefined =
-    isDesktop && position
-      ? {
-          top: position.top,
-          right: position.right,
-          left: "auto",
-          bottom: "auto",
-          maxHeight: Math.max(240, position.maxHeight),
-          width: "min(22rem, calc(100vw - 2rem))",
-        }
-      : undefined;
+  // Sheet on small screens: full width under the header. Anchored panel on larger screens, under the bell.
+  const panelStyle: CSSProperties | undefined = layout
+    ? layout.sheet
+      ? { top: layout.top, left: EDGE_GAP, right: EDGE_GAP, bottom: EDGE_GAP, maxHeight: "none" }
+      : { top: layout.top, right: layout.right, left: "auto", bottom: "auto", width: PANEL_WIDTH, maxHeight: layout.maxHeight }
+    : undefined;
 
   const panel = (
     <>
-      <button type="button" aria-label="Close notifications" onClick={close} className="fixed inset-0 z-[60] cursor-default bg-black/20" />
+      <button type="button" aria-label="Close notifications" onClick={close} className="fixed inset-0 z-[60] cursor-default bg-black/30" />
       <div
         role="dialog"
         aria-label="Notifications"
         style={panelStyle}
-        className="fixed inset-x-3 bottom-4 top-20 z-[70] space-y-5 overflow-y-auto rounded-2xl border border-white/10 bg-[#241a40] p-4 shadow-2xl [scrollbar-width:thin] sm:inset-x-auto"
+        className="fixed z-[70] space-y-5 overflow-y-auto rounded-2xl border border-white/10 bg-[#241a40] p-4 shadow-2xl [scrollbar-width:thin]"
       >
         <div className="flex items-center justify-between">
           <p className="font-serif text-lg text-white">Notifications</p>

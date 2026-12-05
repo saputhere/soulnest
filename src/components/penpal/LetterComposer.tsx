@@ -48,6 +48,7 @@ import {
   type LetterInput,
   type MailResult,
 } from "@/app/community/pen-pal/mailActions";
+import { PaperLines, paperSurfaceStyle } from "@/components/penpal/letter/PaperSurface";
 import {
   NO_FORMATS,
   PaperEditor,
@@ -101,8 +102,6 @@ const AUTOSAVE_MS = 800;
 
 const LINES_ACROSS = 18;
 const row = (lines: number) => `${((lines * 100) / LINES_ACROSS).toFixed(4)}cqw`;
-const ruled = (rule: string) =>
-  `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${row(1)} - 1px), ${rule} calc(${row(1)} - 1px), ${rule} ${row(1)})`;
 
 const ROW = {
   date: 0,
@@ -128,8 +127,7 @@ type PaperField = "greeting" | "closing";
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const sameColor = (a: string | null, b: string) => a !== null && a.toLowerCase() === b.toLowerCase();
-const clockTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const clockTime = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 function Divider() {
   return <span className="mx-1 h-6 w-px shrink-0 bg-white/10" aria-hidden="true" />;
@@ -224,7 +222,12 @@ function PaperPopover({
   }
 
   return (
-    <div role="dialog" aria-label={label} className="absolute z-20 rounded-xl border border-white/15 bg-[#241a40] p-2.5 shadow-2xl" style={style}>
+    <div
+      role="dialog"
+      aria-label={label}
+      className="absolute z-20 rounded-xl border border-white/15 bg-[#241a40] p-2.5 shadow-2xl"
+      style={style}
+    >
       <label className="block text-[11px] uppercase tracking-wider text-white/55">
         {label}
         <input
@@ -240,10 +243,20 @@ function PaperPopover({
         />
       </label>
       <div className="mt-2 flex justify-end gap-2">
-        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onChange("")} className={BTN_SECONDARY}>
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onChange("")}
+          className={BTN_SECONDARY}
+        >
           Use default
         </button>
-        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onClose} className={BTN_PRIMARY}>
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onClose}
+          className={BTN_PRIMARY}
+        >
           Done
         </button>
       </div>
@@ -669,7 +682,12 @@ export function LetterComposer({
               Use my saved
             </button>
           ) : null}
-          <button type="button" onClick={() => setEditingSignature((value) => !value)} disabled={locked} className={BTN_SECONDARY}>
+          <button
+            type="button"
+            onClick={() => setEditingSignature((value) => !value)}
+            disabled={locked}
+            className={BTN_SECONDARY}
+          >
             <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
             Sign for this letter
           </button>
@@ -720,7 +738,7 @@ export function LetterComposer({
               role="radio"
               aria-checked={stationery === id}
               aria-label={owned ? `${def.label} paper` : `${def.label} paper, locked`}
-              title={owned ? def.label : def.earn?.hint}
+              title={owned ? def.label : def.member ? "Members only" : def.earn?.hint}
               disabled={!owned}
               onClick={() => setStationery(id)}
               className={`relative h-9 w-9 rounded-full border-2 transition hover:scale-110 disabled:cursor-not-allowed ${
@@ -729,7 +747,10 @@ export function LetterComposer({
               style={{ backgroundColor: def.paper }}
             >
               {!owned ? (
-                <Lock className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 text-[#3b1f3a]" aria-hidden="true" />
+                <Lock
+                  className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 text-[#3b1f3a]"
+                  aria-hidden="true"
+                />
               ) : null}
             </button>
           );
@@ -868,12 +889,26 @@ export function LetterComposer({
         <div className={TOOL_ROW}>
           <Type className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
           {TEXT_INK_COLORS.map((color) => (
-            <ColorDot key={color} color={color} label={`Text colour ${color}`} disabled={!canStyle} active={sameColor(active.c, color)} onClick={() => format("c", color)} />
+            <ColorDot
+              key={color}
+              color={color}
+              label={`Text colour ${color}`}
+              disabled={!canStyle}
+              active={sameColor(active.c, color)}
+              onClick={() => format("c", color)}
+            />
           ))}
           <Divider />
           <Highlighter className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
           {HIGHLIGHT_COLORS.map((color) => (
-            <ColorDot key={color} color={color} label={`Highlight ${color}`} disabled={!canStyle} active={sameColor(active.h, color)} onClick={() => format("h", color)} />
+            <ColorDot
+              key={color}
+              color={color}
+              label={`Highlight ${color}`}
+              disabled={!canStyle}
+              active={sameColor(active.h, color)}
+              onClick={() => format("h", color)}
+            />
           ))}
         </div>
 
@@ -955,8 +990,10 @@ export function LetterComposer({
       <div style={{ containerType: "inline-size" }} className="relative mx-auto w-full max-w-[720px]">
         <div
           className="relative w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
-          style={{ aspectRatio: "4 / 5", backgroundColor: paper.paper, color: paper.ink, backgroundImage: ruled(paper.rule) }}
+          style={{ aspectRatio: "4 / 5", ...paperSurfaceStyle(paper) }}
         >
+          <PaperLines paper={paper} rowCss={row(1)} />
+
           <div
             className="absolute"
             style={{ top: "0.9cqw", right: "6cqw", width: "17cqw", height: "21.25cqw", filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.22))" }}

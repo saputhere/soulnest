@@ -6,6 +6,7 @@ import { useState } from "react";
 import { openLetterAction } from "@/app/community/pen-pal/mailActions";
 import { LetterComposer } from "@/components/penpal/LetterComposer";
 import { LetterText } from "@/components/penpal/LetterText";
+import { PaperLines, paperSurfaceStyle } from "@/components/penpal/letter/PaperSurface";
 import { SignatureView } from "@/components/signature/SignatureView";
 import { StampArt } from "@/components/stamps/StampArt";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
@@ -111,32 +112,38 @@ function LetterItem({
             className="overflow-hidden"
           >
             <div className="p-3">
-              <div className="rounded-xl p-4 shadow-inner" style={{ backgroundColor: paper.paper }}>
-                {letter.imageData ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={letter.imageData}
-                    alt="Drawing in the letter"
-                    loading="lazy"
-                    className="mb-3 max-h-64 w-full rounded-lg bg-white object-contain"
-                  />
-                ) : null}
-                {letter.body && header ? (
-                  <>
-                    <p className="mb-2" style={textStyle}>
-                      {header.greeting || fallbackGreeting}
-                    </p>
-                    <LetterText raw={letter.body} ink={paper.ink} />
-                    <p className="mt-3 text-right" style={textStyle}>
-                      {header.closing || "With love,"}
-                    </p>
-                  </>
-                ) : null}
-                {letter.signature ? (
-                  <div className="mt-4 flex h-14 items-end justify-end" style={{ fontSize: "26px" }}>
-                    <SignatureView signature={letter.signature} ink={paper.ink} className="h-full max-w-[60%]" />
-                  </div>
-                ) : null}
+              <div
+                className="relative overflow-hidden rounded-xl p-4 font-serif text-sm leading-7 shadow-inner"
+                style={paperSurfaceStyle(paper)}
+              >
+                <PaperLines paper={paper} rowCss="32px" />
+                <div className="relative">
+                  {letter.imageData ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={letter.imageData}
+                      alt="Drawing in the letter"
+                      loading="lazy"
+                      className="mb-3 max-h-64 w-full rounded-lg bg-white object-contain"
+                    />
+                  ) : null}
+                  {letter.body && header ? (
+                    <>
+                      <p className="mb-2" style={textStyle}>
+                        {header.greeting || fallbackGreeting}
+                      </p>
+                      <LetterText raw={letter.body} ink={paper.ink} />
+                      <p className="mt-3 text-right" style={textStyle}>
+                        {header.closing || "With love,"}
+                      </p>
+                    </>
+                  ) : null}
+                  {letter.signature ? (
+                    <div className="mt-4 flex h-14 items-end justify-end" style={{ fontSize: "26px" }}>
+                      <SignatureView signature={letter.signature} ink={paper.ink} className="h-full max-w-[60%]" />
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
           </motion.div>

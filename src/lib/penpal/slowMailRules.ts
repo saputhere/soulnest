@@ -6,6 +6,12 @@ export const MAX_LETTER_LENGTH = 2000;
 /** A sender may have this many letters on the way to one pen pal at once. */
 export const MAX_LETTERS_IN_TRANSIT = 3;
 
+export const LINE_STYLES = ["solid", "dashed", "dotted", "double", "grid"] as const;
+export type LineStyle = (typeof LINE_STYLES)[number];
+
+export const TEXTURES = ["plain", "linen", "kraft", "parchment"] as const;
+export type Texture = (typeof TEXTURES)[number];
+
 export const STATIONERY_IDS = [
   "cream",
   "mint",
@@ -17,6 +23,13 @@ export const STATIONERY_IDS = [
   "peach",
   "midnight",
   "starry",
+  "dashed",
+  "dotted",
+  "double-rule",
+  "graph",
+  "linen",
+  "kraft",
+  "parchment",
 ] as const;
 
 export type Stationery = (typeof STATIONERY_IDS)[number];
@@ -26,7 +39,11 @@ export interface Paper {
   readonly paper: string;
   readonly ink: string;
   readonly rule: string;
-  /** null means available to every member. */
+  readonly lines: LineStyle;
+  readonly texture: Texture;
+  /** True when the paper needs an active membership. Admins always have access. */
+  readonly member: boolean;
+  /** Activity papers: unlocked by writing. null means no activity requirement. */
   readonly earn: null | {
     readonly metric: "publicLetters" | "lateNightLetters";
     readonly threshold: number;
@@ -35,19 +52,22 @@ export interface Paper {
 }
 
 export const STATIONERY: Record<Stationery, Paper> = {
-  cream: { label: "Cream", paper: "#fff8ef", ink: "#3b1f3a", rule: "#f0dcc8", earn: null },
-  mint: { label: "Mint", paper: "#e9fbf3", ink: "#23403a", rule: "#bfe9d6", earn: null },
-  blush: { label: "Blush", paper: "#ffeef4", ink: "#4a2440", rule: "#f5c9da", earn: null },
-  sky: { label: "Sky", paper: "#eaf5ff", ink: "#22394f", rule: "#bddcf5", earn: null },
-  lilac: { label: "Lilac", paper: "#f2ecff", ink: "#33245a", rule: "#d7c8f5", earn: null },
-  butter: { label: "Butter", paper: "#fff8d8", ink: "#4a3d12", rule: "#eee0a0", earn: null },
-  sage: { label: "Sage", paper: "#eef4e8", ink: "#2c3a25", rule: "#cfdcc2", earn: null },
-  peach: { label: "Peach", paper: "#fff0e6", ink: "#4a2e22", rule: "#f6d2bd", earn: null },
+  cream: { label: "Cream", paper: "#fff8ef", ink: "#3b1f3a", rule: "#f0dcc8", lines: "solid", texture: "plain", member: false, earn: null },
+  mint: { label: "Mint", paper: "#e9fbf3", ink: "#23403a", rule: "#bfe9d6", lines: "solid", texture: "plain", member: false, earn: null },
+  blush: { label: "Blush", paper: "#ffeef4", ink: "#4a2440", rule: "#f5c9da", lines: "solid", texture: "plain", member: false, earn: null },
+  sky: { label: "Sky", paper: "#eaf5ff", ink: "#22394f", rule: "#bddcf5", lines: "solid", texture: "plain", member: false, earn: null },
+  lilac: { label: "Lilac", paper: "#f2ecff", ink: "#33245a", rule: "#d7c8f5", lines: "solid", texture: "plain", member: false, earn: null },
+  butter: { label: "Butter", paper: "#fff8d8", ink: "#4a3d12", rule: "#eee0a0", lines: "solid", texture: "plain", member: false, earn: null },
+  sage: { label: "Sage", paper: "#eef4e8", ink: "#2c3a25", rule: "#cfdcc2", lines: "solid", texture: "plain", member: false, earn: null },
+  peach: { label: "Peach", paper: "#fff0e6", ink: "#4a2e22", rule: "#f6d2bd", lines: "solid", texture: "plain", member: false, earn: null },
   midnight: {
     label: "Midnight",
     paper: "#23214a",
     ink: "#f3ecff",
     rule: "#3d3a72",
+    lines: "solid",
+    texture: "plain",
+    member: false,
     earn: { metric: "lateNightLetters", threshold: 3, hint: "Write 3 letters after midnight" },
   },
   starry: {
@@ -55,11 +75,24 @@ export const STATIONERY: Record<Stationery, Paper> = {
     paper: "#eef0ff",
     ink: "#262a5c",
     rule: "#c9cdf5",
+    lines: "solid",
+    texture: "plain",
+    member: false,
     earn: { metric: "publicLetters", threshold: 3, hint: "Write 3 public letters" },
   },
+  dashed: { label: "Dashed", paper: "#fff8ef", ink: "#3b1f3a", rule: "#d9b99b", lines: "dashed", texture: "plain", member: true, earn: null },
+  dotted: { label: "Dotted", paper: "#f6fbff", ink: "#22394f", rule: "#9fc4e0", lines: "dotted", texture: "plain", member: true, earn: null },
+  "double-rule": { label: "Double rule", paper: "#fffdf5", ink: "#3b2a18", rule: "#c9a77a", lines: "double", texture: "plain", member: true, earn: null },
+  graph: { label: "Graph", paper: "#f5fff9", ink: "#23403a", rule: "#a9d8c2", lines: "grid", texture: "plain", member: true, earn: null },
+  linen: { label: "Linen", paper: "#f7f1e4", ink: "#3b2f22", rule: "#d8c7a6", lines: "solid", texture: "linen", member: true, earn: null },
+  kraft: { label: "Kraft", paper: "#d9b48a", ink: "#3a2412", rule: "#b98f5c", lines: "solid", texture: "kraft", member: true, earn: null },
+  parchment: { label: "Parchment", paper: "#f3e3bf", ink: "#4a3018", rule: "#d2b07a", lines: "solid", texture: "parchment", member: true, earn: null },
 };
 
-export const DEFAULT_PAPER_IDS: readonly Stationery[] = STATIONERY_IDS.filter((id) => STATIONERY[id].earn === null);
+/** Papers every signed-in member can use without a membership or any activity. */
+export const DEFAULT_PAPER_IDS: readonly Stationery[] = STATIONERY_IDS.filter(
+  (id) => STATIONERY[id].earn === null && !STATIONERY[id].member,
+);
 
 /** One letter as the viewer may see it. Undelivered letters from a pen pal have no body or signature. */
 export interface Letter {
