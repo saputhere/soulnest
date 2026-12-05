@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Clock, Mail, Sparkles, X } from "lucide-react";
+import { Clock, Mail, Sparkles, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { FADE, PERIOD_ORDER, THEMES, type Period } from "./office-room-theme";
@@ -32,10 +32,12 @@ const CURTAIN_FOLDS = "repeating-linear-gradient(90deg, rgba(0,0,0,0.18) 0 3px, 
 /**
  * Full-page virtual office with a look for morning, day, evening, and night, following the viewer's clock.
  * Click the desk lamp to switch it on or off. It is on by default in the evening and at night.
+ * The pen pal card is a sidebar on wide screens and a slide-in drawer on smaller ones, so it never covers the room.
  */
 export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, children, previewPeriod }: OfficeRoomProps) {
   const reduceMotion = useReducedMotion();
   const [boxOpen, setBoxOpen] = useState(false);
+  const [palsOpen, setPalsOpen] = useState(false);
   const [lampSwitch, setLampSwitch] = useState<boolean | null>(null);
   const { period, theme } = useRoomPeriod(previewPeriod);
 
@@ -337,8 +339,23 @@ export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, childre
         ) : null}
       </AnimatePresence>
 
-      {/* Pen pal card: header, scrolling list, and a footer that holds sign-in */}
-      <aside className="absolute bottom-6 right-6 top-28 z-10 flex w-[min(20rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#241a40]/85 shadow-2xl backdrop-blur">
+      {/* Dimmed backdrop behind the drawer. Only exists on screens where the card is a drawer. */}
+      {palsOpen ? (
+        <button
+          type="button"
+          onClick={() => setPalsOpen(false)}
+          aria-label="Close pen pals"
+          className="absolute inset-0 z-20 cursor-default bg-black/40 min-[1400px]:hidden"
+        />
+      ) : null}
+
+      {/* Pen pal card: a sidebar on wide screens, a slide-in drawer on smaller ones */}
+      <aside
+        id="pen-pal-card"
+        className={`absolute bottom-20 right-3 top-20 z-30 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#241a40]/95 shadow-2xl backdrop-blur transition-[transform,visibility] duration-300 min-[1400px]:visible min-[1400px]:bottom-6 min-[1400px]:right-6 min-[1400px]:top-28 min-[1400px]:z-10 min-[1400px]:w-[min(20rem,calc(100vw-3rem))] min-[1400px]:translate-x-0 min-[1400px]:bg-[#241a40]/85 ${
+          palsOpen ? "visible translate-x-0" : "invisible translate-x-[calc(100%+1rem)]"
+        }`}
+      >
         <div className="border-b border-white/10 px-5 py-4">
           <p className="text-[11px] uppercase tracking-[0.25em] text-white/45">Your pen pals</p>
           <p className="mt-1 text-xs text-white/40">
@@ -387,6 +404,28 @@ export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, childre
 
         {children ? <div className="border-t border-white/10 p-4">{children}</div> : null}
       </aside>
+
+      {/* Drawer toggle. Hidden on wide screens, where the card is always visible. */}
+      <button
+        type="button"
+        onClick={() => setPalsOpen((open) => !open)}
+        aria-expanded={palsOpen}
+        aria-controls="pen-pal-card"
+        aria-label={palsOpen ? "Close pen pals" : unreadTotal > 0 ? `Open pen pals, ${unreadTotal} new letters` : "Open pen pals"}
+        className="absolute bottom-5 right-4 z-40 flex h-12 items-center gap-2 rounded-full border border-white/15 bg-[#241a40]/90 px-4 text-sm font-semibold text-white shadow-xl backdrop-blur transition hover:bg-[#2e2252] focus-visible:outline-2 focus-visible:outline-white min-[1400px]:hidden"
+      >
+        {palsOpen ? (
+          <X className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Users className="h-4 w-4 text-[#b5f5da]" aria-hidden="true" />
+        )}
+        <span>{palsOpen ? "Close" : "Pen pals"}</span>
+        {!palsOpen && unreadTotal > 0 ? (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ffb8d6] px-1.5 text-[11px] font-semibold text-[#2a1f4a]">
+            {unreadTotal}
+          </span>
+        ) : null}
+      </button>
     </div>
   );
 }
