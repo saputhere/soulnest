@@ -5,6 +5,7 @@ import { Feather, Mail, MailOpen } from "lucide-react";
 import { useState } from "react";
 import { openLetterAction } from "@/app/community/pen-pal/mailActions";
 import { LetterComposer } from "@/components/penpal/LetterComposer";
+import { SignatureView } from "@/components/signature/SignatureView";
 import { StampArt } from "@/components/stamps/StampArt";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
 import {
@@ -14,6 +15,7 @@ import {
   type Letter,
   type Stationery,
 } from "@/lib/penpal/slowMailRules";
+import type { Signature } from "@/lib/signature/signatureRules";
 
 interface SlowMailboxProps {
   readonly partnerId: string;
@@ -22,6 +24,7 @@ interface SlowMailboxProps {
   readonly ownedStamps: readonly string[];
   readonly ownedPapers: readonly Stationery[];
   readonly transit: TransitQuote;
+  readonly profileSignature: Signature | null;
 }
 
 const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-5 shadow-xl backdrop-blur";
@@ -113,6 +116,11 @@ function LetterItem({
                   />
                 ) : null}
                 {letter.body ? <p className="whitespace-pre-line break-words">{letter.body}</p> : null}
+                {letter.signature ? (
+                  <div className="mt-4 flex h-14 items-end justify-end" style={{ fontSize: "26px" }}>
+                    <SignatureView signature={letter.signature} ink={paper.ink} className="h-full max-w-[60%]" />
+                  </div>
+                ) : null}
               </div>
             </div>
           </motion.div>
@@ -130,6 +138,7 @@ export function SlowMailbox({
   ownedStamps,
   ownedPapers,
   transit,
+  profileSignature,
 }: SlowMailboxProps) {
   const [letters, setLetters] = useState(initial);
   const inTransit = letters.filter((letter) => letter.mine && !letter.delivered).length;
@@ -169,6 +178,7 @@ export function SlowMailbox({
       ownedPapers={ownedPapers}
       history={history}
       transit={transit}
+      profileSignature={profileSignature}
     />
   );
 }

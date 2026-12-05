@@ -1,3 +1,5 @@
+import type { Signature } from "@/lib/signature/signatureRules";
+
 /** Hours a letter spends on its way when the sender doesn't choose a time. */
 export const DELIVERY_DELAY_HOURS = 24;
 export const MAX_LETTER_LENGTH = 2000;
@@ -57,11 +59,9 @@ export const STATIONERY: Record<Stationery, Paper> = {
   },
 };
 
-export const DEFAULT_PAPER_IDS: readonly Stationery[] = STATIONERY_IDS.filter(
-  (id) => STATIONERY[id].earn === null,
-);
+export const DEFAULT_PAPER_IDS: readonly Stationery[] = STATIONERY_IDS.filter((id) => STATIONERY[id].earn === null);
 
-/** One letter as the viewer may see it. Undelivered letters from a pen pal have no body. */
+/** One letter as the viewer may see it. Undelivered letters from a pen pal have no body or signature. */
 export interface Letter {
   readonly id: string;
   readonly mine: boolean;
@@ -73,6 +73,7 @@ export interface Letter {
   readonly stampId: string;
   readonly body: string | null;
   readonly imageData: string | null;
+  readonly signature: Signature | null;
 }
 
 /** Date and time in Sri Lanka time, the same on the server and in the browser. */

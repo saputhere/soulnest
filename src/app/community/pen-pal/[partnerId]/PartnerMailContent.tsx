@@ -4,10 +4,11 @@ import { z } from "zod";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { SlowMailbox } from "@/components/penpal/SlowMailbox";
-import { transitBetween } from "@/lib/penpal/deliveryZones";
 import { getViewer } from "@/lib/community/viewer";
+import { transitBetween } from "@/lib/penpal/deliveryZones";
 import { grantEarnedPapers, ownedPaperIds } from "@/lib/penpal/paperRepository";
 import { isPenPal, listLetters } from "@/lib/penpal/slowMailRepository";
+import { getProfileSignature } from "@/lib/signature/signatureRepository";
 import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
 import { getProfile } from "@/lib/social/socialRepository";
 
@@ -40,11 +41,12 @@ export async function PartnerMailContent({ params }: PartnerMailContentProps) {
   await grantEarnedStamps(viewer.id);
   await grantEarnedPapers(viewer.id);
 
-  const [profile, letters, stamps, papers] = await Promise.all([
+  const [profile, letters, stamps, papers, signature] = await Promise.all([
     getProfile(viewer.id, partnerId),
     listLetters(viewer.id, partnerId),
     ownedStampIds(viewer.id),
     ownedPaperIds(viewer.id),
+    getProfileSignature(viewer.id),
   ]);
   if (!profile) notFound();
 
@@ -67,6 +69,7 @@ export async function PartnerMailContent({ params }: PartnerMailContentProps) {
         ownedStamps={stamps}
         ownedPapers={papers}
         transit={transit}
+        profileSignature={signature}
       />
     </>
   );

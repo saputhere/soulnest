@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, CalendarDays, MapPin, UserRound } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, PenLine, UserRound } from "lucide-react";
 import { AddressForm } from "@/components/account/AddressForm";
 import { AvatarUploader } from "@/components/account/AvatarUploader";
 import { ProfileForm } from "@/components/account/ProfileForm";
+import { SignatureSection } from "@/components/account/SignatureSection";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { getAddress } from "@/lib/account/accountRepository";
 import { getAccountEmail } from "@/lib/account/emailChange";
 import { getAccountNames } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
+import { getProfileSignature } from "@/lib/signature/signatureRepository";
 
 const SECTION = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-6 shadow-xl backdrop-blur sm:p-8";
 
@@ -28,10 +30,11 @@ export async function AccountContent() {
     );
   }
 
-  const [names, address, account] = await Promise.all([
+  const [names, address, account, signature] = await Promise.all([
     getAccountNames(viewer.id),
     getAddress(viewer.id),
     getAccountEmail(viewer.id),
+    getProfileSignature(viewer.id),
   ]);
   const label = names.displayName ?? names.fullName?.trim() ?? "Member";
 
@@ -55,6 +58,19 @@ export async function AccountContent() {
         </p>
         <div className="mt-6">
           <ProfileForm displayName={names.displayName ?? ""} email={account.email} isLocal={account.isLocal} />
+        </div>
+      </section>
+
+      <section className={SECTION}>
+        <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold text-white">
+          <PenLine className="h-5 w-5 text-[#b5f5da]" aria-hidden="true" />
+          Your signature
+        </h2>
+        <p className="mt-1 text-sm text-white/55">
+          Draw it, type it, or upload an image. It appears under &quot;With love,&quot; on your letters.
+        </p>
+        <div className="mt-6">
+          <SignatureSection current={signature} />
         </div>
       </section>
 

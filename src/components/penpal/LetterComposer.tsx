@@ -9,6 +9,7 @@ import {
   Eraser,
   Lock,
   Mail,
+  PenLine,
   Rocket,
   Send,
   Undo2,
@@ -24,6 +25,8 @@ import {
   type MailResult,
 } from "@/app/community/pen-pal/mailActions";
 import { ScheduleCalendar, type Schedule } from "@/components/penpal/ScheduleCalendar";
+import { SignatureEditor } from "@/components/signature/SignatureEditor";
+import { SignatureView } from "@/components/signature/SignatureView";
 import { StampArt } from "@/components/stamps/StampArt";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
@@ -36,6 +39,7 @@ import {
   STATIONERY_IDS,
   type Stationery,
 } from "@/lib/penpal/slowMailRules";
+import type { Signature } from "@/lib/signature/signatureRules";
 import { STAMPS, type StampId } from "@/lib/stamps/stampCatalog";
 
 const PAPER_WIDTH = 720;
@@ -44,6 +48,7 @@ const INK_STROKE = 3;
 const INK_COLORS = ["#3b1f3a", "#b9a2f5", "#ff9e8a", "#22394f"] as const;
 const SRI_LANKA_OFFSET = "+05:30";
 const HOUR_MS = 60 * 60 * 1000;
+const HIDE_SCROLLBAR = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 /** The paper is 18 lines wide. Every text row uses one line, so text sits on the rules. */
 const LINES_ACROSS = 18;
@@ -53,6 +58,8 @@ const ruled = (rule: string) =>
 
 const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-5 shadow-xl backdrop-blur";
 const LABEL = "text-[11px] uppercase tracking-[0.2em] text-white/50";
+const OPTION_ON = "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white";
+const OPTION_OFF = "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]";
 
 type Timing = "default" | "scheduled";
 
@@ -66,13 +73,15 @@ interface LetterComposerProps {
   readonly history?: ReactNode;
   /** The route between the two members. Private letters only. */
   readonly transit?: TransitQuote;
+  /** The member's saved signature from their account. Private letters only. */
+  readonly profileSignature?: Signature | null;
   readonly onDone?: () => void;
   readonly onCancel?: () => void;
 }
 
 /**
- * Letter studio. Large screens: delivery and style on the left, paper in the centre, history on the right.
- * Smaller screens: history first, then delivery, then the paper.
+ * Letter studio. Large screens: delivery, signature, and paper on the left, paper in the centre, history on the right.
+ * Smaller screens: history first, then delivery, signature, and style, then the paper.
  */
 export function LetterComposer({
   mode,
@@ -83,6 +92,7 @@ export function LetterComposer({
   ownedPapers = DEFAULT_PAPER_IDS,
   history,
   transit,
+  profileSignature = null,
   onDone,
   onCancel,
 }: LetterComposerProps) {
@@ -106,6 +116,8 @@ export function LetterComposer({
   const [canUndo, setCanUndo] = useState(false);
   const [timing, setTiming] = useState<Timing>("default");
   const [schedule, setSchedule] = useState<Schedule>({ date: "", time: "" });
+  const [signature, setSignature] = useState<Signature | null>(profileSignature);
+  const [editingSignature, setEditingSignature] = useState(false);
   const [phase, setPhase] = useState<"writing" | "sealing" | "sent">("writing");
   const [note, setNote] = useState<MailResult | null>(null);
 
@@ -131,6 +143,7 @@ export function LetterComposer({
         })}`
       : null;
   const canPost = !blocked && phase === "writing" && (body.trim().length > 0 || hasInk) && scheduleReady;
+  const locked = phase !== "writing";
 
   function pointOn(event: ReactPointerEvent<HTMLCanvasElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -220,6 +233,7 @@ export function LetterComposer({
       stationery,
       stamp: stampId,
       deliverAt,
+      signature: mode === "private" ? signature : null,
     };
 
     const send =
@@ -260,13 +274,9 @@ export function LetterComposer({
             type="button"
             role="radio"
             aria-checked={timing === "default"}
-            disabled={phase !== "writing"}
+            disabled={locked}
             onClick={() => setTiming("default")}
-            className={`rounded-2xl border p-3 text-left transition disabled:opacity-50 ${
-              timing === "default"
-                ? "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white"
-                : "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]"
-            }`}
+            className={`rounded-2xl border p-3 text-left transition disabled:opacity-50 ${timing === "default" ? OPTION_ON : OPTION_OFF}`}
           >
             <span className="flex items-center gap-2 text-sm font-semibold">
               <Zap className="h-4 w-4" aria-hidden="true" />
@@ -281,13 +291,9 @@ export function LetterComposer({
             type="button"
             role="radio"
             aria-checked={timing === "scheduled"}
-            disabled={phase !== "writing"}
+            disabled={locked}
             onClick={() => setTiming("scheduled")}
-            className={`rounded-2xl border p-3 text-left transition disabled:opacity-50 ${
-              timing === "scheduled"
-                ? "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white"
-                : "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]"
-            }`}
+            className={`rounded-2xl border p-3 text-left transition disabled:opacity-50 ${timing === "scheduled" ? OPTION_ON : OPTION_OFF}`}
           >
             <span className="flex items-center gap-2 text-sm font-semibold">
               <CalendarClock className="h-4 w-4" aria-hidden="true" />
@@ -321,6 +327,69 @@ export function LetterComposer({
               className="mt-4 overflow-hidden"
             >
               <ScheduleCalendar value={schedule} onChange={setSchedule} minLeadMs={minLeadMs} />
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </section>
+    ) : null;
+
+  const signaturePanel =
+    mode === "private" ? (
+      <section className={PANEL} aria-labelledby="signature-heading">
+        <p id="signature-heading" className={LABEL}>
+          Signature
+        </p>
+
+        <div className="mt-3 flex min-h-[72px] items-center justify-center rounded-xl bg-[#fff8ef] px-4 py-3">
+          {signature ? (
+            <div className="h-12 w-full" style={{ fontSize: "26px" }}>
+              <SignatureView signature={signature} ink="#3b1f3a" className="h-full w-full" />
+            </div>
+          ) : (
+            <p className="text-xs text-[#3b1f3a]/55">No signature on this letter.</p>
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          {profileSignature && signature !== profileSignature ? (
+            <button type="button" onClick={() => setSignature(profileSignature)} disabled={locked} className={BTN_SECONDARY}>
+              Use my saved
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setEditingSignature((value) => !value)}
+            disabled={locked}
+            className={BTN_SECONDARY}
+          >
+            <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+            Sign for this letter
+          </button>
+          {signature ? (
+            <button type="button" onClick={() => setSignature(null)} disabled={locked} className={BTN_SECONDARY}>
+              No signature
+            </button>
+          ) : null}
+        </div>
+
+        <AnimatePresence initial={false}>
+          {editingSignature ? (
+            <motion.div
+              key="signature-editor"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.3 }}
+              className="mt-4 overflow-hidden"
+            >
+              <SignatureEditor
+                saveLabel="Use for this letter"
+                onSave={(next) => {
+                  setSignature(next);
+                  setEditingSignature(false);
+                }}
+                onCancel={() => setEditingSignature(false)}
+              />
             </motion.div>
           ) : null}
         </AnimatePresence>
@@ -490,14 +559,14 @@ export function LetterComposer({
             value={body}
             onChange={(event) => setBody(event.target.value)}
             maxLength={MAX_LETTER_LENGTH}
-            disabled={phase !== "writing"}
+            disabled={locked}
             placeholder="Write your letter here..."
-            className="absolute resize-none bg-transparent font-serif placeholder:opacity-40 focus:outline-none"
+            className={`absolute resize-none overflow-y-auto bg-transparent font-serif placeholder:opacity-40 focus:outline-none ${HIDE_SCROLLBAR}`}
             style={{
               top: row(5),
               left: "8cqw",
               right: "8cqw",
-              height: row(14),
+              height: row(13.5),
               lineHeight: row(1),
               fontSize: "3.9cqw",
               color: paper.ink,
@@ -505,9 +574,21 @@ export function LetterComposer({
             }}
           />
 
-          <p className="absolute font-serif" style={{ top: row(20), right: "8cqw", lineHeight: row(1), fontSize: "4cqw" }}>
+          <p
+            className="absolute font-serif"
+            style={{ top: row(18.6), right: "8cqw", lineHeight: row(1), fontSize: "4cqw" }}
+          >
             With love,
           </p>
+
+          {signature && mode === "private" ? (
+            <div
+              className="absolute flex items-center justify-end"
+              style={{ top: row(19.4), right: "8cqw", width: "26cqw", height: row(2.6), fontSize: "4.6cqw" }}
+            >
+              <SignatureView signature={signature} ink={paper.ink} className="h-full w-full text-right" />
+            </div>
+          ) : null}
 
           <canvas
             ref={canvasRef}
@@ -580,7 +661,7 @@ export function LetterComposer({
         </p>
         <div className="flex gap-2">
           {onCancel ? (
-            <button type="button" onClick={onCancel} disabled={phase !== "writing"} className={BTN_SECONDARY}>
+            <button type="button" onClick={onCancel} disabled={locked} className={BTN_SECONDARY}>
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               Cancel
             </button>
@@ -608,6 +689,7 @@ export function LetterComposer({
       <div className="order-1 xl:order-3 xl:sticky xl:top-6">{history}</div>
       <div className="order-2 space-y-5 xl:order-1">
         {deliveryPanel}
+        {signaturePanel}
         {stylePanel}
       </div>
       <div className="order-3 min-w-0 xl:order-2">{paperBlock}</div>

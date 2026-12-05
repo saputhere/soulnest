@@ -3,20 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSignedIn } from "@/lib/account/access";
-import { transitBetween, SPEED_POST_AVAILABLE } from "@/lib/penpal/deliveryZones";
+import { SPEED_POST_AVAILABLE, transitBetween } from "@/lib/penpal/deliveryZones";
 import { grantEarnedPapers, ownsPaper } from "@/lib/penpal/paperRepository";
 import { addPublicLetter, markPublicLetterRead } from "@/lib/penpal/publicLetterRepository";
-import {
-  MAX_LETTER_LENGTH,
-  MAX_LETTERS_IN_TRANSIT,
-  STATIONERY_IDS,
-  type Stationery,
-} from "@/lib/penpal/slowMailRules";
+import { MAX_LETTER_LENGTH, MAX_LETTERS_IN_TRANSIT, STATIONERY_IDS, type Stationery } from "@/lib/penpal/slowMailRules";
 import * as repo from "@/lib/penpal/slowMailRepository";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { grantEarnedStamps, ownsStamp } from "@/lib/stamps/stampRepository";
 import { isStampId } from "@/lib/stamps/stampCatalog";
 import { checkImageDataUrl } from "@/lib/social/socialRules";
+import { checkSignature, type Signature } from "@/lib/signature/signatureRules";
 
 export type MailResult = { status: "ok"; message: string } | { status: "error"; message: string };
 
@@ -36,6 +32,8 @@ export interface LetterInput {
   readonly deliverAt?: string | null;
   /** "standard" is the only working option. "speed" is reserved for the premium service. */
   readonly service?: "standard" | "speed";
+  /** The signature to sign the letter with. Null for no signature. */
+  readonly signature?: Signature | null;
 }
 
 const letterSchema = z.object({
@@ -50,10 +48,11 @@ type Checked =
       readonly imageData: string | null;
       readonly stationery: Stationery;
       readonly stamp: string;
+      readonly signature: Signature | null;
     }
   | { readonly ok: false; readonly message: string };
 
-/** Checks the text, drawing, paper, and stamp. The paper and stamp must be ones the member has unlocked. */
+/** Checks the text, drawing, paper, stamp, and signature. Paper and stamp must be unlocked by the member. */
 async function checkLetter(input: LetterInput, viewerId: string): Promise<Checked> {
   const parsed = letterSchema.safeParse({ body: input.body, stationery: input.stationery });
   if (!parsed.success) {
@@ -73,12 +72,16 @@ async function checkLetter(input: LetterInput, viewerId: string): Promise<Checke
     return { ok: false, message: "You haven't collected that stamp yet." };
   }
 
+  const signature = checkSignature(input.signature ?? null);
+  if (!signature.ok) return { ok: false, message: signature.message };
+
   return {
     ok: true,
     body: parsed.data.body,
     imageData: image.value,
     stationery: parsed.data.stationery,
     stamp: input.stamp,
+    signature: signature.value,
   };
 }
 
@@ -136,6 +139,7 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
     checked.stationery,
     checked.stamp,
     deliverAt,
+    checked.signature,
   );
 
   await grantEarnedStamps(me);

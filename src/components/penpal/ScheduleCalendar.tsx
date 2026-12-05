@@ -1,8 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { ClockPicker } from "./ClockPicker";
 
 export interface Schedule {
   readonly date: string;
@@ -20,11 +21,10 @@ const TZ = "Asia/Colombo";
 const SRI_LANKA_OFFSET = "+05:30";
 const DEFAULT_LEAD_MS = 10 * 60 * 1000;
 const MAX_DAYS = 365;
+/** Post offices take letters between 7:00 and 21:00. */
+const WINDOW_START_MIN = 7 * 60;
+const WINDOW_END_MIN = 21 * 60;
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-const TIMES: readonly string[] = Array.from({ length: 32 }, (_, index) => {
-  const minutes = 7 * 60 + index * 30;
-  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
-});
 
 function pad(value: number): string {
   return String(value).padStart(2, "0");
@@ -46,7 +46,7 @@ function formatChoice(date: string, time: string): string {
   });
 }
 
-/** A calendar and time picker. Days before the earliest allowed moment are disabled. */
+/** A calendar for the day and a clock face for the time. Only times the route allows can be chosen. */
 export function ScheduleCalendar({ value, onChange, minLeadMs = 0 }: ScheduleCalendarProps) {
   const today = slDate();
   const maxDate = slDate(MAX_DAYS * 24 * 60 * 60 * 1000);
@@ -64,25 +64,26 @@ export function ScheduleCalendar({ value, onChange, minLeadMs = 0 }: ScheduleCal
     year: "numeric",
     timeZone: "UTC",
   });
-  const monthKey = `${view.year}-${pad(view.month + 1)}`;
-  const canGoBack = monthKey > today.slice(0, 7);
+  const canGoBack = `${view.year}-${pad(view.month + 1)}` > today.slice(0, 7);
 
   function shiftMonth(delta: number): void {
     const next = new Date(Date.UTC(view.year, view.month + delta, 1));
     setView({ year: next.getUTCFullYear(), month: next.getUTCMonth() });
   }
 
-  /** A time is allowed only if the full arrival moment is far enough ahead, not just the time of day. */
+  /** A time is allowed only if the full arrival moment is far enough ahead and inside postal hours. */
   function timeAllowed(date: string, time: string): boolean {
     if (!date || date > maxDate) return false;
     if (!time) return true;
+    const [hour, minute] = time.split(":").map(Number);
+    const minutes = hour * 60 + minute;
+    if (minutes < WINDOW_START_MIN || minutes > WINDOW_END_MIN) return false;
     return Date.parse(`${date}T${time}:00${SRI_LANKA_OFFSET}`) >= Date.now() + leadMs;
   }
 
   function dayAllowed(date: string): boolean {
     if (date > maxDate) return false;
-    // A day is selectable if at least one of its times is allowed.
-    return timeAllowed(date, "23:30");
+    return timeAllowed(date, "21:00");
   }
 
   function pickDay(date: string): void {
@@ -155,36 +156,20 @@ export function ScheduleCalendar({ value, onChange, minLeadMs = 0 }: ScheduleCal
         })}
       </div>
 
-      <p className="mt-5 flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-white/50">
-        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-        Time · Sri Lanka
-      </p>
-      {!value.date ? (
-        <p className="mt-2 text-xs text-white/45">Pick a day first.</p>
-      ) : (
-        <div className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-5">
-          {TIMES.map((time) => {
-            const allowed = timeAllowed(value.date, time);
-            const selected = value.time === time;
-            return (
-              <button
-                key={time}
-                type="button"
-                disabled={!allowed}
-                onClick={() => onChange({ date: value.date, time })}
-                aria-pressed={selected}
-                className={`h-9 rounded-xl border text-xs tabular-nums transition disabled:cursor-not-allowed disabled:opacity-30 ${
-                  selected
-                    ? "border-[#b5f5da]/60 bg-[#b5f5da]/20 font-semibold text-white"
-                    : "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]"
-                }`}
-              >
-                {time}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div className="mt-6 border-t border-white/10 pt-5">
+        <p className="mb-4 text-center text-[11px] uppercase tracking-[0.2em] text-white/50">
+          Time · Sri Lanka · 7am to 9pm
+        </p>
+        {!value.date ? (
+          <p className="text-center text-xs text-white/45">Pick a day first.</p>
+        ) : (
+          <ClockPicker
+            value={value.time}
+            onChange={(time) => onChange({ date: value.date, time })}
+            isAllowed={(hour, minute) => timeAllowed(value.date, `${pad(hour)}:${pad(minute)}`)}
+          />
+        )}
+      </div>
 
       <AnimatePresence initial={false}>
         {value.date && value.time ? (

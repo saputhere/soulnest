@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { signatureFromColumns, type Signature } from "@/lib/signature/signatureRules";
 import { DELIVERY_DELAY_HOURS, MAX_LETTERS_IN_TRANSIT, type Letter, type Stationery } from "./slowMailRules";
 
 export type SendOutcome = "sent" | "in_transit" | "not_connected";
@@ -14,6 +15,9 @@ interface LetterRow {
   deliver_at: string;
   read_at: string | null;
   delivered: boolean;
+  signature_kind: string | null;
+  signature_data: string | null;
+  signature_text: string | null;
 }
 
 /** The default arrival time when the sender doesn't choose one. */
@@ -33,8 +37,8 @@ export async function isPenPal(userId: string, partnerId: string): Promise<boole
 }
 
 /**
- * Letters between the viewer and one pen pal, newest first. A partner's letter has its body and
- * drawing returned only after delivery, so a sealed letter never reaches the browser early.
+ * Letters between the viewer and one pen pal, newest first. A partner's letter has its body, drawing,
+ * and signature returned only after delivery, so a sealed letter never reaches the browser early.
  */
 export async function listLetters(userId: string, partnerId: string): Promise<Letter[]> {
   const sql = getSql();
@@ -49,7 +53,10 @@ export async function listLetters(userId: string, partnerId: string): Promise<Le
       m.read_at::text,
       (m.deliver_at <= now()) AS delivered,
       CASE WHEN m.sender_id = ${userId}::uuid OR m.deliver_at <= now() THEN m.body ELSE NULL END AS body,
-      CASE WHEN m.sender_id = ${userId}::uuid OR m.deliver_at <= now() THEN m.image_data ELSE NULL END AS image_data
+      CASE WHEN m.sender_id = ${userId}::uuid OR m.deliver_at <= now() THEN m.image_data ELSE NULL END AS image_data,
+      CASE WHEN m.sender_id = ${userId}::uuid OR m.deliver_at <= now() THEN m.signature_kind ELSE NULL END AS signature_kind,
+      CASE WHEN m.sender_id = ${userId}::uuid OR m.deliver_at <= now() THEN m.signature_data ELSE NULL END AS signature_data,
+      CASE WHEN m.sender_id = ${userId}::uuid OR m.deliver_at <= now() THEN m.signature_text ELSE NULL END AS signature_text
     FROM pen_pal_mail m
     WHERE (m.sender_id = ${userId}::uuid AND m.recipient_id = ${partnerId}::uuid)
        OR (m.sender_id = ${partnerId}::uuid AND m.recipient_id = ${userId}::uuid)
@@ -68,6 +75,7 @@ export async function listLetters(userId: string, partnerId: string): Promise<Le
     stampId: row.stamp_id,
     body: row.body,
     imageData: row.image_data,
+    signature: signatureFromColumns(row.signature_kind, row.signature_data, row.signature_text),
   }));
 }
 
@@ -83,12 +91,17 @@ export async function sendLetter(
   stationery: Stationery,
   stampId: string,
   deliverAt: string,
+  signature: Signature | null,
 ): Promise<SendOutcome> {
   const sql = getSql();
   const rows = (await sql`
-    INSERT INTO pen_pal_mail (sender_id, recipient_id, body, image_data, stationery, stamp_id, deliver_at)
+    INSERT INTO pen_pal_mail (
+      sender_id, recipient_id, body, image_data, stationery, stamp_id, deliver_at,
+      signature_kind, signature_data, signature_text
+    )
     SELECT ${senderId}::uuid, ${recipientId}::uuid, ${body}::text, ${imageData}::text,
-      ${stationery}::text, ${stampId}::text, ${deliverAt}::timestamptz
+      ${stationery}::text, ${stampId}::text, ${deliverAt}::timestamptz,
+      ${signature?.kind ?? null}::text, ${signature?.data ?? null}::text, ${signature?.text ?? null}::text
     WHERE EXISTS (
       SELECT 1 FROM pen_pal_contacts c
       WHERE c.owner_id = ${senderId}::uuid AND c.friend_id = ${recipientId}::uuid
