@@ -2,16 +2,31 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Bold,
   Brush,
   CalendarClock,
   Check,
   Clock,
   Eraser,
+  Highlighter,
+  Italic,
   Lock,
   Mail,
+  Minus,
   PenLine,
+  Pilcrow,
+  Plus,
+  RemoveFormatting,
   Rocket,
   Send,
+  Strikethrough,
+  TextSelect,
+  Trash2,
+  Type,
+  Underline,
   Undo2,
   X,
   Zap,
@@ -38,9 +53,9 @@ import {
   NO_FORMATS,
   PaperEditor,
   type ActiveFormats,
+  type FormatKey,
   type PaperEditorHandle,
 } from "@/components/penpal/letter/PaperEditor";
-import { LetterToolbar } from "@/components/penpal/letter/LetterToolbar";
 import { ScheduleCalendar, type Schedule } from "@/components/penpal/ScheduleCalendar";
 import { SignatureEditor } from "@/components/signature/SignatureEditor";
 import { SignatureView } from "@/components/signature/SignatureView";
@@ -51,10 +66,16 @@ import { clearDraft, draftKey, loadDraft, saveDraft } from "@/lib/penpal/letterD
 import {
   CLOSING_MAX,
   DEFAULT_LETTER_STYLE,
+  FONT_IDS,
   FONT_STACK,
   GREETING_MAX,
+  HIGHLIGHT_COLORS,
   joinLetter,
+  MAX_SIZE,
+  MIN_SIZE,
   SIZE_CQW,
+  SPACING_EM,
+  TEXT_INK_COLORS,
   sanitiseHeaderText,
   type FontId,
   type LetterStyle,
@@ -98,13 +119,84 @@ const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-4 shadow-xl 
 const LABEL = "text-[11px] uppercase tracking-[0.2em] text-white/50";
 const OPTION_ON = "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white";
 const OPTION_OFF = "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]";
+const TOOL_ROW = "soul-scroll flex items-center gap-1.5 overflow-x-auto pb-2";
 const INPUT =
   "w-full min-w-0 rounded-xl border border-white/15 bg-[#1e1638]/80 px-3 py-2 text-sm text-white placeholder:text-white/35 focus:border-[#b5f5da]/60 focus:outline-none";
 
 type Timing = "default" | "scheduled";
 type PaperField = "greeting" | "closing";
 
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const sameColor = (a: string | null, b: string) => a !== null && a.toLowerCase() === b.toLowerCase();
 const clockTime = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+function Divider() {
+  return <span className="mx-1 h-6 w-px shrink-0 bg-white/10" aria-hidden="true" />;
+}
+
+/** A toolbar button. It ignores pointer-down so the selection in the letter stays put. */
+function ToolButton({
+  label,
+  onClick,
+  disabled = false,
+  active = false,
+  children,
+}: {
+  readonly label: string;
+  readonly onClick: () => void;
+  readonly disabled?: boolean;
+  readonly active?: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onMouseDown={(event) => event.preventDefault()}
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className={`inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-40 ${
+        active ? OPTION_ON : OPTION_OFF
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ColorDot({
+  color,
+  label,
+  onClick,
+  disabled = false,
+  active = false,
+}: {
+  readonly color: string;
+  readonly label: string;
+  readonly onClick: () => void;
+  readonly disabled?: boolean;
+  readonly active?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onMouseDown={(event) => event.preventDefault()}
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className={`h-7 w-7 shrink-0 rounded-full border-2 transition hover:scale-110 disabled:opacity-40 ${
+        active ? "scale-110 border-white ring-2 ring-[#b5f5da] ring-offset-2 ring-offset-[#241a40]" : "border-white/25"
+      }`}
+      style={{ backgroundColor: color }}
+    />
+  );
+}
 
 /** Small popup for typing the greeting or closing. Closes on Enter, Escape, Done, or a click away. */
 function PaperPopover({
@@ -132,12 +224,7 @@ function PaperPopover({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-label={label}
-      className="absolute z-20 rounded-xl border border-white/15 bg-[#241a40] p-2.5 shadow-2xl"
-      style={style}
-    >
+    <div role="dialog" aria-label={label} className="absolute z-20 rounded-xl border border-white/15 bg-[#241a40] p-2.5 shadow-2xl" style={style}>
       <label className="block text-[11px] uppercase tracking-wider text-white/55">
         {label}
         <input
@@ -311,6 +398,11 @@ export function LetterComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftReady, phase, raw, plain, greetingText, closingText, stationery, stampId, letterStyle, timing, schedule]);
 
+  // The selection controls show what the selected text has, falling back to the letter's own settings.
+  const selFont: FontId = active.f ?? letterStyle.font;
+  const selSize = active.z ?? letterStyle.size;
+  const selSpacing = active.k ?? 0;
+
   const paper = STATIONERY[stationery];
   const locked = phase !== "writing";
   const canStyle = !locked && !drawMode;
@@ -412,6 +504,22 @@ export function LetterComposer({
   function clearDrawing(): void {
     snapshot();
     clearCanvas();
+  }
+
+  function format(key: FormatKey, value?: string): void {
+    editorRef.current?.format(key, value);
+  }
+
+  function bumpSelectionSize(delta: number): void {
+    format("z", String(clamp(selSize + delta, MIN_SIZE, MAX_SIZE)));
+  }
+
+  function bumpSelectionSpacing(delta: number): void {
+    format("k", String(clamp(selSpacing + delta, 0, SPACING_EM.length - 1)));
+  }
+
+  function bumpLetterSize(delta: number): void {
+    setLetterStyle((current) => ({ ...current, size: clamp(current.size + delta, MIN_SIZE, MAX_SIZE) }));
   }
 
   async function post(): Promise<void> {
@@ -698,6 +806,147 @@ export function LetterComposer({
     </section>
   );
 
+  const editorPanel = (
+    <section className={PANEL} aria-labelledby="editor-heading">
+      <p id="editor-heading" className={LABEL}>
+        Write
+      </p>
+
+      <div className="mt-3 space-y-2 rounded-2xl border border-white/10 bg-[#241a40]/80 p-3" role="toolbar" aria-label="Text tools">
+        <div className={TOOL_ROW}>
+          <ToolButton label="Bold (Ctrl+B)" onClick={() => format("b")} disabled={!canStyle} active={active.b}>
+            <Bold className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Italic (Ctrl+I)" onClick={() => format("i")} disabled={!canStyle} active={active.i}>
+            <Italic className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Underline (Ctrl+U)" onClick={() => format("u")} disabled={!canStyle} active={active.u}>
+            <Underline className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Strikethrough" onClick={() => format("s")} disabled={!canStyle} active={active.s}>
+            <Strikethrough className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton label="Upper case" onClick={() => format("t", "upper")} disabled={!canStyle} active={active.t === "upper"}>
+            <span className="text-[11px] font-semibold">AA</span>
+          </ToolButton>
+          <ToolButton label="Lower case" onClick={() => format("t", "lower")} disabled={!canStyle} active={active.t === "lower"}>
+            <span className="text-[11px] font-semibold">aa</span>
+          </ToolButton>
+          <ToolButton label="Title case" onClick={() => format("t", "title")} disabled={!canStyle} active={active.t === "title"}>
+            <span className="text-[11px] font-semibold">Aa</span>
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton label="Align left" onClick={() => editorRef.current?.align("l")} disabled={!canStyle} active={active.align === "l"}>
+            <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Align centre" onClick={() => editorRef.current?.align("c")} disabled={!canStyle} active={active.align === "c"}>
+            <AlignCenter className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Align right" onClick={() => editorRef.current?.align("r")} disabled={!canStyle} active={active.align === "r"}>
+            <AlignRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton label="Select word" onClick={() => editorRef.current?.selectWord()} disabled={!canStyle}>
+            <TextSelect className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Select paragraph" onClick={() => editorRef.current?.selectParagraph()} disabled={!canStyle}>
+            <Pilcrow className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton label="Clear styles from selection" onClick={() => editorRef.current?.clearSelection()} disabled={!canStyle}>
+            <RemoveFormatting className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Clear all styles" onClick={() => editorRef.current?.clearAll()} disabled={!canStyle}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+        </div>
+
+        <div className={TOOL_ROW}>
+          <Type className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
+          {TEXT_INK_COLORS.map((color) => (
+            <ColorDot key={color} color={color} label={`Text colour ${color}`} disabled={!canStyle} active={sameColor(active.c, color)} onClick={() => format("c", color)} />
+          ))}
+          <Divider />
+          <Highlighter className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
+          {HIGHLIGHT_COLORS.map((color) => (
+            <ColorDot key={color} color={color} label={`Highlight ${color}`} disabled={!canStyle} active={sameColor(active.h, color)} onClick={() => format("h", color)} />
+          ))}
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className={`${TOOL_ROW} rounded-xl bg-white/[0.03] px-2 py-1.5`}>
+            <span className="shrink-0 text-[11px] uppercase tracking-wider text-white/45">Selection</span>
+            <select
+              aria-label="Font for selection"
+              value={selFont}
+              disabled={!canStyle}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) => format("f", event.target.value)}
+              className="h-9 shrink-0 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
+            >
+              {FONT_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {FONT_STACK[id].label}
+                </option>
+              ))}
+            </select>
+            <ToolButton label="Smaller selection" onClick={() => bumpSelectionSize(-1)} disabled={!canStyle || selSize <= MIN_SIZE}>
+              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+            </ToolButton>
+            <span className="w-4 shrink-0 text-center text-xs tabular-nums text-white/80">{selSize}</span>
+            <ToolButton label="Larger selection" onClick={() => bumpSelectionSize(1)} disabled={!canStyle || selSize >= MAX_SIZE}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            </ToolButton>
+            <ToolButton label="Tighter spacing" onClick={() => bumpSelectionSpacing(-1)} disabled={!canStyle || selSpacing <= 0}>
+              <span className="text-[10px]">· ·</span>
+            </ToolButton>
+            <ToolButton label="Wider spacing" onClick={() => bumpSelectionSpacing(1)} disabled={!canStyle || selSpacing >= SPACING_EM.length - 1}>
+              <span className="text-[10px]">·  ·</span>
+            </ToolButton>
+          </div>
+
+          <div className={`${TOOL_ROW} rounded-xl bg-white/[0.03] px-2 py-1.5`}>
+            <span className="shrink-0 text-[11px] uppercase tracking-wider text-white/45">Whole letter</span>
+            <select
+              aria-label="Font for whole letter"
+              value={letterStyle.font}
+              disabled={!canStyle}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                setLetterStyle((current) => ({ ...current, font: event.target.value as FontId }))
+              }
+              className="h-9 shrink-0 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
+            >
+              {FONT_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {FONT_STACK[id].label}
+                </option>
+              ))}
+            </select>
+            <ToolButton label="Smaller letter text" onClick={() => bumpLetterSize(-1)} disabled={!canStyle || letterStyle.size <= MIN_SIZE}>
+              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+            </ToolButton>
+            <span className="w-4 shrink-0 text-center text-xs tabular-nums text-white/80">{letterStyle.size}</span>
+            <ToolButton label="Larger letter text" onClick={() => bumpLetterSize(1)} disabled={!canStyle || letterStyle.size >= MAX_SIZE}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            </ToolButton>
+          </div>
+        </div>
+
+        <p className="text-[11px] leading-relaxed text-white/40">
+          Select text on the paper, then press a style. Highlighted buttons show what is already applied, and pressing one again turns it off. Click the greeting or closing on the paper to change it.
+        </p>
+      </div>
+    </section>
+  );
+
   const paperBlock = blocked ? (
     <div className="rounded-3xl border border-dashed border-white/15 bg-[#241a40]/80 p-10 text-center">
       <Clock className="mx-auto h-8 w-8 text-[#ffd29a]" aria-hidden="true" />
@@ -706,22 +955,7 @@ export function LetterComposer({
     </div>
   ) : (
     <div className="space-y-4">
-      <div className="mx-auto w-full max-w-[720px]">
-        <LetterToolbar
-          canStyle={canStyle}
-          active={active}
-          letterFont={letterStyle.font}
-          letterSize={letterStyle.size}
-          onFormat={(key, value) => editorRef.current?.format(key, value)}
-          onAlign={(align) => editorRef.current?.align(align)}
-          onSelectWord={() => editorRef.current?.selectWord()}
-          onSelectParagraph={() => editorRef.current?.selectParagraph()}
-          onClearSelection={() => editorRef.current?.clearSelection()}
-          onClearAll={() => editorRef.current?.clearAll()}
-          onLetterFont={(font) => setLetterStyle((current) => ({ ...current, font }))}
-          onLetterSize={(size) => setLetterStyle((current) => ({ ...current, size }))}
-        />
-      </div>
+      <div className="mx-auto w-full max-w-[720px]">{editorPanel}</div>
 
       <div style={{ containerType: "inline-size" }} className="relative mx-auto w-full max-w-[720px]">
         <div
@@ -957,6 +1191,3 @@ export function LetterComposer({
     </div>
   );
 }
-
-const ROW_KEYS = ROW;
-export { ROW_KEYS as LETTER_ROWS };
