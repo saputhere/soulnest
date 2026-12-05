@@ -51,12 +51,13 @@ export async function transitBetween(senderId: string, recipientId: string): Pro
     hour: "2-digit",
     minute: "2-digit",
   });
-
+  const shortRoute = hours <= 2;
+  const timing = shortRoute ? "about 2 hours" : `about ${when} (SL time)`;
   return {
     ready: true,
     hours,
     km,
     arrivalAt: arrival.toISOString(),
-    label: `Arrives about ${when} (SL time) · ${km.toLocaleString("en-GB")} km`,
+    label: `Arrives ${timing} · ${km.toLocaleString("en-GB")} km`,
   };
 }

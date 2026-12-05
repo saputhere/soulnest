@@ -9,6 +9,7 @@ import { LetterText } from "@/components/penpal/LetterText";
 import { SignatureView } from "@/components/signature/SignatureView";
 import { StampArt } from "@/components/stamps/StampArt";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
+import { FONT_STACK, SIZE_REM, splitLetter } from "@/lib/penpal/letterMarkup";
 import {
   arrivalLabel,
   MAX_LETTERS_IN_TRANSIT,
@@ -43,6 +44,19 @@ function LetterItem({
   const [open, setOpen] = useState(false);
   const paper = STATIONERY[letter.stationery];
   const isUnread = !letter.mine && letter.readAt === null;
+
+  const header = letter.body ? splitLetter(letter.body).style : null;
+  // Letters you wrote go to the partner. Letters you received are addressed to you,
+  // and this component doesn't know your name, so use a neutral greeting.
+  const fallbackGreeting = letter.mine ? `Dear ${partnerName},` : "Dear friend,";
+  const textStyle = header
+    ? {
+        color: paper.ink,
+        fontFamily: FONT_STACK[header.font].css,
+        fontSize: `${SIZE_REM[header.size - 1]}rem`,
+        lineHeight: 1.7,
+      }
+    : undefined;
 
   function toggle(): void {
     const next = !open;
@@ -107,7 +121,17 @@ function LetterItem({
                     className="mb-3 max-h-64 w-full rounded-lg bg-white object-contain"
                   />
                 ) : null}
-                {letter.body ? <LetterText raw={letter.body} ink={paper.ink} /> : null}
+                {letter.body && header ? (
+                  <>
+                    <p className="mb-2" style={textStyle}>
+                      {header.greeting || fallbackGreeting}
+                    </p>
+                    <LetterText raw={letter.body} ink={paper.ink} />
+                    <p className="mt-3 text-right" style={textStyle}>
+                      {header.closing || "With love,"}
+                    </p>
+                  </>
+                ) : null}
                 {letter.signature ? (
                   <div className="mt-4 flex h-14 items-end justify-end" style={{ fontSize: "26px" }}>
                     <SignatureView signature={letter.signature} ink={paper.ink} className="h-full max-w-[60%]" />

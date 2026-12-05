@@ -66,6 +66,9 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
 
 /** Estimated transit time in hours for a route. Always at least one day. */
 export function transitHours(km: number, sameCountry: boolean): number {
+  // Short local routes: 30 minutes for up to 10 km.
+  if (sameCountry && km <= 10) return 5;
+
   const days = Math.max(1, Math.ceil(km / KM_PER_DAY)) + (sameCountry ? 0 : INTERNATIONAL_EXTRA_DAYS);
   return Math.min(MAX_TRANSIT_DAYS, days) * 24;
 }

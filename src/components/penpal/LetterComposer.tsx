@@ -51,6 +51,8 @@ import {
   DEFAULT_SIZE,
   FONT_IDS,
   FONT_STACK,
+  GREETING_MAX,
+  CLOSING_MAX,
   HIGHLIGHT_COLORS,
   joinLetter,
   MAX_SIZE,
@@ -58,6 +60,7 @@ import {
   SIZE_CQW,
   SPACING_EM,
   TEXT_INK_COLORS,
+  sanitiseHeaderText,
   type FontId,
   type LetterStyle,
 } from "@/lib/penpal/letterMarkup";
@@ -80,7 +83,6 @@ const INK_COLORS = ["#3b1f3a", "#b9a2f5", "#ff9e8a", "#22394f"] as const;
 const SRI_LANKA_OFFSET = "+05:30";
 const HOUR_MS = 60 * 60 * 1000;
 
-/** Paper layout in rows. The paper is 18 rows wide and 22.5 rows tall (4:5). */
 const LINES_ACROSS = 18;
 const row = (lines: number) => `${((lines * 100) / LINES_ACROSS).toFixed(4)}cqw`;
 const ruled = (rule: string) =>
@@ -102,6 +104,8 @@ const LABEL = "text-[11px] uppercase tracking-[0.2em] text-white/50";
 const OPTION_ON = "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white";
 const OPTION_OFF = "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]";
 const TOOL_ROW = "flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]";
+const INPUT =
+  "w-full min-w-0 rounded-xl border border-white/15 bg-[#1e1638]/80 px-3 py-2 text-sm text-white placeholder:text-white/35 focus:border-[#b5f5da]/60 focus:outline-none";
 
 type Timing = "default" | "scheduled";
 
@@ -111,7 +115,6 @@ function Divider() {
   return <span className="mx-1 h-6 w-px shrink-0 bg-white/10" aria-hidden="true" />;
 }
 
-/** A toolbar button. It ignores pointer-down so the selection in the letter stays put. */
 function ToolButton({
   label,
   onClick,
@@ -178,9 +181,7 @@ interface LetterComposerProps {
   readonly ownedStamps: readonly string[];
   readonly ownedPapers?: readonly Stationery[];
   readonly history?: ReactNode;
-  /** The route between the two members. Private letters only. */
   readonly transit?: TransitQuote;
-  /** The member's saved signature from their account. Private letters only. */
   readonly profileSignature?: Signature | null;
   readonly onDone?: () => void;
   readonly onCancel?: () => void;
@@ -188,8 +189,7 @@ interface LetterComposerProps {
 
 /**
  * Letter studio. The letter is written directly on the paper and styled by selection.
- * Phone: paper and toolbar first, then settings, then letters.
- * Tablet: settings in two columns. Desktop: settings, paper, and letters side by side.
+ * The greeting and closing can be customised. Empty fields fall back to the defaults.
  */
 export function LetterComposer({
   mode,
@@ -216,9 +216,14 @@ export function LetterComposer({
     ? "first-letter"
     : (ownedStamps[0] ?? "first-letter");
 
+  const defaultGreeting = mode === "private" ? `Dear ${partnerName ?? "friend"},` : "Dear friends,";
+  const defaultClosing = "With love,";
+
   const [stationery, setStationery] = useState<Stationery>("cream");
   const [stampId, setStampId] = useState<StampId>(defaultStamp);
   const [letterStyle, setLetterStyle] = useState<LetterStyle>(DEFAULT_LETTER_STYLE);
+  const [greetingText, setGreetingText] = useState("");
+  const [closingText, setClosingText] = useState("");
   const [raw, setRaw] = useState("");
   const [plain, setPlain] = useState("");
   const [editorKey, setEditorKey] = useState(0);
@@ -245,10 +250,13 @@ export function LetterComposer({
     month: "long",
     year: "numeric",
   });
-  const greeting = mode === "private" ? `Dear ${partnerName ?? "friend"},` : "Dear friends,";
+
+  const shownGreeting = sanitiseHeaderText(greetingText, GREETING_MAX) || defaultGreeting;
+  const shownClosing = sanitiseHeaderText(closingText, CLOSING_MAX) || defaultClosing;
+
   const minLeadMs = (transit?.hours ?? 0) * HOUR_MS;
   const scheduleReady = timing === "default" || (schedule.date !== "" && schedule.time !== "");
-  const body = joinLetter(letterStyle, raw);
+  const body = joinLetter({ ...letterStyle, greeting: greetingText, closing: closingText }, raw);
   const overLimit = body.length > MAX_LETTER_LENGTH;
   const hasText = plain.trim().length > 0;
   const canPost = !blocked && phase === "writing" && (hasText || hasInk) && scheduleReady && !overLimit;
@@ -387,6 +395,8 @@ export function LetterComposer({
         () => {
           setRaw("");
           setPlain("");
+          setGreetingText("");
+          setClosingText("");
           setEditorKey((key) => key + 1);
           setSchedule({ date: "", time: "" });
           setTiming("default");
@@ -637,159 +647,174 @@ export function LetterComposer({
     </section>
   );
 
-  const toolbar = (
-    <div className="space-y-2 rounded-2xl border border-white/10 bg-[#241a40]/80 p-3" role="toolbar" aria-label="Text tools">
-      <div className={TOOL_ROW}>
-        <ToolButton label="Bold (Ctrl+B)" onClick={() => format("b")} disabled={!canStyle}>
-          <Bold className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-        <ToolButton label="Italic (Ctrl+I)" onClick={() => format("i")} disabled={!canStyle}>
-          <Italic className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-        <ToolButton label="Underline (Ctrl+U)" onClick={() => format("u")} disabled={!canStyle}>
-          <Underline className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-        <ToolButton label="Strikethrough" onClick={() => format("s")} disabled={!canStyle}>
-          <Strikethrough className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-
-        <Divider />
-
-        <ToolButton label="Upper case" onClick={() => format("t", "upper")} disabled={!canStyle}>
-          <span className="text-[11px] font-semibold">AA</span>
-        </ToolButton>
-        <ToolButton label="Lower case" onClick={() => format("t", "lower")} disabled={!canStyle}>
-          <span className="text-[11px] font-semibold">aa</span>
-        </ToolButton>
-        <ToolButton label="Title case" onClick={() => format("t", "title")} disabled={!canStyle}>
-          <span className="text-[11px] font-semibold">Aa</span>
-        </ToolButton>
-
-        <Divider />
-
-        <ToolButton label="Align left" onClick={() => editorRef.current?.align("l")} disabled={!canStyle}>
-          <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-        <ToolButton label="Align centre" onClick={() => editorRef.current?.align("c")} disabled={!canStyle}>
-          <AlignCenter className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-        <ToolButton label="Align right" onClick={() => editorRef.current?.align("r")} disabled={!canStyle}>
-          <AlignRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-
-        <Divider />
-
-        <ToolButton label="Select word" onClick={() => editorRef.current?.selectWord()} disabled={!canStyle}>
-          <TextSelect className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-        <ToolButton label="Select paragraph" onClick={() => editorRef.current?.selectParagraph()} disabled={!canStyle}>
-          <Pilcrow className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-
-        <Divider />
-
-        <ToolButton label="Clear styles from selection" onClick={() => editorRef.current?.clearSelection()} disabled={!canStyle}>
-          <RemoveFormatting className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-        <ToolButton label="Clear all styles" onClick={() => editorRef.current?.clearAll()} disabled={!canStyle}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-        </ToolButton>
-      </div>
-
-      <div className={TOOL_ROW}>
-        <Type className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
-        {TEXT_INK_COLORS.map((color) => (
-          <ColorDot
-            key={color}
-            color={color}
-            label={`Text colour ${color}`}
-            disabled={!canStyle}
-            onClick={() => format("c", color)}
-          />
-        ))}
-        <Divider />
-        <Highlighter className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
-        {HIGHLIGHT_COLORS.map((color) => (
-          <ColorDot
-            key={color}
-            color={color}
-            label={`Highlight ${color}`}
-            disabled={!canStyle}
-            onClick={() => format("h", color)}
-          />
-        ))}
-      </div>
-
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className={`${TOOL_ROW} rounded-xl bg-white/[0.03] px-2 py-1.5`}>
-          <span className="shrink-0 text-[11px] uppercase tracking-wider text-white/45">Selection</span>
-          <select
-            aria-label="Font for selection"
-            value={selFont}
-            disabled={!canStyle}
-            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-              const next = event.target.value as FontId;
-              setSelFont(next);
-              format("f", next);
-            }}
-            className="h-9 shrink-0 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
-          >
-            {FONT_IDS.map((id) => (
-              <option key={id} value={id}>
-                {FONT_STACK[id].label}
-              </option>
-            ))}
-          </select>
-          <ToolButton label="Smaller selection" onClick={() => bumpSelectionSize(-1)} disabled={!canStyle || selSize <= MIN_SIZE}>
-            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-          </ToolButton>
-          <span className="w-4 shrink-0 text-center text-xs tabular-nums text-white/80">{selSize}</span>
-          <ToolButton label="Larger selection" onClick={() => bumpSelectionSize(1)} disabled={!canStyle || selSize >= MAX_SIZE}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          </ToolButton>
-          <ToolButton label="Tighter spacing" onClick={() => bumpSelectionSpacing(-1)} disabled={!canStyle || selSpacing <= 0}>
-            <span className="text-[10px]">· ·</span>
-          </ToolButton>
-          <ToolButton
-            label="Wider spacing"
-            onClick={() => bumpSelectionSpacing(1)}
-            disabled={!canStyle || selSpacing >= SPACING_EM.length - 1}
-          >
-            <span className="text-[10px]">·  ·</span>
-          </ToolButton>
-        </div>
-
-        <div className={`${TOOL_ROW} rounded-xl bg-white/[0.03] px-2 py-1.5`}>
-          <span className="shrink-0 text-[11px] uppercase tracking-wider text-white/45">Whole letter</span>
-          <select
-            aria-label="Font for whole letter"
-            value={letterStyle.font}
-            disabled={!canStyle}
-            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-              setLetterStyle((current) => ({ ...current, font: event.target.value as FontId }))
-            }
-            className="h-9 shrink-0 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
-          >
-            {FONT_IDS.map((id) => (
-              <option key={id} value={id}>
-                {FONT_STACK[id].label}
-              </option>
-            ))}
-          </select>
-          <ToolButton label="Smaller letter text" onClick={() => bumpLetterSize(-1)} disabled={!canStyle || letterStyle.size <= MIN_SIZE}>
-            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-          </ToolButton>
-          <span className="w-4 shrink-0 text-center text-xs tabular-nums text-white/80">{letterStyle.size}</span>
-          <ToolButton label="Larger letter text" onClick={() => bumpLetterSize(1)} disabled={!canStyle || letterStyle.size >= MAX_SIZE}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          </ToolButton>
-        </div>
-      </div>
-
-      <p className="text-[11px] leading-relaxed text-white/40">
-        Select text on the paper, then press a style. Press Select word or Select paragraph to grab a larger part.
+  const editorPanel = (
+    <section className={PANEL} aria-labelledby="editor-heading">
+      <p id="editor-heading" className={LABEL}>
+        Write
       </p>
-    </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1.5 text-xs text-white/60">
+          Greeting
+          <input
+            value={greetingText}
+            onChange={(event: ChangeEvent<HTMLInputElement>) => setGreetingText(event.target.value)}
+            maxLength={GREETING_MAX}
+            disabled={locked}
+            placeholder={defaultGreeting}
+            className={INPUT}
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 text-xs text-white/60">
+          Closing
+          <input
+            value={closingText}
+            onChange={(event: ChangeEvent<HTMLInputElement>) => setClosingText(event.target.value)}
+            maxLength={CLOSING_MAX}
+            disabled={locked}
+            placeholder={defaultClosing}
+            className={INPUT}
+          />
+        </label>
+      </div>
+
+      <div className="mt-4 space-y-2 rounded-2xl border border-white/10 bg-[#241a40]/80 p-3" role="toolbar" aria-label="Text tools">
+        <div className={TOOL_ROW}>
+          <ToolButton label="Bold (Ctrl+B)" onClick={() => format("b")} disabled={!canStyle}>
+            <Bold className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Italic (Ctrl+I)" onClick={() => format("i")} disabled={!canStyle}>
+            <Italic className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Underline (Ctrl+U)" onClick={() => format("u")} disabled={!canStyle}>
+            <Underline className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Strikethrough" onClick={() => format("s")} disabled={!canStyle}>
+            <Strikethrough className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton label="Upper case" onClick={() => format("t", "upper")} disabled={!canStyle}>
+            <span className="text-[11px] font-semibold">AA</span>
+          </ToolButton>
+          <ToolButton label="Lower case" onClick={() => format("t", "lower")} disabled={!canStyle}>
+            <span className="text-[11px] font-semibold">aa</span>
+          </ToolButton>
+          <ToolButton label="Title case" onClick={() => format("t", "title")} disabled={!canStyle}>
+            <span className="text-[11px] font-semibold">Aa</span>
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton label="Align left" onClick={() => editorRef.current?.align("l")} disabled={!canStyle}>
+            <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Align centre" onClick={() => editorRef.current?.align("c")} disabled={!canStyle}>
+            <AlignCenter className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Align right" onClick={() => editorRef.current?.align("r")} disabled={!canStyle}>
+            <AlignRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton label="Select word" onClick={() => editorRef.current?.selectWord()} disabled={!canStyle}>
+            <TextSelect className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Select paragraph" onClick={() => editorRef.current?.selectParagraph()} disabled={!canStyle}>
+            <Pilcrow className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton label="Clear styles from selection" onClick={() => editorRef.current?.clearSelection()} disabled={!canStyle}>
+            <RemoveFormatting className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+          <ToolButton label="Clear all styles" onClick={() => editorRef.current?.clearAll()} disabled={!canStyle}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </ToolButton>
+        </div>
+
+        <div className={TOOL_ROW}>
+          <Type className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
+          {TEXT_INK_COLORS.map((color) => (
+            <ColorDot key={color} color={color} label={`Text colour ${color}`} disabled={!canStyle} onClick={() => format("c", color)} />
+          ))}
+          <Divider />
+          <Highlighter className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
+          {HIGHLIGHT_COLORS.map((color) => (
+            <ColorDot key={color} color={color} label={`Highlight ${color}`} disabled={!canStyle} onClick={() => format("h", color)} />
+          ))}
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className={`${TOOL_ROW} rounded-xl bg-white/[0.03] px-2 py-1.5`}>
+            <span className="shrink-0 text-[11px] uppercase tracking-wider text-white/45">Selection</span>
+            <select
+              aria-label="Font for selection"
+              value={selFont}
+              disabled={!canStyle}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                const next = event.target.value as FontId;
+                setSelFont(next);
+                format("f", next);
+              }}
+              className="h-9 shrink-0 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
+            >
+              {FONT_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {FONT_STACK[id].label}
+                </option>
+              ))}
+            </select>
+            <ToolButton label="Smaller selection" onClick={() => bumpSelectionSize(-1)} disabled={!canStyle || selSize <= MIN_SIZE}>
+              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+            </ToolButton>
+            <span className="w-4 shrink-0 text-center text-xs tabular-nums text-white/80">{selSize}</span>
+            <ToolButton label="Larger selection" onClick={() => bumpSelectionSize(1)} disabled={!canStyle || selSize >= MAX_SIZE}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            </ToolButton>
+            <ToolButton label="Tighter spacing" onClick={() => bumpSelectionSpacing(-1)} disabled={!canStyle || selSpacing <= 0}>
+              <span className="text-[10px]">· ·</span>
+            </ToolButton>
+            <ToolButton label="Wider spacing" onClick={() => bumpSelectionSpacing(1)} disabled={!canStyle || selSpacing >= SPACING_EM.length - 1}>
+              <span className="text-[10px]">·  ·</span>
+            </ToolButton>
+          </div>
+
+          <div className={`${TOOL_ROW} rounded-xl bg-white/[0.03] px-2 py-1.5`}>
+            <span className="shrink-0 text-[11px] uppercase tracking-wider text-white/45">Whole letter</span>
+            <select
+              aria-label="Font for whole letter"
+              value={letterStyle.font}
+              disabled={!canStyle}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                setLetterStyle((current) => ({ ...current, font: event.target.value as FontId }))
+              }
+              className="h-9 shrink-0 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 text-xs text-white [color-scheme:dark] focus:outline-none"
+            >
+              {FONT_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {FONT_STACK[id].label}
+                </option>
+              ))}
+            </select>
+            <ToolButton label="Smaller letter text" onClick={() => bumpLetterSize(-1)} disabled={!canStyle || letterStyle.size <= MIN_SIZE}>
+              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+            </ToolButton>
+            <span className="w-4 shrink-0 text-center text-xs tabular-nums text-white/80">{letterStyle.size}</span>
+            <ToolButton label="Larger letter text" onClick={() => bumpLetterSize(1)} disabled={!canStyle || letterStyle.size >= MAX_SIZE}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            </ToolButton>
+          </div>
+        </div>
+
+        <p className="text-[11px] leading-relaxed text-white/40">
+          Select text on the paper, then press a style. Press Select word or Select paragraph to grab a larger part.
+        </p>
+      </div>
+    </section>
   );
 
   const paperBlock = blocked ? (
@@ -800,27 +825,14 @@ export function LetterComposer({
     </div>
   ) : (
     <div className="space-y-4">
-      {toolbar}
-
       <div style={{ containerType: "inline-size" }} className="relative mx-auto w-full max-w-[720px]">
         <div
           className="relative w-full overflow-hidden rounded-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)]"
-          style={{
-            aspectRatio: "4 / 5",
-            backgroundColor: paper.paper,
-            color: paper.ink,
-            backgroundImage: ruled(paper.rule),
-          }}
+          style={{ aspectRatio: "4 / 5", backgroundColor: paper.paper, color: paper.ink, backgroundImage: ruled(paper.rule) }}
         >
           <div
             className="absolute"
-            style={{
-              top: "0.9cqw",
-              right: "6cqw",
-              width: "17cqw",
-              height: "21.25cqw",
-              filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.22))",
-            }}
+            style={{ top: "0.9cqw", right: "6cqw", width: "17cqw", height: "21.25cqw", filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.22))" }}
             aria-hidden="true"
           >
             <StampArt stampId={stampId} />
@@ -828,15 +840,7 @@ export function LetterComposer({
 
           <p
             className="absolute font-serif italic"
-            style={{
-              top: row(ROW.date),
-              left: "8cqw",
-              right: "26cqw",
-              height: row(1),
-              lineHeight: row(1),
-              fontSize: "2.4cqw",
-              opacity: 0.6,
-            }}
+            style={{ top: row(ROW.date), left: "8cqw", right: "26cqw", height: row(1), lineHeight: row(1), fontSize: "2.4cqw", opacity: 0.6 }}
           >
             {today}
           </p>
@@ -844,15 +848,7 @@ export function LetterComposer({
           {arrivalLine ? (
             <p
               className="absolute font-serif italic"
-              style={{
-                top: row(ROW.arrival),
-                left: "8cqw",
-                right: "26cqw",
-                height: row(1),
-                lineHeight: row(1),
-                fontSize: "2.4cqw",
-                opacity: 0.8,
-              }}
+              style={{ top: row(ROW.arrival), left: "8cqw", right: "26cqw", height: row(1), lineHeight: row(1), fontSize: "2.4cqw", opacity: 0.8 }}
             >
               {arrivalLine}
             </p>
@@ -860,16 +856,9 @@ export function LetterComposer({
 
           <p
             className="absolute font-serif"
-            style={{
-              top: row(ROW.greeting),
-              left: "8cqw",
-              right: "26cqw",
-              height: row(1),
-              lineHeight: row(1),
-              fontSize: "4cqw",
-            }}
+            style={{ top: row(ROW.greeting), left: "8cqw", right: "26cqw", height: row(1), lineHeight: row(1), fontSize: "4cqw" }}
           >
-            {greeting}
+            {shownGreeting}
           </p>
 
           <PaperEditor
@@ -893,19 +882,13 @@ export function LetterComposer({
             className="absolute right-[8cqw] text-right font-serif"
             style={{ top: row(ROW.closing), height: row(1), lineHeight: row(1), fontSize: "4cqw" }}
           >
-            With love,
+            {shownClosing}
           </p>
 
           {signature && mode === "private" ? (
             <div
               className="absolute flex items-center justify-end"
-              style={{
-                top: row(ROW.signatureTop),
-                right: "8cqw",
-                width: "34cqw",
-                height: row(ROW.signatureRows),
-                fontSize: "4.6cqw",
-              }}
+              style={{ top: row(ROW.signatureTop), right: "8cqw", width: "34cqw", height: row(ROW.signatureRows), fontSize: "4.6cqw" }}
             >
               <SignatureView signature={signature} ink={paper.ink} className="h-full max-w-full" />
             </div>
@@ -936,9 +919,7 @@ export function LetterComposer({
                 <motion.div
                   className="relative h-[60%] w-[78%] rounded-md bg-gradient-to-b from-[#f2dfc4] to-[#e8cfa8] shadow-2xl"
                   initial={{ y: 0, scale: 1 }}
-                  animate={
-                    phase === "sent" ? { y: -420, x: 260, rotate: -8, scale: 0.6, opacity: 0 } : { y: 0, scale: 1 }
-                  }
+                  animate={phase === "sent" ? { y: -420, x: 260, rotate: -8, scale: 0.6, opacity: 0 } : { y: 0, scale: 1 }}
                   transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <motion.div
@@ -948,11 +929,7 @@ export function LetterComposer({
                     transition={{ duration: 0.6, delay: 0.2, ease: "easeOut" }}
                     aria-hidden="true"
                   />
-                  <div
-                    className="absolute inset-x-0 top-0 h-1/2 bg-[#e0bd8a]"
-                    style={{ clipPath: "polygon(0 0, 100% 0, 50% 100%)" }}
-                    aria-hidden="true"
-                  />
+                  <div className="absolute inset-x-0 top-0 h-1/2 bg-[#e0bd8a]" style={{ clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} aria-hidden="true" />
                   <motion.div
                     className="absolute left-1/2 top-[45%] flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full bg-[#9b2f3f] text-white shadow-lg"
                     initial={{ scale: 0 }}
@@ -969,11 +946,10 @@ export function LetterComposer({
         </div>
       </div>
 
+      <div className="mx-auto w-full max-w-[720px]">{editorPanel}</div>
+
       <div className="mx-auto flex w-full max-w-[720px] flex-wrap items-center justify-between gap-3">
-        <p
-          role="status"
-          className={`min-w-0 text-sm ${note?.status === "error" || overLimit ? "text-rose-300" : "text-[#b5f5da]"}`}
-        >
+        <p role="status" className={`min-w-0 text-sm ${note?.status === "error" || overLimit ? "text-rose-300" : "text-[#b5f5da]"}`}>
           {phase === "sent" ? (
             <span className="inline-flex items-center gap-1.5">
               <Check className="h-4 w-4" aria-hidden="true" />

@@ -1,7 +1,8 @@
 /**
  * Letter formatting, stored as plain text so no database change is needed.
  *
- * Letter-wide defaults sit in a header:             [[style:serif|3]]
+ * Header (first line):  [[style:serif|3|Dear Sapu,|With love,]]
+ *   font, size, greeting, closing. Greeting and closing are plain text, sanitised on save.
  * A paragraph may start with an alignment:           {a:c}  (l, c, or r)
  * Inline styles wrap text and may nest:
  *   {b}{/b} bold        {i}{/i} italic       {u}{/u} underline    {s}{/s} strikethrough
@@ -44,31 +45,73 @@ export const ALIGN_CSS: Record<Align, "left" | "center" | "right"> = { l: "left"
 
 export type InlineTag = "b" | "i" | "u" | "s" | "h" | "c" | "f" | "z" | "t" | "k";
 
+export const GREETING_MAX = 40;
+export const CLOSING_MAX = 40;
+
 export interface LetterStyle {
   readonly font: FontId;
   readonly size: number;
+  /** Shown above the letter. Empty means the default "Dear {name}," is used. */
+  readonly greeting: string;
+  /** Shown below the letter. Empty means the default "With love," is used. */
+  readonly closing: string;
 }
 
-export const DEFAULT_LETTER_STYLE: LetterStyle = { font: "serif", size: DEFAULT_SIZE };
+export const DEFAULT_LETTER_STYLE: LetterStyle = { font: "serif", size: DEFAULT_SIZE, greeting: "", closing: "" };
 
-const HEADER = /^\[\[style:([a-z]+)\|([1-5])\]\]\n?/;
+/**
+ * Removes characters that would break the header or the markup. Keeps letters, digits, and common punctuation.
+ * Line breaks become spaces first, so pasted "Dear\nSapu" stays "Dear Sapu" instead of "DearSapu".
+ */
+export function sanitiseHeaderText(value: string, max: number): string {
+  return value
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[\[\]|{}\\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+const HEADER = /^\[\[style:([a-z]+)\|([1-5])\|([^\]|]*)\|([^\]|]*)\]\]\n?/;
+const LEGACY_HEADER = /^\[\[style:([a-z]+)\|([1-5])\]\]\n?/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 /** Matches escapes (kept as text), or a tag. Escapes are checked first so \{ is never read as a tag. */
 const TOKEN = /\\\\|\\\{|\{(\/?)([a-z])(?::([^{}]*))?\}/g;
 const BARE = new Set<InlineTag>(["b", "i", "u", "s"]);
 
-/** Separates the letter-wide style from the text. Unknown values fall back to safe defaults. */
+/** Separates the header from the text. Older letters without greeting or closing still load. */
 export function splitLetter(raw: string): { style: LetterStyle; text: string } {
   const match = HEADER.exec(raw);
-  if (!match) return { style: DEFAULT_LETTER_STYLE, text: raw };
+  if (match) {
+    const font = (FONT_IDS as readonly string[]).includes(match[1]) ? (match[1] as FontId) : DEFAULT_LETTER_STYLE.font;
+    return {
+      style: {
+        font,
+        size: Number(match[2]),
+        greeting: sanitiseHeaderText(match[3], GREETING_MAX),
+        closing: sanitiseHeaderText(match[4], CLOSING_MAX),
+      },
+      text: raw.slice(match[0].length),
+    };
+  }
 
-  const font = (FONT_IDS as readonly string[]).includes(match[1]) ? (match[1] as FontId) : DEFAULT_LETTER_STYLE.font;
-  return { style: { font, size: Number(match[2]) }, text: raw.slice(match[0].length) };
+  const legacy = LEGACY_HEADER.exec(raw);
+  if (legacy) {
+    const font = (FONT_IDS as readonly string[]).includes(legacy[1]) ? (legacy[1] as FontId) : DEFAULT_LETTER_STYLE.font;
+    return {
+      style: { font, size: Number(legacy[2]), greeting: "", closing: "" },
+      text: raw.slice(legacy[0].length),
+    };
+  }
+
+  return { style: DEFAULT_LETTER_STYLE, text: raw };
 }
 
-/** Puts the letter-wide style in front of the text, ready to save. */
+/** Puts the header in front of the text, ready to save. Greeting and closing are sanitised here too. */
 export function joinLetter(style: LetterStyle, text: string): string {
-  return `[[style:${style.font}|${style.size}]]\n${text}`;
+  const greeting = sanitiseHeaderText(style.greeting, GREETING_MAX);
+  const closing = sanitiseHeaderText(style.closing, CLOSING_MAX);
+  return `[[style:${style.font}|${style.size}|${greeting}|${closing}]]\n${text}`;
 }
 
 /** Escapes a literal backslash and opening brace so they are never read as markup. */
@@ -101,7 +144,6 @@ export interface Line {
 
 type Stacks = Partial<Record<InlineTag, string[]>>;
 
-/** Nested tags stack, so an inner style overrides the outer one and closing it restores the outer. */
 function topOf(stacks: Stacks, tag: InlineTag): string | null {
   const stack = stacks[tag];
   const value = stack?.[stack.length - 1];
