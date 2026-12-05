@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Clock, Mail, Sparkles, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { AnalogClock } from "./AnalogClock";
 import { FADE, PERIOD_ORDER, THEMES, type Period } from "./office-room-theme";
 import { useRoomPeriod } from "./use-room-period";
 
@@ -32,7 +33,8 @@ const CURTAIN_FOLDS = "repeating-linear-gradient(90deg, rgba(0,0,0,0.18) 0 3px, 
 /**
  * Full-page virtual office with a look for morning, day, evening, and night, following the viewer's clock.
  * Click the desk lamp to switch it on or off. It is on by default in the evening and at night.
- * The pen pal card is a sidebar on wide screens and a slide-in drawer on smaller ones, so it never covers the room.
+ * An analog wall clock shows the viewer's own time. The pen pal card is a sidebar on wide screens and a
+ * slide-in drawer on smaller ones, so it never covers the room.
  */
 export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, children, previewPeriod }: OfficeRoomProps) {
   const reduceMotion = useReducedMotion();
@@ -132,8 +134,16 @@ export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, childre
         style={{ backgroundImage: CURTAIN_FOLDS }}
       />
 
+      {/* Wall clock, between the left curtain and the framed pictures. Hidden on small phones to keep the room clear. */}
+      <div
+        aria-hidden="false"
+        className="absolute left-[calc(50%-min(36vw,21.5rem)-9.5rem)] top-[20%] hidden sm:block"
+      >
+        <AnalogClock size={96} />
+      </div>
+
       {/* Wall decor */}
-      <div aria-hidden="true" className="absolute left-[7%] top-[14%] hidden md:block">
+      <div aria-hidden="true" className="absolute left-[7%] top-[40%] hidden md:block">
         <div className="h-28 w-24 rounded-sm border-[5px] border-[#c9a77a] bg-gradient-to-br from-[#ffd1e5] via-[#cfeaff] to-[#b5f5da] shadow-lg" />
         <div className="ml-14 mt-3 h-16 w-16 rounded-sm border-[4px] border-[#c9a77a] bg-gradient-to-br from-[#ffd29a] to-[#ff9ec1] shadow-lg" />
       </div>
@@ -421,7 +431,7 @@ export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, childre
         )}
         <span>{palsOpen ? "Close" : "Pen pals"}</span>
         {!palsOpen && unreadTotal > 0 ? (
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ffb8d6] px-1.5 text-[11px] font-semibold text-[#2a1f4a]">
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ffb8d6] px-1.5 text-[11px] font-semibold text-[#2a2050]">
             {unreadTotal}
           </span>
         ) : null}
