@@ -2,6 +2,7 @@
 
 import { Check, Circle, LogIn, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useActionState, useEffect, useId, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { createPortal } from "react-dom";
 import {
   requestPasswordResetAction,
   resendVerificationAction,
@@ -57,6 +58,7 @@ interface AuthDialogProps {
 
 export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [view, setView] = useState<View>("login");
   /** Changing this remounts the sign-up form, which clears any old "check your inbox" result. */
   const [signupKey, setSignupKey] = useState(0);
@@ -77,16 +79,142 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
     setView("login");
   }
 
+  // Portals need `document`, which does not exist during server rendering.
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Close on Escape and lock page scroll while the dialog is open.
   useEffect(() => {
     if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key === "Escape") closeDialog();
     }
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
     // closeDialog only uses state setters, so it is safe to leave out of the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
+
+  /**
+   * The dialog is rendered in a portal on document.body. Pages like the pen pal office place this
+   * component inside panels that use backdrop-blur, overflow-hidden, or transforms. Those trap `fixed`
+   * children inside the panel, so the dialog opened inside the box instead of over the screen.
+   * The `dark` class is repeated here because the portal sits outside the page's `.dark` wrapper.
+   */
+  const dialog = isOpen ? (
+    <div
+      className="dark fixed inset-0 z-[100] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+    >
+      <button type="button" aria-label="Close sign in" onClick={closeDialog} className="absolute inset-0 bg-[#140f2a]/75 backdrop-blur-sm" />
+
+      <div className={`relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#241a40] shadow-2xl md:grid-cols-2 md:overflow-hidden ${SCROLLBAR}`}>
+        <button
+          type="button"
+          onClick={closeDialog}
+          aria-label="Close"
+          className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+
+        <div className="relative flex flex-col justify-center overflow-hidden bg-gradient-to-br from-[#2d2254] via-[#241a40] to-[#1d1636] p-7 sm:p-9">
+          <p className="text-[11px] uppercase tracking-[0.25em] text-white/50">Welcome to SoulNest</p>
+          <h2 id={titleId} className="mt-2 font-serif text-3xl font-semibold leading-tight text-white">
+            Sign in to continue
+          </h2>
+
+          <ul className="mt-6 space-y-3 text-sm text-white/75">
+            <li className="flex items-start gap-2.5">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#ffd29a]" aria-hidden="true" />
+              Your membership and planned deliveries sync automatically.
+            </li>
+            <li className="flex items-start gap-2.5">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
+              Payments stay on Patreon. We never see your card.
+            </li>
+          </ul>
+
+          <div className="mt-8 space-y-3">
+            <form action={signInWithPatreonTo}>
+              <input type="hidden" name="redirectTo" value={redirectTo} />
+              <button type="submit" className={`${SOCIAL} bg-white text-[#2a1f4a]`}>
+                Continue with Patreon
+              </button>
+            </form>
+
+            <form action={signInWithGoogleTo}>
+              <input type="hidden" name="redirectTo" value={redirectTo} />
+              <button type="submit" className={`${SOCIAL} border border-white/20 bg-white/10 text-white hover:bg-white/15`}>
+                <GoogleGlyph />
+                Continue with Google
+              </button>
+            </form>
+          </div>
+
+          <p className="mt-4 text-center text-xs text-white/45">
+            Patreon is best for subscribers. Google and email work for everyone.
+          </p>
+        </div>
+
+        <div className="relative border-t border-white/10 p-7 sm:p-9 md:border-l md:border-t-0">
+          <p className="mb-4 flex items-center gap-3 text-[11px] uppercase tracking-[0.2em] text-white/40">
+            <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+            Or use email
+            <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+          </p>
+
+          {view === "forgot" ? (
+            <>
+              <button type="button" onClick={openLogin} className="mb-4 text-xs text-white/55 hover:text-white">
+                ← Back to log in
+              </button>
+              <ForgotForm />
+            </>
+          ) : (
+            <>
+              <div role="tablist" aria-label="Email account" className="flex rounded-full bg-white/5 p-1">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "login"}
+                  onClick={openLogin}
+                  className={`${TAB_BASE} ${view === "login" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}
+                >
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "signup"}
+                  onClick={openSignup}
+                  className={`${TAB_BASE} ${view === "signup" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}
+                >
+                  Create account
+                </button>
+              </div>
+
+              <div className="mt-6">
+                {view === "login" ? (
+                  <LoginForm redirectTo={redirectTo} onForgot={() => setView("forgot")} />
+                ) : (
+                  <SignupForm key={signupKey} redirectTo={redirectTo} onGoToLogin={openLogin} />
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <>
@@ -106,109 +234,7 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
         {label}
       </button>
 
-      {isOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-          <button type="button" aria-label="Close sign in" onClick={closeDialog} className="absolute inset-0 bg-[#140f2a]/75 backdrop-blur-sm" />
-
-          <div className={`relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#241a40] shadow-2xl md:grid-cols-2 md:overflow-hidden ${SCROLLBAR}`}>
-            <button
-              type="button"
-              onClick={closeDialog}
-              aria-label="Close"
-              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-
-            <div className="relative flex flex-col justify-center overflow-hidden bg-gradient-to-br from-[#2d2254] via-[#241a40] to-[#1d1636] p-7 sm:p-9">
-              <p className="text-[11px] uppercase tracking-[0.25em] text-white/50">Welcome to SoulNest</p>
-              <h2 id={titleId} className="mt-2 font-serif text-3xl font-semibold leading-tight text-white">
-                Sign in to continue
-              </h2>
-
-              <ul className="mt-6 space-y-3 text-sm text-white/75">
-                <li className="flex items-start gap-2.5">
-                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#ffd29a]" aria-hidden="true" />
-                  Your membership and planned deliveries sync automatically.
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
-                  Payments stay on Patreon. We never see your card.
-                </li>
-              </ul>
-
-              <div className="mt-8 space-y-3">
-                <form action={signInWithPatreonTo}>
-                  <input type="hidden" name="redirectTo" value={redirectTo} />
-                  <button type="submit" className={`${SOCIAL} bg-white text-[#2a1f4a]`}>
-                    Continue with Patreon
-                  </button>
-                </form>
-
-                <form action={signInWithGoogleTo}>
-                  <input type="hidden" name="redirectTo" value={redirectTo} />
-                  <button type="submit" className={`${SOCIAL} border border-white/20 bg-white/10 text-white hover:bg-white/15`}>
-                    <GoogleGlyph />
-                    Continue with Google
-                  </button>
-                </form>
-              </div>
-
-              <p className="mt-4 text-center text-xs text-white/45">
-                Patreon is best for subscribers. Google and email work for everyone.
-              </p>
-            </div>
-
-            <div className="relative border-t border-white/10 p-7 sm:p-9 md:border-l md:border-t-0">
-              <p className="mb-4 flex items-center gap-3 text-[11px] uppercase tracking-[0.2em] text-white/40">
-                <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
-                Or use email
-                <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
-              </p>
-
-              {view === "forgot" ? (
-                <>
-                  <button type="button" onClick={openLogin} className="mb-4 text-xs text-white/55 hover:text-white">
-                    ← Back to log in
-                  </button>
-                  <ForgotForm />
-                </>
-              ) : (
-                <>
-                  <div role="tablist" aria-label="Email account" className="flex rounded-full bg-white/5 p-1">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={view === "login"}
-                      onClick={openLogin}
-                      className={`${TAB_BASE} ${view === "login" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}
-                    >
-                      Log in
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={view === "signup"}
-                      onClick={openSignup}
-                      className={`${TAB_BASE} ${view === "signup" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}
-                    >
-                      Create account
-                    </button>
-                  </div>
-
-                  <div className="mt-6">
-                    {view === "login" ? (
-                      <LoginForm redirectTo={redirectTo} onForgot={() => setView("forgot")} />
-                    ) : (
-                      <SignupForm key={signupKey} redirectTo={redirectTo} onGoToLogin={openLogin} />
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {mounted && dialog ? createPortal(dialog, document.body) : null}
     </>
   );
 }
