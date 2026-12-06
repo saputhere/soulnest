@@ -58,20 +58,48 @@ interface AuthDialogProps {
 export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [view, setView] = useState<View>("login");
+  /** Changing this remounts the sign-up form, which clears any old "check your inbox" result. */
+  const [signupKey, setSignupKey] = useState(0);
   const titleId = useId();
+
+  function closeDialog(): void {
+    setIsOpen(false);
+    setView("login");
+    setSignupKey((key) => key + 1);
+  }
+
+  function openSignup(): void {
+    setView("signup");
+    setSignupKey((key) => key + 1);
+  }
+
+  function openLogin(): void {
+    setView("login");
+  }
 
   useEffect(() => {
     if (!isOpen) return;
     function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") setIsOpen(false);
+      if (event.key === "Escape") closeDialog();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
+    // closeDialog only uses state setters, so it is safe to leave out of the dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   return (
     <>
-      <button type="button" onClick={() => setIsOpen(true)} aria-haspopup="dialog" aria-expanded={isOpen} className={TRIGGER}>
+      <button
+        type="button"
+        onClick={() => {
+          setView("login");
+          setIsOpen(true);
+        }}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        className={TRIGGER}
+      >
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#c9f7e3] to-[#cfeaff] text-[#2a1f4a] transition group-hover:rotate-12">
           <LogIn className="h-4 w-4" aria-hidden="true" />
         </span>
@@ -80,12 +108,12 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
 
       {isOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-          <button type="button" aria-label="Close sign in" onClick={() => setIsOpen(false)} className="absolute inset-0 bg-[#140f2a]/75 backdrop-blur-sm" />
+          <button type="button" aria-label="Close sign in" onClick={closeDialog} className="absolute inset-0 bg-[#140f2a]/75 backdrop-blur-sm" />
 
           <div className={`relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#241a40] shadow-2xl md:grid-cols-2 md:overflow-hidden ${SCROLLBAR}`}>
             <button
               type="button"
-              onClick={() => setIsOpen(false)}
+              onClick={closeDialog}
               aria-label="Close"
               className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
             >
@@ -140,7 +168,7 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
 
               {view === "forgot" ? (
                 <>
-                  <button type="button" onClick={() => setView("login")} className="mb-4 text-xs text-white/55 hover:text-white">
+                  <button type="button" onClick={openLogin} className="mb-4 text-xs text-white/55 hover:text-white">
                     ← Back to log in
                   </button>
                   <ForgotForm />
@@ -148,16 +176,32 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
               ) : (
                 <>
                   <div role="tablist" aria-label="Email account" className="flex rounded-full bg-white/5 p-1">
-                    <button type="button" role="tab" aria-selected={view === "login"} onClick={() => setView("login")} className={`${TAB_BASE} ${view === "login" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={view === "login"}
+                      onClick={openLogin}
+                      className={`${TAB_BASE} ${view === "login" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}
+                    >
                       Log in
                     </button>
-                    <button type="button" role="tab" aria-selected={view === "signup"} onClick={() => setView("signup")} className={`${TAB_BASE} ${view === "signup" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={view === "signup"}
+                      onClick={openSignup}
+                      className={`${TAB_BASE} ${view === "signup" ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}
+                    >
                       Create account
                     </button>
                   </div>
 
                   <div className="mt-6">
-                    {view === "login" ? <LoginForm redirectTo={redirectTo} onForgot={() => setView("forgot")} /> : <SignupForm redirectTo={redirectTo} />}
+                    {view === "login" ? (
+                      <LoginForm redirectTo={redirectTo} onForgot={() => setView("forgot")} />
+                    ) : (
+                      <SignupForm key={signupKey} redirectTo={redirectTo} onGoToLogin={openLogin} />
+                    )}
                   </div>
                 </>
               )}
@@ -318,7 +362,7 @@ function ForgotForm() {
   );
 }
 
-function SignupForm({ redirectTo }: { readonly redirectTo: string }) {
+function SignupForm({ redirectTo, onGoToLogin }: { readonly redirectTo: string; readonly onGoToLogin: () => void }) {
   const [state, formAction, isPending] = useActionState(signUpWithPassword, INITIAL);
   const [name, setName] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -370,7 +414,7 @@ function SignupForm({ redirectTo }: { readonly redirectTo: string }) {
     }
   }
 
-  // After a successful sign-up, show where the email was sent, with a way to get it again.
+  // After a successful sign-up, show where the email was sent, with a way to get it again and a way to log in.
   if (state.status === "ok") {
     return (
       <div className="space-y-4 text-center">
@@ -384,6 +428,13 @@ function SignupForm({ redirectTo }: { readonly redirectTo: string }) {
             creating your account, then log in.
           </p>
         </div>
+        <button
+          type="button"
+          onClick={onGoToLogin}
+          className="w-full rounded-full bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] px-6 py-3 text-sm font-semibold text-[#3b1f3a] shadow-lg transition hover:-translate-y-0.5"
+        >
+          I&apos;ve confirmed my email. Log in
+        </button>
         <ResendForm email={email} canSend />
       </div>
     );
