@@ -1,9 +1,11 @@
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
 import { findLocalAccount } from "@/lib/auth/localAccounts";
 import { verifyPassword } from "@/lib/auth/passwords";
 import { loginSchema } from "@/lib/auth/schemas";
 import { linkPatreonMember } from "@/lib/members/memberRepository";
+import { linkGoogleMember } from "@/lib/members/googleMemberRepository";
 import { parseMembership, type PatreonIdentityPayload } from "@/lib/members/membership";
 import { saveMembership } from "@/lib/members/membershipRepository";
 import type { MemberRole } from "@/types/next-auth";
@@ -16,6 +18,13 @@ interface PatreonIdentity extends PatreonIdentityPayload {
       readonly email?: string | null;
     };
   };
+}
+
+interface GoogleIdentity {
+  readonly sub?: string;
+  readonly email?: string | null;
+  readonly email_verified?: boolean;
+  readonly name?: string | null;
 }
 
 const PATREON_IDENTITY_URL = [
@@ -49,6 +58,12 @@ export const authConfig: NextAuthConfig = {
       },
     },
 
+    Google({
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      authorization: { params: { prompt: "select_account" } },
+    }),
+
     Credentials({
       id: "local",
       name: "Email and password",
@@ -67,13 +82,12 @@ export const authConfig: NextAuthConfig = {
         const isValid = await verifyPassword(parsed.data.password, account.passwordHash);
         if (!isValid) return null;
 
-        const user = {
+        return {
           id: account.id,
           name: account.name || null,
           email: parsed.data.email,
           role: account.role,
         };
-        return user;
       },
     }),
   ],
@@ -101,6 +115,23 @@ export const authConfig: NextAuthConfig = {
         } else {
           console.warn("PATREON_CAMPAIGN_ID is not set. Membership was not refreshed.");
         }
+
+        token.userId = member.id;
+        token.role = member.role;
+      }
+
+      if (account?.provider === "google" && profile) {
+        const google = profile as GoogleIdentity;
+        // Only accept Google accounts whose email Google has verified.
+        if (!google.sub || !google.email || google.email_verified !== true) {
+          throw new Error("Your Google email must be verified before you can sign in.");
+        }
+
+        const member = await linkGoogleMember({
+          googleId: google.sub,
+          email: google.email,
+          name: google.name ?? null,
+        });
 
         token.userId = member.id;
         token.role = member.role;

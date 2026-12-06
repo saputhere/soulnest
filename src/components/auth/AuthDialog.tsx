@@ -5,6 +5,7 @@ import { useActionState, useEffect, useId, useState, type FormEvent, type InputH
 import {
   requestPasswordResetAction,
   resendVerificationAction,
+  signInWithGoogleTo,
   signInWithPassword,
   signInWithPatreonTo,
   signUpWithPassword,
@@ -25,6 +26,9 @@ const TRIGGER =
 const SUBMIT =
   "w-full rounded-full bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] px-6 py-3 text-sm font-semibold text-[#3b1f3a] shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40";
 
+const SOCIAL =
+  "flex w-full items-center justify-center gap-3 rounded-full px-6 py-3.5 text-sm font-semibold shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl";
+
 const TAB_BASE = "flex-1 rounded-full px-4 py-2 text-sm font-semibold transition";
 const SCROLLBAR = "[scrollbar-width:thin] [scrollbar-color:rgba(181,245,218,0.35)_transparent]";
 
@@ -32,6 +36,18 @@ const SCROLLBAR = "[scrollbar-width:thin] [scrollbar-color:rgba(181,245,218,0.35
 function feedback(state: AuthFormState): { status: "idle" | "ok" | "error"; message?: string } {
   if (state.status === "idle") return { status: "idle" };
   return { status: state.status, message: state.message };
+}
+
+/** The Google "G" mark, drawn in one colour so it follows the button's text colour. */
+function GoogleGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4c-.2 1.2-.9 2.3-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6C4.8 19.8 8.1 22 12 22zM6.4 13.9c-.2-.6-.3-1.3-.3-1.9s.1-1.3.3-1.9V7.5H3.1C2.4 8.9 2 10.4 2 12s.4 3.1 1.1 4.5l3.3-2.6zM12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9C16.9 2.9 14.6 2 12 2 8.1 2 4.8 4.2 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z"
+      />
+    </svg>
+  );
 }
 
 interface AuthDialogProps {
@@ -93,16 +109,35 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
                 </li>
               </ul>
 
-              <form action={signInWithPatreonTo} className="mt-8">
-                <input type="hidden" name="redirectTo" value={redirectTo} />
-                <button type="submit" className="w-full rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-[#2a1f4a] shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl">
-                  Continue with Patreon
-                </button>
-              </form>
-              <p className="mt-3 text-center text-xs text-white/45">Best for subscribers.</p>
+              <div className="mt-8 space-y-3">
+                <form action={signInWithPatreonTo}>
+                  <input type="hidden" name="redirectTo" value={redirectTo} />
+                  <button type="submit" className={`${SOCIAL} bg-white text-[#2a1f4a]`}>
+                    Continue with Patreon
+                  </button>
+                </form>
+
+                <form action={signInWithGoogleTo}>
+                  <input type="hidden" name="redirectTo" value={redirectTo} />
+                  <button type="submit" className={`${SOCIAL} border border-white/20 bg-white/10 text-white hover:bg-white/15`}>
+                    <GoogleGlyph />
+                    Continue with Google
+                  </button>
+                </form>
+              </div>
+
+              <p className="mt-4 text-center text-xs text-white/45">
+                Patreon is best for subscribers. Google and email work for everyone.
+              </p>
             </div>
 
             <div className="relative border-t border-white/10 p-7 sm:p-9 md:border-l md:border-t-0">
+              <p className="mb-4 flex items-center gap-3 text-[11px] uppercase tracking-[0.2em] text-white/40">
+                <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+                Or use email
+                <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+              </p>
+
               {view === "forgot" ? (
                 <>
                   <button type="button" onClick={() => setView("login")} className="mb-4 text-xs text-white/55 hover:text-white">
@@ -186,9 +221,30 @@ function PasswordChecklist({ password, email }: { readonly password: string; rea
   );
 }
 
+/** Asks for a new verification email. Gives the same reply for every address, so it reveals nothing. */
+function ResendForm({ email, canSend }: { readonly email: string; readonly canSend: boolean }) {
+  const [state, action, isPending] = useActionState(resendVerificationAction, INITIAL);
+
+  return (
+    <form action={action} className="rounded-xl bg-white/[0.04] p-3">
+      <input type="hidden" name="email" value={email} />
+      <p className="mb-2 text-xs text-white/55">Didn&apos;t get the email? Check your spam folder, or send it again.</p>
+      <button
+        type="submit"
+        disabled={isPending || !canSend}
+        className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
+      >
+        {isPending ? "Sending..." : "Resend verification email"}
+      </button>
+      <div className="mt-2">
+        <FormStatus {...feedback(state)} />
+      </div>
+    </form>
+  );
+}
+
 function LoginForm({ redirectTo, onForgot }: { readonly redirectTo: string; readonly onForgot: () => void }) {
   const [state, formAction, isPending] = useActionState(signInWithPassword, INITIAL);
-  const [resendState, resendAction, isResending] = useActionState(resendVerificationAction, INITIAL);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emailTouched, setEmailTouched] = useState(false);
@@ -229,20 +285,7 @@ function LoginForm({ redirectTo, onForgot }: { readonly redirectTo: string; read
         </button>
       </form>
 
-      <form action={resendAction} className="rounded-xl bg-white/[0.04] p-3">
-        <input type="hidden" name="email" value={email} />
-        <p className="mb-2 text-xs text-white/55">Didn&apos;t get a verification email? Enter your email above, then send it again.</p>
-        <button
-          type="submit"
-          disabled={isResending || !emailCheck.success}
-          className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
-        >
-          {isResending ? "Sending..." : "Resend verification email"}
-        </button>
-        <div className="mt-2">
-          <FormStatus {...feedback(resendState)} />
-        </div>
-      </form>
+      <ResendForm email={email} canSend={emailCheck.success} />
     </div>
   );
 }
@@ -325,6 +368,25 @@ function SignupForm({ redirectTo }: { readonly redirectTo: string }) {
       event.preventDefault();
       setSubmitAttempted(true);
     }
+  }
+
+  // After a successful sign-up, show where the email was sent, with a way to get it again.
+  if (state.status === "ok") {
+    return (
+      <div className="space-y-4 text-center">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#b5f5da]/15 text-[#b5f5da]">
+          <Check className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <div>
+          <p className="font-serif text-xl text-white">Check your inbox</p>
+          <p className="mt-2 text-sm leading-relaxed text-white/60">
+            We&apos;ve sent a confirmation link to <span className="text-white/85">{email}</span>. Open it to finish
+            creating your account, then log in.
+          </p>
+        </div>
+        <ResendForm email={email} canSend />
+      </div>
+    );
   }
 
   return (

@@ -60,6 +60,10 @@ export async function signInWithPatreonTo(formData: FormData): Promise<void> {
   await signIn("patreon", { redirectTo: safeRedirect(formData) });
 }
 
+export async function signInWithGoogleTo(formData: FormData): Promise<void> {
+  await signIn("google", { redirectTo: safeRedirect(formData) });
+}
+
 export async function signInWithPassword(_previous: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const ip = await clientAddress();
   const email = text(formData, "email").trim().toLowerCase();
@@ -126,13 +130,13 @@ export async function signUpWithPassword(_previous: AuthFormState, formData: For
     const message =
       error instanceof EmailLimitError
         ? error.message
-        : "Your account is ready, but we couldn't send the verification email. Log in to request a new link.";
+        : "Your account is ready, but we couldn't send the verification email. Use Resend below, or sign in with Google.";
     return { status: "error", message };
   }
 
   return {
     status: "ok",
-    message: "Account created. Check your email and confirm the link to finish. Then you can log in.",
+    message: "Account created. We've sent a confirmation link to your email.",
   };
 }
 
