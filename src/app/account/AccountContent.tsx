@@ -80,7 +80,7 @@ export async function AccountContent() {
           Pen pal profile
         </h2>
         <p className="mt-1 text-sm text-white/55">
-          Your postal code sets how long your letters take. You can set this up once, then it stays as saved.
+          Your postal code sets how long your letters take. You can update it any time.
         </p>
         <div className="mt-6">
           <PenPalProfileButton />

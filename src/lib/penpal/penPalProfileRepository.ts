@@ -21,9 +21,6 @@ export interface VisibleHome {
   readonly phone: string | null;
 }
 
-/** "created" when the profile was saved for the first time. "locked" when one already exists. */
-export type SavePenProfileResult = "created" | "locked";
-
 export async function getOwnPenProfile(userId: string): Promise<OwnPenProfile | null> {
   const sql = getSql();
   const rows = (await sql`
@@ -55,17 +52,17 @@ export async function getOwnPenProfile(userId: string): Promise<OwnPenProfile | 
 }
 
 /**
- * Creates the member's pen pal profile once. An existing profile is never changed here, so the
- * lock holds even if someone submits the form directly.
+ * Saves the member's pen pal profile. Creates it the first time and updates it after that.
+ * The postal code and its coordinates always come from a fresh lookup done by the action.
  */
 export async function saveOwnPenProfile(
   userId: string,
   input: PenProfileInput & { postalCode: string },
   lat: number,
   lng: number,
-): Promise<SavePenProfileResult> {
+): Promise<void> {
   const sql = getSql();
-  const rows = (await sql`
+  await sql`
     INSERT INTO pen_pal_profiles (
       user_id, country, postal_code, city, line1, line2, phone, show_address, show_phone, lat, lng, updated_at
     )
@@ -74,11 +71,19 @@ export async function saveOwnPenProfile(
       ${input.line1}::text, ${input.line2 || null}::text, ${input.phone || null}::text,
       ${input.showAddress}::boolean, ${input.showPhone}::boolean, ${lat}::float8, ${lng}::float8, now()
     )
-    ON CONFLICT (user_id) DO NOTHING
-    RETURNING user_id
-  `) as { user_id: string }[];
-
-  return rows.length > 0 ? "created" : "locked";
+    ON CONFLICT (user_id) DO UPDATE SET
+      country = EXCLUDED.country,
+      postal_code = EXCLUDED.postal_code,
+      city = EXCLUDED.city,
+      line1 = EXCLUDED.line1,
+      line2 = EXCLUDED.line2,
+      phone = EXCLUDED.phone,
+      show_address = EXCLUDED.show_address,
+      show_phone = EXCLUDED.show_phone,
+      lat = EXCLUDED.lat,
+      lng = EXCLUDED.lng,
+      updated_at = now()
+  `;
 }
 
 /**
