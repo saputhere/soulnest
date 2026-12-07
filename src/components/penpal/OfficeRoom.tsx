@@ -1,12 +1,14 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Clock, Mail, Sparkles, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { AnalogClock } from "./AnalogClock";
 import { FADE, PERIOD_ORDER, THEMES, type Period } from "./office-room-theme";
 import { useRoomPeriod } from "./use-room-period";
+import { LetterBoxPanel } from "./LetterBoxPanel";
+import type { InboxLetter, OutgoingLetter } from "@/lib/penpal/inboxRepository";
 
 export interface OfficePal {
   readonly id: string;
@@ -24,6 +26,8 @@ interface OfficeRoomProps {
   readonly children?: ReactNode;
   /** Pin a time of day, for previews and tests. Defaults to the viewer's local time. */
   readonly previewPeriod?: Period;
+  readonly received?: readonly InboxLetter[];
+  readonly outgoing?: readonly OutgoingLetter[];
 }
 
 const WALL_WIDTH_STRIPES = "repeating-linear-gradient(90deg, rgba(255,255,255,0.028) 0 2px, transparent 2px 56px)";
@@ -36,7 +40,16 @@ const CURTAIN_FOLDS = "repeating-linear-gradient(90deg, rgba(0,0,0,0.18) 0 3px, 
  * An analog wall clock shows the viewer's own time. The pen pal card is a sidebar on wide screens and a
  * slide-in drawer on smaller ones, so it never covers the room.
  */
-export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, children, previewPeriod }: OfficeRoomProps) {
+export function OfficeRoom({
+  pals,
+  unreadTotal,
+  awaitingTotal,
+  signedIn,
+  received = [],
+  outgoing = [],
+  children,
+  previewPeriod,
+}: OfficeRoomProps) {
   const reduceMotion = useReducedMotion();
   const [boxOpen, setBoxOpen] = useState(false);
   const [palsOpen, setPalsOpen] = useState(false);
@@ -313,41 +326,14 @@ export function OfficeRoom({ pals, unreadTotal, awaitingTotal, signedIn, childre
         </motion.div>
       ) : null}
 
-      {/* Letter box panel */}
-      <AnimatePresence initial={false}>
-        {boxOpen ? (
-          <motion.div
-            key="box"
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.3 }}
-            className="absolute left-6 top-28 z-10 w-[min(22rem,calc(100vw-3rem))] rounded-3xl border border-white/10 bg-[#241a40]/95 p-6 shadow-2xl backdrop-blur"
-          >
-            <button
-              type="button"
-              onClick={() => setBoxOpen(false)}
-              aria-label="Close letter box"
-              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-white/60 hover:bg-white/10"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <p className="pr-8 font-serif text-xl text-white">
-              {!signedIn
-                ? "Sign in to receive letters"
-                : unreadTotal > 0
-                  ? `You have ${unreadTotal} ${unreadTotal === 1 ? "letter" : "letters"} waiting`
-                  : "No new letters right now"}
-            </p>
-            {awaitingTotal > 0 ? (
-              <p className="mt-2 text-sm text-white/55">
-                {awaitingTotal} {awaitingTotal === 1 ? "letter is" : "letters are"} on the way. Each stays sealed until it
-                arrives.
-              </p>
-            ) : null}
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      {/* Letter box panel: letter list, reader popup, and replies on the way */}
+      <LetterBoxPanel
+        open={boxOpen}
+        onClose={() => setBoxOpen(false)}
+        signedIn={signedIn}
+        received={received}
+        outgoing={outgoing}
+      />
 
       {/* Dimmed backdrop behind the drawer. Only exists on screens where the card is a drawer. */}
       {palsOpen ? (

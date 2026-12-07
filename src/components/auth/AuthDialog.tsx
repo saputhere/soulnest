@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Circle, LogIn, ShieldCheck, Sparkles, X } from "lucide-react";
-import { useActionState, useEffect, useId, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useActionState, useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import {
   requestPasswordResetAction,
@@ -32,6 +32,7 @@ const SOCIAL =
 
 const TAB_BASE = "flex-1 rounded-full px-4 py-2 text-sm font-semibold transition";
 const SCROLLBAR = "[scrollbar-width:thin] [scrollbar-color:rgba(181,245,218,0.35)_transparent]";
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Maps every form state onto the shared status line, which knows only idle, ok, and error. */
 function feedback(state: AuthFormState): { status: "idle" | "ok" | "error"; message?: string } {
@@ -63,6 +64,8 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
   /** Changing this remounts the sign-up form, which clears any old "check your inbox" result. */
   const [signupKey, setSignupKey] = useState(0);
   const titleId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   function closeDialog(): void {
     setIsOpen(false);
@@ -84,21 +87,44 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
     setMounted(true);
   }, []);
 
-  // Close on Escape and lock page scroll while the dialog is open.
+  // While open: lock page scroll, close on Escape, keep Tab inside the dialog, and return focus to the trigger on close.
   useEffect(() => {
     if (!isOpen) return;
+
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
     function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") closeDialog();
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        setView("login");
+        setSignupKey((key) => key + 1);
+        return;
+      }
+
+      if (event.key !== "Tab" || !panelRef.current) return;
+      const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (items.length === 0) return;
+
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey && (active === first || !panelRef.current.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !panelRef.current.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     }
+
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
+      triggerRef.current?.focus();
     };
-    // closeDialog only uses state setters, so it is safe to leave out of the dependencies.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   /**
@@ -108,15 +134,16 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
    * The `dark` class is repeated here because the portal sits outside the page's `.dark` wrapper.
    */
   const dialog = isOpen ? (
-    <div
-      className="dark fixed inset-0 z-[100] flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-    >
-      <button type="button" aria-label="Close sign in" onClick={closeDialog} className="absolute inset-0 bg-[#140f2a]/75 backdrop-blur-sm" />
+    <div className="dark fixed inset-0 z-[100] flex items-center justify-center p-4" role="presentation">
+      <button type="button" aria-label="Close sign in" onClick={closeDialog} tabIndex={-1} className="absolute inset-0 bg-[#140f2a]/75 backdrop-blur-sm" />
 
-      <div className={`relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#241a40] shadow-2xl md:grid-cols-2 md:overflow-hidden ${SCROLLBAR}`}>
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={`relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#241a40] shadow-2xl md:grid-cols-2 md:overflow-hidden ${SCROLLBAR}`}
+      >
         <button
           type="button"
           onClick={closeDialog}
@@ -219,6 +246,7 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => {
           setView("login");

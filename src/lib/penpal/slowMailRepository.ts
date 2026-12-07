@@ -64,7 +64,42 @@ export async function listLetters(userId: string, partnerId: string): Promise<Le
     LIMIT 100
   `) as LetterRow[];
 
-  return rows.map((row) => ({
+  return rows.map((row) => toLetter(row, userId));
+}
+
+/**
+ * Letters you have written to this pen pal, newest first, including ones still on their way.
+ * Only the sender can see these, so the body is always returned.
+ */
+export async function listSentLetters(userId: string, partnerId: string): Promise<Letter[]> {
+  const sql = getSql();
+  const rows = (await sql`
+    SELECT
+      m.id,
+      m.sender_id,
+      m.stationery,
+      m.stamp_id,
+      m.sent_at::text,
+      m.deliver_at::text,
+      m.read_at::text,
+      (m.deliver_at <= now()) AS delivered,
+      m.body,
+      m.image_data,
+      m.signature_kind,
+      m.signature_data,
+      m.signature_text
+    FROM pen_pal_mail m
+    WHERE m.sender_id = ${userId}::uuid AND m.recipient_id = ${partnerId}::uuid
+    ORDER BY m.sent_at DESC
+    LIMIT 100
+  `) as LetterRow[];
+
+  return rows.map((row) => toLetter(row, userId));
+}
+
+/** Maps a database row to the Letter shape the page uses. */
+function toLetter(row: LetterRow, userId: string): Letter {
+  return {
     id: row.id,
     mine: row.sender_id === userId,
     delivered: row.delivered,
@@ -76,7 +111,7 @@ export async function listLetters(userId: string, partnerId: string): Promise<Le
     body: row.body,
     imageData: row.image_data,
     signature: signatureFromColumns(row.signature_kind, row.signature_data, row.signature_text),
-  }));
+  };
 }
 
 /**

@@ -4,6 +4,7 @@ import { AuthDialog } from "@/components/auth/AuthDialog";
 import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { OfficeRoom, type OfficePal } from "@/components/penpal/OfficeRoom";
 import { getViewer } from "@/lib/community/viewer";
+import { listInbox } from "@/lib/penpal/inboxRepository";
 import { getOwnPenProfile } from "@/lib/penpal/penPalProfileRepository";
 import { listPenContacts } from "@/lib/penpal/penPalContactsRepository";
 import { penPalOfficeSummary } from "@/lib/penpal/slowMailRepository";
@@ -25,10 +26,11 @@ export async function PenPalOfficeContent() {
     );
   }
 
-  const [contacts, summary, profile] = await Promise.all([
+  const [contacts, summary, profile, inbox] = await Promise.all([
     listPenContacts(viewer.id),
     penPalOfficeSummary(viewer.id),
     getOwnPenProfile(viewer.id),
+    listInbox(viewer.id),
   ]);
 
   const pals: OfficePal[] = contacts.map((contact) => {
@@ -47,7 +49,14 @@ export async function PenPalOfficeContent() {
   return (
     <>
       <LiveRefresh />
-      <OfficeRoom pals={pals} unreadTotal={unreadTotal} awaitingTotal={awaitingTotal} signedIn>
+      <OfficeRoom
+        pals={pals}
+        unreadTotal={unreadTotal}
+        awaitingTotal={awaitingTotal}
+        signedIn
+        received={inbox.received}
+        outgoing={inbox.outgoing}
+      >
         {profile ? null : (
           <Link href="/account/pen-pal" className={CREATE_LINK}>
             Create your pen pal account
