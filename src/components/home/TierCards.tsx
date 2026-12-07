@@ -42,23 +42,28 @@ function TierCard({ tier, featured }: { readonly tier: Tier; readonly featured: 
 
   return (
     <article
-      className={`relative flex flex-col overflow-hidden rounded-[2rem] border bg-[#241a40]/80 p-7 text-right backdrop-blur transition duration-300 hover:-translate-y-1 ${accent.ring} ${
+      className={`relative flex flex-col overflow-hidden rounded-[2rem] border bg-[#241a40]/80 p-7 text-left backdrop-blur transition duration-300 hover:-translate-y-1 ${accent.ring} ${
         featured ? "md:-mt-4 md:mb-[-1rem] md:py-9" : ""
       }`}
     >
-      <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b ${accent.glow} to-transparent`} />
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b ${accent.glow} to-transparent`}
+      />
 
-      <div className="relative flex flex-row-reverse items-center justify-between gap-3">
+      <div className="relative flex items-center justify-between gap-3">
         <h3 className="font-serif text-2xl text-white">{tier.name}</h3>
         {featured ? (
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${accent.badge}`}>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${accent.badge}`}
+          >
             <Heart className="h-3 w-3" aria-hidden="true" />
             Most loved
           </span>
         ) : null}
       </div>
 
-      <p className="relative mt-4 flex flex-row-reverse items-baseline justify-start gap-1.5">
+      <p className="relative mt-4 flex items-baseline gap-1.5">
         <span className="font-serif text-5xl text-white">{isFree ? "Free" : `$${tier.priceUsd}`}</span>
         <span className="text-sm text-white/50">{isFree ? "no payment" : "USD / month"}</span>
       </p>
@@ -67,7 +72,7 @@ function TierCard({ tier, featured }: { readonly tier: Tier; readonly featured: 
 
       <ul className="relative mt-6 flex-1 space-y-3">
         {tier.includes.map((item) => (
-          <li key={item} className="flex flex-row-reverse items-start gap-2.5 text-sm leading-relaxed text-white/80">
+          <li key={item} className="flex items-start gap-2.5 text-sm leading-relaxed text-white/80">
             <Check className={`mt-0.5 h-4 w-4 shrink-0 ${accent.check}`} aria-hidden="true" />
             <span className="flex-1">{item}</span>
           </li>
@@ -76,7 +81,7 @@ function TierCard({ tier, featured }: { readonly tier: Tier; readonly featured: 
 
       <div className="relative mt-8">
         {isFree ? (
-          <Suspense fallback={<span className={`${OUTLINE_BUTTON} opacity-60`}>Start free</span>}>
+          <Suspense fallback={<span className={`${OUTLINE_BUTTON} w-full opacity-60`}>Start free</span>}>
             <CommunityLink className={`${OUTLINE_BUTTON} w-full`} label="Start free" />
           </Suspense>
         ) : (
@@ -100,9 +105,9 @@ function TierCard({ tier, featured }: { readonly tier: Tier; readonly featured: 
 
 function CustomCard() {
   return (
-    <article className="flex flex-col rounded-[2rem] border border-dashed border-white/20 bg-white/[0.03] p-7 text-right md:col-span-4">
-      <div className="flex flex-col gap-6 md:flex-row-reverse md:items-center md:justify-between">
-        <div className="flex flex-row-reverse items-start gap-4">
+    <article className="flex flex-col rounded-[2rem] border border-dashed border-white/20 bg-white/[0.03] p-7 text-left md:col-span-4">
+      <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-start gap-4">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#ffd29a]/15 text-[#ffd29a]">
             <Sparkles className="h-5 w-5" aria-hidden="true" />
           </span>

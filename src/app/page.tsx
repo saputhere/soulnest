@@ -11,6 +11,7 @@ import { CopyrightYear } from "@/components/marketing/CopyrightYear";
 import { UniverseBackground } from "@/components/universe/UniverseBackground";
 import { siteContent } from "@/content/siteContent";
 import { CommunityLink } from "@/components/auth/CommunityLink";
+import { CommunityTile } from "@/components/home/CommunityTile";
 
 export default function HomePage() {
   return (
@@ -79,11 +80,8 @@ export default function HomePage() {
             <div className="mt-8">
               <FeatureHub
                 communityTile={
-                  <Suspense fallback={null}>
-                    <CommunityLink
-                      className="group relative flex h-full min-h-60 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#241a40]/80 p-5 text-left shadow-xl backdrop-blur transition duration-300 hover:-translate-y-1.5 hover:border-white/25 hover:shadow-2xl focus-visible:outline-2 focus-visible:outline-white"
-                      label="Community"
-                    />
+                  <Suspense fallback={<div className="h-60 animate-pulse rounded-3xl bg-white/5" aria-hidden="true" />}>
+                    <CommunityTile />
                   </Suspense>
                 }
               />

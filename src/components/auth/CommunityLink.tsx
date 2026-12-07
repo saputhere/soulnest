@@ -1,19 +1,20 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { getViewer } from "@/lib/community/viewer";
 
 interface CommunityLinkProps {
   readonly className?: string;
-  /** Text on the button. Shown to both signed-in and signed-out visitors. */
+  /** Text on the link or button. */
   readonly label?: string;
 }
 
 /**
  * A link to the Community for signed-in members. For everyone else it opens the create-account popup,
- * so the Community is always one step away.
- * Reads the session, so render it inside a Suspense boundary.
+ * styled with the same classes, so the Community is always one step away.
  */
 export async function CommunityLink({ className, label = "Community" }: CommunityLinkProps) {
+  await connection();
   const viewer = await getViewer();
 
   if (viewer) {
@@ -24,5 +25,7 @@ export async function CommunityLink({ className, label = "Community" }: Communit
     );
   }
 
-  return <AuthDialog redirectTo="/community" defaultView="signup" label={label} />;
+  return (
+    <AuthDialog redirectTo="/community" defaultView="signup" trigger={label} triggerClassName={className} />
+  );
 }

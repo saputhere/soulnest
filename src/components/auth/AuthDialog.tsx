@@ -1,7 +1,16 @@
 "use client";
 
 import { Check, Circle, LogIn, ShieldCheck, Sparkles, X } from "lucide-react";
-import { useActionState, useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import {
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   requestPasswordResetAction,
@@ -55,12 +64,23 @@ function GoogleGlyph() {
 
 interface AuthDialogProps {
   readonly redirectTo: string;
+  /** Text of the default trigger button. Ignored when `trigger` is given. */
   readonly label?: string;
-  /** Which tab opens first. Create account is used by the Community link for visitors who are not signed in. */
+  /** Which tab opens first. Create account is used by the Community tile and link for visitors who are not signed in. */
   readonly defaultView?: "login" | "signup";
+  /** Custom content for the trigger, such as a home page tile. Replaces the default pill. */
+  readonly trigger?: ReactNode;
+  /** Classes for the trigger. Use with `trigger` to style it as a tile or a menu row. */
+  readonly triggerClassName?: string;
 }
 
-export function AuthDialog({ redirectTo, label = "Sign up / Log in", defaultView = "login" }: AuthDialogProps) {
+export function AuthDialog({
+  redirectTo,
+  label = "Sign up / Log in",
+  defaultView = "login",
+  trigger,
+  triggerClassName,
+}: AuthDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [view, setView] = useState<View>(defaultView);
@@ -267,12 +287,16 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in", defaultView
         }}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        className={TRIGGER}
+        className={triggerClassName ?? TRIGGER}
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#c9f7e3] to-[#cfeaff] text-[#2a1f4a] transition group-hover:rotate-12">
-          <LogIn className="h-4 w-4" aria-hidden="true" />
-        </span>
-        {label}
+        {trigger ?? (
+          <>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#c9f7e3] to-[#cfeaff] text-[#2a1f4a] transition group-hover:rotate-12">
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+            </span>
+            {label}
+          </>
+        )}
       </button>
 
       {mounted && dialog ? createPortal(dialog, document.body) : null}
