@@ -20,8 +20,8 @@ export default function AccountPage() {
 
         <header className="mt-10">
           <p className="text-xs uppercase tracking-[0.3em] text-white/50">Your SoulNest</p>
-          <h1 className="mt-3 font-serif text-4xl font-semibold text-white sm:text-5xl">Plan your moments</h1>
-          <p className="mt-3 text-white/65">Your address, the letters you've planned, and the gifts you're looking forward to.</p>
+          <h1 className="mt-3 font-serif text-4xl font-semibold text-white sm:text-5xl">Your account</h1>
+          <p className="mt-3 text-white/65">Your photo, profile, signature, pen pal profile, and shipping address.</p>
         </header>
 
         <Suspense fallback={<div className="mt-10 h-64 animate-pulse rounded-3xl bg-white/5" />}>
