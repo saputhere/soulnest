@@ -113,9 +113,9 @@ export function LetterBoxPanel({ open, onClose, signedIn, received, outgoing }: 
                   </section>
 
                   {outgoing.length > 0 ? (
-                    <section aria-labelledby="replies-heading">
-                      <p id="replies-heading" className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/45">
-                        Replies on the way
+                    <section aria-labelledby="outgoing-heading">
+                      <p id="outgoing-heading" className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/45">
+                        Letters on the way
                       </p>
                       <ul className="space-y-2">
                         {outgoing.map((letter) => (
@@ -125,7 +125,7 @@ export function LetterBoxPanel({ open, onClose, signedIn, received, outgoing }: 
                           >
                             <Clock className="h-4 w-4 shrink-0 text-[#ffd29a]" aria-hidden="true" />
                             <span className="min-w-0">
-                              <span className="block truncate text-sm text-[#ffe6bd]">To {letter.partnerName}</span>
+                              <span className="block truncate text-sm text-[#ffe6bd]">Your letter to {letter.partnerName}</span>
                               <span className="block text-[11px] text-[#ffe6bd]/70">Arrives {arrivalLabel(letter.deliverAt)}</span>
                             </span>
                           </li>
