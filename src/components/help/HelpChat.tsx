@@ -35,6 +35,8 @@ const DRAG_THRESHOLD = 6;
 const EDGE_GAP = 20;
 /** Size of the bubble in pixels. Matches the h-16 w-16 classes below. */
 const BUBBLE = 64;
+/** Space between the bubble and the chat panel, in pixels. */
+const PANEL_GAP = 12;
 /** Pixels moved per arrow key press. */
 const KEY_STEP = 16;
 
@@ -229,7 +231,7 @@ export function HelpChat() {
       return;
     }
 
-    // A short press is a tap, so open or close the chat as before.
+    // A short press is a tap, so open or close the chat.
     toggle();
   }
 
@@ -269,6 +271,10 @@ export function HelpChat() {
     }
   }
 
+  function closeChat(): void {
+    setIsOpen(false);
+  }
+
   function ask(question: string, shownAs?: string): void {
     const trimmed = question.trim();
     if (!trimmed) return;
@@ -287,14 +293,20 @@ export function HelpChat() {
     ask(draft);
   }
 
-  // The panel opens on whichever side of the screen has more room, so it never runs off the edge.
+  // The panel sits beside the bubble, never over it, so the bubble and its close control stay usable.
+  // In the lower half of the screen the panel opens upward. In the upper half it opens downward.
   const panelOnLeft = pos ? pos.left < window.innerWidth / 2 : false;
-  const panelTop = pos ? Math.max(EDGE_GAP, Math.min(pos.top - 440, window.innerHeight - 480)) : 0;
+  const bubbleInLowerHalf = pos ? pos.top + BUBBLE / 2 > window.innerHeight / 2 : true;
+
   const panelStyle = pos
     ? {
-        top: panelTop,
         left: panelOnLeft ? EDGE_GAP : undefined,
         right: panelOnLeft ? undefined : EDGE_GAP,
+        bottom: bubbleInLowerHalf ? window.innerHeight - pos.top + PANEL_GAP : undefined,
+        top: bubbleInLowerHalf ? undefined : pos.top + BUBBLE + PANEL_GAP,
+        maxHeight: bubbleInLowerHalf
+          ? Math.max(200, pos.top - PANEL_GAP - EDGE_GAP)
+          : Math.max(200, window.innerHeight - (pos.top + BUBBLE + PANEL_GAP) - EDGE_GAP),
       }
     : undefined;
 
@@ -316,44 +328,30 @@ export function HelpChat() {
         </div>
       ) : null}
 
-      <button
-        type="button"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        onKeyDown={handleKeyDown}
-        aria-expanded={isOpen}
-        aria-controls={titleId}
-        aria-label={isOpen ? "Close help. Drag or use arrow keys to move." : "Open help chat. Drag or use arrow keys to move."}
-        style={
-          pos
-            ? { left: pos.left, top: pos.top, touchAction: "none", transition: dragging ? "none" : "left 0.25s ease, top 0.25s ease" }
-            : { visibility: "hidden" }
-        }
-        className={`fixed z-40 flex h-16 w-16 cursor-grab select-none items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#b5f5da] via-[#cfeaff] to-[#ffd1e5] text-[#2a1f4a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
-          dragging ? "scale-110 cursor-grabbing" : "transition-transform hover:scale-110"
-        } ${isOpen || !ready ? "" : "help-trigger"}`}
-      >
-        {isOpen ? (
-          <X className="pointer-events-none h-7 w-7" aria-hidden="true" />
-        ) : (
-          <MessageCircle className="pointer-events-none h-7 w-7" strokeWidth={2.4} aria-hidden="true" />
-        )}
-      </button>
-
       {isOpen && pos ? (
         <section
           id={titleId}
           aria-labelledby={`${titleId}-title`}
           style={panelStyle}
-          className="fixed z-40 flex max-h-[480px] w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#241a40] shadow-2xl"
+          className="fixed z-40 flex w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#241a40] shadow-2xl"
         >
-          <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
-            <h2 id={`${titleId}-title`} className="font-serif text-lg text-white">
-              SoulNest help
-            </h2>
-            <span className="text-[11px] uppercase tracking-[0.2em] text-white/40">Quick answers</span>
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+            <div className="flex min-w-0 items-baseline gap-3">
+              <h2 id={`${titleId}-title`} className="font-serif text-lg text-white">
+                SoulNest help
+              </h2>
+              <span className="hidden text-[11px] uppercase tracking-[0.2em] text-white/40 sm:inline">
+                Quick answers
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={closeChat}
+              aria-label="Close help chat"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </header>
 
           <div
@@ -381,7 +379,12 @@ export function HelpChat() {
             <p className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/40">Suggested questions</p>
             <div className={`flex snap-x gap-2 overflow-x-auto pb-2 ${THIN_SCROLL}`}>
               {suggestions.map((entry) => (
-                <button key={entry.id} type="button" onClick={() => ask(entry.question, entry.question)} className={`${CHIP} snap-start`}>
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => ask(entry.question, entry.question)}
+                  className={`${CHIP} snap-start`}
+                >
                   {entry.question}
                 </button>
               ))}
@@ -413,6 +416,32 @@ export function HelpChat() {
           <p className="shrink-0 px-4 pb-3 text-[11px] text-white/35">Need a person? Email {SUPPORT_EMAIL}</p>
         </section>
       ) : null}
+
+      <button
+        type="button"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onKeyDown={handleKeyDown}
+        aria-expanded={isOpen}
+        aria-controls={titleId}
+        aria-label={isOpen ? "Close help. Drag or use arrow keys to move." : "Open help chat. Drag or use arrow keys to move."}
+        style={
+          pos
+            ? { left: pos.left, top: pos.top, touchAction: "none", transition: dragging ? "none" : "left 0.25s ease, top 0.25s ease" }
+            : { visibility: "hidden" }
+        }
+        className={`fixed z-50 flex h-16 w-16 cursor-grab select-none items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#b5f5da] via-[#cfeaff] to-[#ffd1e5] text-[#2a1f4a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
+          dragging ? "scale-110 cursor-grabbing" : "transition-transform hover:scale-110"
+        } ${isOpen || !ready ? "" : "help-trigger"}`}
+      >
+        {isOpen ? (
+          <X className="pointer-events-none h-7 w-7" aria-hidden="true" />
+        ) : (
+          <MessageCircle className="pointer-events-none h-7 w-7" strokeWidth={2.4} aria-hidden="true" />
+        )}
+      </button>
     </>
   );
 }

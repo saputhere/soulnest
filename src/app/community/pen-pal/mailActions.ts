@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireSignedIn } from "@/lib/account/access";
 import { DAILY_LIMIT_MESSAGE } from "@/lib/membership/dailyLimits";
 import { SPEED_POST_AVAILABLE, transitBetween } from "@/lib/penpal/deliveryZones";
-import { grantEarnedPapers, ownsPaper } from "@/lib/penpal/paperRepository";
+import { accessFor, grantEarnedPapers, ownsPaper } from "@/lib/penpal/paperRepository";
 import { addPublicLetter, markPublicLetterRead } from "@/lib/penpal/publicLetterRepository";
 import { MAX_LETTER_LENGTH, MAX_LETTERS_IN_TRANSIT, STATIONERY_IDS, type Stationery } from "@/lib/penpal/slowMailRules";
 import * as repo from "@/lib/penpal/slowMailRepository";
@@ -53,8 +53,11 @@ type Checked =
     }
   | { readonly ok: false; readonly message: string };
 
-/** Checks the text, drawing, paper, stamp, and signature. Paper and stamp must be unlocked by the member. */
-async function checkLetter(input: LetterInput, viewerId: string): Promise<Checked> {
+/**
+ * Checks the text, drawing, paper, stamp, and signature. Paper and stamp must be unlocked by the member.
+ * Admins skip the stamp ownership check, since every stamp is open to them.
+ */
+async function checkLetter(input: LetterInput, viewerId: string, isAdmin: boolean): Promise<Checked> {
   const parsed = letterSchema.safeParse({ body: input.body, stationery: input.stationery });
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Please check your letter." };
@@ -69,7 +72,7 @@ async function checkLetter(input: LetterInput, viewerId: string): Promise<Checke
   if (!parsed.data.body && !image.value) return { ok: false, message: "Write a letter or add a drawing." };
 
   if (!isStampId(input.stamp)) return { ok: false, message: "That stamp doesn't exist." };
-  if (!(await ownsStamp(viewerId, input.stamp))) {
+  if (!isAdmin && !(await ownsStamp(viewerId, input.stamp))) {
     return { ok: false, message: "You haven't collected that stamp yet." };
   }
 
@@ -93,6 +96,7 @@ async function checkLetter(input: LetterInput, viewerId: string): Promise<Checke
 function resolveArrival(
   raw: string | null | undefined,
   routeHours: number,
+  minLeadMs: number,
 ): { error: string } | { iso: string | null } {
   if (!raw) return { iso: null };
 
@@ -100,7 +104,7 @@ function resolveArrival(
   if (Number.isNaN(time)) return { error: "That delivery time isn't valid." };
 
   const now = Date.now();
-  const earliest = now + Math.max(MIN_LEAD_MS, routeHours * HOUR_MS);
+  const earliest = now + Math.max(minLeadMs, routeHours * HOUR_MS);
   if (time < earliest) {
     return { error: `This route takes at least ${routeHours} hours. Choose a later time.` };
   }
@@ -113,26 +117,29 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
   const access = await requireSignedIn();
   if (!access.ok) return fail(access.error);
   const me = access.viewer.id;
+  const isAdmin = (await accessFor(me)).isAdmin;
 
   if (!z.uuid().safeParse(input.partnerId).success) return fail("That pen pal couldn't be found.");
   if (input.service === "speed" && !SPEED_POST_AVAILABLE) return fail("Speed Post is coming soon.");
 
-  const checked = await checkLetter(input, me);
+  const checked = await checkLetter(input, me, isAdmin);
   if (!checked.ok) return fail(checked.message);
 
   // The route is worked out on the server from saved postal-code coordinates. The browser can't change it.
+  // Admins send without a route, so the postal-code requirement and the time gap don't apply to them.
   const route = await transitBetween(me, input.partnerId);
-  if (!route.ready) {
+  if (!isAdmin && !route.ready) {
     return fail("Both of you need a pen pal profile with a postal code before letters can be sent.");
   }
 
-  const arrival = resolveArrival(input.deliverAt, route.hours);
+  const hours = isAdmin ? 0 : route.hours;
+  const arrival = resolveArrival(input.deliverAt, hours, isAdmin ? 0 : MIN_LEAD_MS);
   if ("error" in arrival) return fail(arrival.error);
 
-  const deliverAt = arrival.iso ?? new Date(Date.now() + route.hours * HOUR_MS).toISOString();
+  const deliverAt = arrival.iso ?? new Date(Date.now() + hours * HOUR_MS).toISOString();
 
-  // Twenty letters an hour is far more than a real exchange needs.
-  if (!(await consumeRateLimit(`letter:${me}`, 20, 3600))) {
+  // Twenty letters an hour is far more than a real exchange needs. Admins are not limited.
+  if (!isAdmin && !(await consumeRateLimit(`letter:${me}`, 20, 3600))) {
     return fail("You've written a lot in one hour. Please take a break and try again later.");
   }
 
@@ -145,6 +152,7 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
     checked.stamp,
     deliverAt,
     checked.signature,
+    isAdmin,
   );
 
   await grantEarnedStamps(me);
@@ -153,7 +161,9 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
   revalidatePath("/community/pen-pal");
 
   if (outcome === "sent") {
-    return ok(arrival.iso ? "Your letter is scheduled." : `Your letter is on its way. ${route.label}`);
+    if (arrival.iso) return ok("Your letter is scheduled.");
+    if (isAdmin) return ok("Sent. It arrives straight away.");
+    return ok(`Your letter is on its way. ${route.label}`);
   }
   if (outcome === "daily_limit") return fail(DAILY_LIMIT_MESSAGE);
   if (outcome === "in_transit") {
@@ -168,11 +178,12 @@ export async function sendPublicLetterAction(input: LetterInput): Promise<MailRe
   const access = await requireSignedIn();
   if (!access.ok) return fail(access.error);
   const me = access.viewer.id;
+  const isAdmin = (await accessFor(me)).isAdmin;
 
-  const checked = await checkLetter(input, me);
+  const checked = await checkLetter(input, me, isAdmin);
   if (!checked.ok) return fail(checked.message);
 
-  if (!(await consumeRateLimit(`public-letter:${me}`, 5, 3600))) {
+  if (!isAdmin && !(await consumeRateLimit(`public-letter:${me}`, 5, 3600))) {
     return fail("You've shared several public letters this hour. Please try again a little later.");
   }
 

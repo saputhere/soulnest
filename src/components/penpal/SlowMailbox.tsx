@@ -243,7 +243,10 @@ export function SlowMailbox({
 
         <div id="compose" className="scroll-mt-6">
           {replyTarget ? (
-            <div role="status" className="mb-4 flex items-start justify-between gap-3 rounded-2xl border border-[#b5f5da]/30 bg-[#b5f5da]/10 p-4">
+            <div
+              role="status"
+              className="mb-4 flex items-start justify-between gap-3 rounded-2xl border border-[#b5f5da]/30 bg-[#b5f5da]/10 p-4"
+            >
               <div className="min-w-0">
                 <p className="text-[11px] uppercase tracking-[0.2em] text-[#b5f5da]/80">Replying to {partnerName}</p>
                 {replyPreview ? (
@@ -260,7 +263,7 @@ export function SlowMailbox({
             mode="private"
             partnerId={partnerId}
             partnerName={partnerName}
-            blocked={inTransit.length >= MAX_LETTERS_IN_TRANSIT}
+            blocked={!isAdmin && inTransit.length >= MAX_LETTERS_IN_TRANSIT}
             ownedStamps={ownedStamps}
             ownedPapers={ownedPapers}
             history={history}

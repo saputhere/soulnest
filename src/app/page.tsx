@@ -6,7 +6,7 @@ import { HomeAuthChip } from "@/components/auth/HomeAuthChip";
 import { HomeHeader } from "@/components/layout/HomeHeader";
 import { FeatureHub } from "@/components/home/FeatureHub";
 import { PatreonPostsSection } from "@/components/home/PatreonPostsSection";
-import { TierCards } from "@/components/home/TierCards";
+import { MembershipTiers } from "@/components/home/MembershipTiers";
 import { CopyrightYear } from "@/components/marketing/CopyrightYear";
 import { UniverseBackground } from "@/components/universe/UniverseBackground";
 import { siteContent } from "@/content/siteContent";
@@ -88,9 +88,9 @@ export default function HomePage() {
             </div>
           </section>
 
-          <div className="w-full">
-            <TierCards />
-          </div>
+          <Suspense fallback={<div className="mx-auto mt-14 h-96 max-w-6xl animate-pulse rounded-[2rem] bg-white/5" aria-hidden="true" />}>
+            <MembershipTiers />
+          </Suspense>
         </main>
 
         <Suspense fallback={null}>

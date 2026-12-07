@@ -9,7 +9,7 @@ import { SignatureView } from "@/components/signature/SignatureView";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import { FONT_STACK, SIZE_REM, splitLetter } from "@/lib/penpal/letterMarkup";
 import { arrivalLabel, STATIONERY, type Letter } from "@/lib/penpal/slowMailRules";
-import { PaperLines, paperSurfaceStyle } from "./PaperSurface";
+import { LETTER_ROW, PaperBody, paperSurfaceStyle } from "./PaperSurface";
 
 interface LetterReaderProps {
   readonly letter: Letter | null;
@@ -49,12 +49,10 @@ export function LetterReader({ letter, partnerName, onClose, onReply }: LetterRe
   const greeting = header?.greeting || (letter.mine ? `Dear ${partnerName},` : "Dear friend,");
   const closing = header?.closing || "With love,";
 
-  // Larger than the paper size so the letter is comfortable to read on a screen.
+  // Sized so that even the largest setting fits inside one writing row.
   const textStyle = {
-    color: paper.ink,
     fontFamily: header ? FONT_STACK[header.font].css : undefined,
-    fontSize: `${(header ? SIZE_REM[header.size - 1] : SIZE_REM[2]) * 1.2}rem`,
-    lineHeight: 1.9,
+    fontSize: `${(header ? SIZE_REM[header.size - 1] : SIZE_REM[2]) * 1.1}rem`,
   };
 
   return createPortal(
@@ -101,39 +99,40 @@ export function LetterReader({ letter, partnerName, onClose, onReply }: LetterRe
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-[#1b1433] p-4 [scrollbar-width:thin] sm:p-8">
           <div
-            className="relative mx-auto max-w-2xl overflow-hidden rounded-2xl p-6 shadow-inner sm:p-12"
+            className="mx-auto max-w-2xl rounded-2xl p-6 shadow-inner sm:p-12"
             style={paperSurfaceStyle(paper)}
           >
-            <PaperLines paper={paper} rowCss="2.25rem" />
+            {letter.imageData ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={letter.imageData}
+                alt="Drawing in the letter"
+                className="mb-6 max-h-96 w-full rounded-lg bg-white object-contain"
+              />
+            ) : null}
 
-            <div className="relative">
-              {letter.imageData ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={letter.imageData}
-                  alt="Drawing in the letter"
-                  className="mb-6 max-h-96 w-full rounded-lg bg-white object-contain"
-                />
-              ) : null}
-
-              {letter.body ? (
-                <div style={textStyle}>
-                  <p className="mb-4">{greeting}</p>
-                  <LetterText raw={letter.body} ink={paper.ink} />
-                  <p className="mt-6 text-right">{closing}</p>
-                </div>
-              ) : (
-                <p className="text-center italic" style={{ color: paper.ink, opacity: 0.6 }}>
-                  This letter has no text.
-                </p>
-              )}
+            <PaperBody paper={paper}>
+              <div style={textStyle}>
+                {letter.body ? (
+                  <>
+                    <div>{greeting}</div>
+                    <div aria-hidden="true" style={{ height: LETTER_ROW }} />
+                    <LetterText raw={letter.body} ink={paper.ink} />
+                    <div className="text-right">{closing}</div>
+                  </>
+                ) : (
+                  <div className="text-center italic" style={{ opacity: 0.6 }}>
+                    This letter has no text.
+                  </div>
+                )}
+              </div>
 
               {letter.signature ? (
-                <div className="mt-8 flex h-16 items-end justify-end" style={{ fontSize: "30px" }}>
+                <div className="flex items-end justify-end" style={{ height: "6rem", fontSize: "28px" }}>
                   <SignatureView signature={letter.signature} ink={paper.ink} className="h-full max-w-[60%]" />
                 </div>
               ) : null}
-            </div>
+            </PaperBody>
           </div>
         </div>
 

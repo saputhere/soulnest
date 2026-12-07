@@ -2,7 +2,7 @@ import { Check, Heart, Mail, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CommunityLink } from "@/components/auth/CommunityLink";
-import { TIERS, type Tier } from "@/lib/membership/tiers";
+import { TIERS, type Tier, type TierId } from "@/lib/membership/tiers";
 
 const PATREON_JOIN = "https://www.patreon.com/cw/soulnest";
 
@@ -36,9 +36,27 @@ const ACCENT: Record<Tier["id"], { ring: string; glow: string; badge: string; ch
 const OUTLINE_BUTTON =
   "flex items-center justify-center rounded-full border border-white/20 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-white/15";
 
-function TierCard({ tier, featured }: { readonly tier: Tier; readonly featured: boolean }) {
+/** The button text for a paid tier, depending on what the viewer already has. */
+function paidButtonLabel(tier: Tier, currentTier: TierId | null, signedIn: boolean): string {
+  if (!signedIn || currentTier === null) return `Join ${tier.name} on Patreon`;
+  if (currentTier === tier.id) return "Your plan";
+  const order = TIERS.map((item) => item.id);
+  const isHigher = order.indexOf(tier.id) > order.indexOf(currentTier);
+  return isHigher ? `Upgrade to ${tier.name} on Patreon` : `Change to ${tier.name} on Patreon`;
+}
+
+interface TierCardProps {
+  readonly tier: Tier;
+  readonly featured: boolean;
+  readonly currentTier: TierId | null;
+  readonly signedIn: boolean;
+}
+
+function TierCard({ tier, featured, currentTier, signedIn }: TierCardProps) {
   const accent = ACCENT[tier.id];
   const isFree = tier.id === "free";
+  const isCurrent = signedIn && currentTier === tier.id;
+  const label = isFree ? "Start free" : paidButtonLabel(tier, currentTier, signedIn);
 
   return (
     <article
@@ -53,14 +71,21 @@ function TierCard({ tier, featured }: { readonly tier: Tier; readonly featured: 
 
       <div className="relative flex items-center justify-between gap-3">
         <h3 className="font-serif text-2xl text-white">{tier.name}</h3>
-        {featured ? (
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${accent.badge}`}
-          >
-            <Heart className="h-3 w-3" aria-hidden="true" />
-            Most loved
-          </span>
-        ) : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          {featured ? (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${accent.badge}`}
+            >
+              <Heart className="h-3 w-3" aria-hidden="true" />
+              Most loved
+            </span>
+          ) : null}
+          {isCurrent ? (
+            <span className="rounded-full bg-[#b5f5da]/20 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#b5f5da]">
+              Your plan
+            </span>
+          ) : null}
+        </div>
       </div>
 
       <p className="relative mt-4 flex items-baseline gap-1.5">
@@ -84,6 +109,13 @@ function TierCard({ tier, featured }: { readonly tier: Tier; readonly featured: 
           <Suspense fallback={<span className={`${OUTLINE_BUTTON} w-full opacity-60`}>Start free</span>}>
             <CommunityLink className={`${OUTLINE_BUTTON} w-full`} label="Start free" />
           </Suspense>
+        ) : isCurrent ? (
+          <span
+            className="flex items-center justify-center rounded-full border border-[#b5f5da]/40 bg-[#b5f5da]/10 px-6 py-3 text-sm font-semibold text-[#b5f5da]"
+            aria-label={`${tier.name} is your current plan`}
+          >
+            Your plan
+          </span>
         ) : (
           <a
             href={PATREON_JOIN}
@@ -95,7 +127,7 @@ function TierCard({ tier, featured }: { readonly tier: Tier; readonly featured: 
                 : "border border-white/20 bg-white/10 text-white hover:bg-white/15"
             }`}
           >
-            Join {tier.name} on Patreon
+            {label}
           </a>
         )}
       </div>
@@ -135,8 +167,15 @@ function CustomCard() {
   );
 }
 
+interface TierCardsProps {
+  /** The viewer's current tier, or null when signed out. Passed from the server page. */
+  readonly currentTier?: TierId | null;
+  /** True when a member is signed in, even if their tier is Free. */
+  readonly signedIn?: boolean;
+}
+
 /** Membership tiers and the custom request service, for the home page. */
-export function TierCards() {
+export function TierCards({ currentTier = null, signedIn = false }: TierCardsProps) {
   const ordered = [...TIERS].sort((a, b) => a.priceUsd - b.priceUsd);
 
   return (
@@ -154,7 +193,13 @@ export function TierCards() {
 
       <div className="mt-14 grid items-stretch gap-6 md:grid-cols-4">
         {ordered.map((tier) => (
-          <TierCard key={tier.id} tier={tier} featured={tier.id === "heart"} />
+          <TierCard
+            key={tier.id}
+            tier={tier}
+            featured={tier.id === "heart"}
+            currentTier={currentTier}
+            signedIn={signedIn}
+          />
         ))}
         <CustomCard />
       </div>

@@ -9,6 +9,7 @@ import { transitBetween } from "@/lib/penpal/deliveryZones";
 import { accessFor, grantEarnedPapers, ownedPaperIds } from "@/lib/penpal/paperRepository";
 import { isPenPal, listLetters, listSentLetters } from "@/lib/penpal/slowMailRepository";
 import { getProfileSignature } from "@/lib/signature/signatureRepository";
+import { STAMPS } from "@/lib/stamps/stampCatalog";
 import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
 import { getProfile } from "@/lib/social/socialRepository";
 
@@ -51,6 +52,12 @@ export async function PartnerMailContent({ params }: PartnerMailContentProps) {
   ]);
   if (!profile) notFound();
 
+  // Admins see every stamp, and their letters are sent without a route delay.
+  const stampIds = access.isAdmin ? STAMPS.map((stamp) => stamp.id) : stamps;
+  const viewerTransit = access.isAdmin
+    ? { ...transit, ready: true, hours: 0, label: "Sent without delay." }
+    : transit;
+
   // Received and sent letters are merged, newest first, so the panel shows the whole conversation.
   const letters = [...received, ...sent.filter((letter) => !received.some((r) => r.id === letter.id))].sort(
     (a, b) => b.sentAt.localeCompare(a.sentAt),
@@ -72,9 +79,9 @@ export async function PartnerMailContent({ params }: PartnerMailContentProps) {
         partnerId={partnerId}
         partnerName={profile.name}
         letters={letters}
-        ownedStamps={stamps}
+        ownedStamps={stampIds}
         ownedPapers={papers}
-        transit={transit}
+        transit={viewerTransit}
         profileSignature={signature}
         isAdmin={access.isAdmin}
       />

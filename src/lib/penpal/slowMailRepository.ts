@@ -118,6 +118,7 @@ function toLetter(row: LetterRow, userId: string): Letter {
 /**
  * Sends a letter for a chosen arrival time. Refused if the two aren't pen pals, if a Free member
  * has used today's letters, or if the sender already has MAX_LETTERS_IN_TRANSIT letters on the way.
+ * `unlimited` skips the daily and in-transit limits. Used for admins.
  */
 export async function sendLetter(
   senderId: string,
@@ -128,9 +129,10 @@ export async function sendLetter(
   stampId: string,
   deliverAt: string,
   signature: Signature | null,
+  unlimited = false,
 ): Promise<SendOutcome> {
   if (!(await isPenPal(senderId, recipientId))) return "not_connected";
-  if (!(await takeDailyAllowance(senderId, "letter"))) return "daily_limit";
+  if (!unlimited && !(await takeDailyAllowance(senderId, "letter"))) return "daily_limit";
 
   const sql = getSql();
   const rows = (await sql`
@@ -142,11 +144,14 @@ export async function sendLetter(
       ${stationery}::text, ${stampId}::text, ${deliverAt}::timestamptz,
       ${signature?.kind ?? null}::text, ${signature?.data ?? null}::text, ${signature?.text ?? null}::text
     WHERE (
-      SELECT count(*) FROM pen_pal_mail m
-      WHERE m.sender_id = ${senderId}::uuid
-        AND m.recipient_id = ${recipientId}::uuid
-        AND m.deliver_at > now()
-    ) < ${MAX_LETTERS_IN_TRANSIT}::int
+      ${unlimited}::boolean
+      OR (
+        SELECT count(*) FROM pen_pal_mail m
+        WHERE m.sender_id = ${senderId}::uuid
+          AND m.recipient_id = ${recipientId}::uuid
+          AND m.deliver_at > now()
+      ) < ${MAX_LETTERS_IN_TRANSIT}::int
+    )
     RETURNING id
   `) as { id: string }[];
 
