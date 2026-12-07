@@ -11,6 +11,10 @@ import { MAX_POST_LENGTH } from "@/lib/community/postSchema";
 
 type Visibility = "public" | "private";
 
+/** Used when the member doesn't choose a type or visibility. Nothing is shown as selected. */
+const FALLBACK_KIND: PostKind = "thought";
+const FALLBACK_VISIBILITY: Visibility = "public";
+
 const VISIBILITY_OPTIONS: readonly {
   readonly value: Visibility;
   readonly label: string;
@@ -27,7 +31,7 @@ interface NewPostFormProps {
 
 export function NewPostForm({ displayName }: NewPostFormProps) {
   const router = useRouter();
-  // Nothing is selected until the member chooses, so they always make a deliberate choice.
+  // Both start unselected. Choosing is optional, and the fallback is used when nothing is picked.
   const [kind, setKind] = useState<PostKind | null>(null);
   const [visibility, setVisibility] = useState<Visibility | null>(null);
   const [body, setBody] = useState("");
@@ -37,14 +41,15 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const hasContent = body.trim().length > 0 || image !== null;
-  const canShare = kind !== null && visibility !== null && hasContent && !isSubmitting;
+  const canShare = hasContent && !isSubmitting;
+
+  const effectiveKind: PostKind = kind ?? FALLBACK_KIND;
+  const effectiveVisibility: Visibility = visibility ?? FALLBACK_VISIBILITY;
+  const visibilityHint = VISIBILITY_OPTIONS.find((option) => option.value === effectiveVisibility)?.hint ?? "";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!kind || !visibility) {
-      setMessage({ tone: "error", text: "Choose a post type and who can see it first." });
-      return;
-    }
+    if (!hasContent) return;
 
     setIsSubmitting(true);
     setMessage(null);
@@ -53,7 +58,12 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
       const response = await fetch("/api/community/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, body, imageData: image, visibility }),
+        body: JSON.stringify({
+          kind: effectiveKind,
+          body,
+          imageData: image,
+          visibility: effectiveVisibility,
+        }),
       });
       const data = (await response.json()) as { error?: string };
 
@@ -62,16 +72,14 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
         return;
       }
 
+      const wasPrivate = effectiveVisibility === "private";
       setBody("");
       setImage(null);
       setKind(null);
       setVisibility(null);
       setMessage({
         tone: "ok",
-        text:
-          visibility === "private"
-            ? "Shared privately with your followers."
-            : "Shared. Thank you for opening your heart here.",
+        text: wasPrivate ? "Shared privately with your followers." : "Shared. Thank you for opening your heart here.",
       });
       router.refresh();
     } catch {
@@ -82,7 +90,6 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
   }
 
   const remaining = MAX_POST_LENGTH - body.length;
-  const currentVisibility = VISIBILITY_OPTIONS.find((option) => option.value === visibility);
 
   return (
     <>
@@ -96,57 +103,6 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
           </p>
           <span className="text-xs text-white/40">{remaining} left</span>
         </div>
-
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/45">Post type</legend>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Post type">
-            {POST_KINDS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={kind === option}
-                onClick={() => setKind(option)}
-                className={`h-9 rounded-full px-4 text-xs font-semibold transition ${
-                  kind === option
-                    ? "bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] text-[#3b1f3a]"
-                    : "border border-white/20 text-white/75 hover:bg-white/10"
-                }`}
-              >
-                {POST_KIND_LABEL[option]}
-              </button>
-            ))}
-          </div>
-          <p className="text-xs text-white/45">
-            {kind ? POST_KIND_HINT[kind] : "Choose a post type to continue."}
-          </p>
-        </fieldset>
-
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/45">Who can see this</legend>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Who can see this">
-            {VISIBILITY_OPTIONS.map(({ value, label, Icon }) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={visibility === value}
-                onClick={() => setVisibility(value)}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition ${
-                  visibility === value
-                    ? "bg-[#b5f5da]/20 text-[#b5f5da] ring-1 ring-[#b5f5da]/50"
-                    : "border border-white/20 text-white/75 hover:bg-white/10"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
-          <p className="text-xs text-white/45">
-            {currentVisibility ? currentVisibility.hint : "Choose who can see this post."}
-          </p>
-        </fieldset>
 
         <label className="block">
           <span className="sr-only">What&apos;s on your heart?</span>
@@ -169,6 +125,70 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
             Draw
           </button>
         </div>
+
+        <details className="group rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm text-white/75">
+            <span>
+              Post type and visibility <span className="text-white/40">(optional)</span>
+            </span>
+            <span className="text-xs text-white/45 group-open:hidden">
+              {POST_KIND_LABEL[effectiveKind]} · {effectiveVisibility === "public" ? "Public" : "Private"}
+            </span>
+          </summary>
+
+          <div className="mt-4 space-y-5">
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/45">Post type</legend>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Post type">
+                {POST_KINDS.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={kind === option}
+                    onClick={() => setKind(kind === option ? null : option)}
+                    className={`h-9 rounded-full px-4 text-xs font-semibold transition ${
+                      kind === option
+                        ? "bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] text-[#3b1f3a]"
+                        : "border border-white/20 text-white/75 hover:bg-white/10"
+                    }`}
+                  >
+                    {POST_KIND_LABEL[option]}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-white/45">
+                {kind ? POST_KIND_HINT[kind] : `Not chosen: it will post as ${POST_KIND_LABEL[FALLBACK_KIND]}.`}
+              </p>
+            </fieldset>
+
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/45">Who can see this</legend>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Who can see this">
+                {VISIBILITY_OPTIONS.map(({ value, label, Icon }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={visibility === value}
+                    onClick={() => setVisibility(visibility === value ? null : value)}
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition ${
+                      visibility === value
+                        ? "bg-[#b5f5da]/20 text-[#b5f5da] ring-1 ring-[#b5f5da]/50"
+                        : "border border-white/20 text-white/75 hover:bg-white/10"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-white/45">
+                {visibility ? visibilityHint : "Not chosen: it will be public."}
+              </p>
+            </fieldset>
+          </div>
+        </details>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p
