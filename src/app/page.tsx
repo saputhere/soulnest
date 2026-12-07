@@ -86,6 +86,10 @@ export default function HomePage() {
               Terms of use
             </Link>
           </nav>
+          <nav aria-label="Explore SoulNest" className="mx-auto mt-12 flex max-w-3xl flex-wrap justify-center gap-4 text-sm">
+            <a href="/pen-pals" className="text-[#b5f5da] underline-offset-4 hover:underline">Slow letters and pen pals</a>
+            <a href="/printing" className="text-[#b5f5da] underline-offset-4 hover:underline">Printed cards and posted keepsakes</a>
+          </nav>
           <p>
             © <CopyrightYear /> {siteContent.brand.name}
           </p>
