@@ -16,6 +16,9 @@ export default function AdminPage({ searchParams }: PageProps) {
         <nav aria-label="Admin" className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs uppercase tracking-[0.3em] text-white/50">Admin</p>
           <div className="flex flex-wrap gap-2">
+            <Link href="/admin/members" className={NAV_LINK}>
+              Patreon members
+            </Link>
             <Link href="/admin/packing" className={NAV_LINK}>
               Packing list
             </Link>

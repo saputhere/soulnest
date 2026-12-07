@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { UniverseBackground } from "@/components/universe/UniverseBackground";
 
 export const metadata: Metadata = {
   title: "Slow letters and pen pals",
@@ -25,34 +26,42 @@ const SECTIONS = [
 
 export default function PenPalsPage() {
   return (
-    <main className="mx-auto max-w-3xl px-5 pb-20 pt-16 sm:pt-24">
-      <p className="text-xs uppercase tracking-[0.3em] text-[#b5f5da]/80">SoulNest pen pals</p>
-      <h1 className="mt-4 font-serif text-4xl text-white sm:text-5xl">Slow letters to someone you care about</h1>
-      <p className="mt-5 text-base leading-relaxed text-white/70">
-        A pen pal letter takes a little time to travel, and that is part of what makes it special. SoulNest brings
-        that feeling online: write on beautiful paper, send it to a pen pal you have chosen, and wait for a reply
-        that is worth the wait.
-      </p>
+    <div className="dark relative min-h-dvh bg-canvas text-ink">
+      <UniverseBackground />
 
-      <div className="mt-12 space-y-10">
-        {SECTIONS.map((section) => (
-          <section key={section.title}>
-            <h2 className="font-serif text-2xl text-white">{section.title}</h2>
-            <p className="mt-3 leading-relaxed text-white/65">{section.body}</p>
-          </section>
-        ))}
-      </div>
-
-      <div className="mt-14 rounded-3xl border border-white/10 bg-[#241a40]/80 p-8 text-center">
-        <p className="font-serif text-xl text-white">Ready to write your first letter?</p>
-        <p className="mt-2 text-sm text-white/60">Pen pal letters are part of a SoulNest membership from $19 USD a month.</p>
-        <Link
-          href="/"
-          className="mt-6 inline-flex rounded-full bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] px-6 py-3 text-sm font-semibold text-[#3b1f3a] shadow-lg transition hover:-translate-y-0.5"
-        >
-          Join SoulNest
+      <main className="relative z-10 mx-auto max-w-3xl px-5 pb-20 pt-10 sm:pt-16">
+        <Link href="/" className="text-xs text-white/55 underline-offset-4 hover:text-white hover:underline">
+          ← Back to SoulNest
         </Link>
-      </div>
-    </main>
+
+        <p className="mt-10 text-xs uppercase tracking-[0.3em] text-[#b5f5da]/80">SoulNest pen pals</p>
+        <h1 className="mt-4 font-serif text-4xl text-white sm:text-5xl">Slow letters to someone you care about</h1>
+        <p className="mt-5 text-base leading-relaxed text-white/70">
+          A pen pal letter takes a little time to travel, and that is part of what makes it special. SoulNest brings
+          that feeling online: write on beautiful paper, send it to a pen pal you have chosen, and wait for a reply
+          that is worth the wait.
+        </p>
+
+        <div className="mt-12 space-y-10">
+          {SECTIONS.map((section) => (
+            <section key={section.title}>
+              <h2 className="font-serif text-2xl text-white">{section.title}</h2>
+              <p className="mt-3 leading-relaxed text-white/65">{section.body}</p>
+            </section>
+          ))}
+        </div>
+
+        <div className="mt-14 rounded-3xl border border-white/10 bg-[#241a40]/80 p-8 text-center backdrop-blur">
+          <p className="font-serif text-xl text-white">Ready to write your first letter?</p>
+          <p className="mt-2 text-sm text-white/60">Pen pal letters are part of a SoulNest membership from $6 USD a month.</p>
+          <Link
+            href="/#tiers"
+            className="mt-6 inline-flex rounded-full bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] px-6 py-3 text-sm font-semibold text-[#3b1f3a] shadow-lg transition hover:-translate-y-0.5"
+          >
+            See the membership tiers
+          </Link>
+        </div>
+      </main>
+    </div>
   );
 }

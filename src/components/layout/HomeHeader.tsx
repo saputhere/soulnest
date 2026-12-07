@@ -8,7 +8,6 @@ import { PlanetNav } from "@/components/planets/PlanetNav";
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
 const PAGE_LINKS = [
-  { label: "Community", href: "/community" },
   { label: "Play", href: "/play" },
   { label: "Pen pals", href: "/community/pen-pal" },
   { label: "Plan a letter or gift", href: "/plan" },
@@ -16,9 +15,17 @@ const PAGE_LINKS = [
   { label: "Security and privacy", href: "/security" },
 ] as const;
 
+const MENU_LINK =
+  "block rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3.5 text-sm text-white/85 transition hover:bg-white/10 hover:text-white";
+
 interface HomeHeaderProps {
   readonly logo: ReactNode;
   readonly account: ReactNode;
+  /**
+   * The Community entry, passed from the server page. Use CommunityLink so signed-in members go to the
+   * Community and everyone else gets the create-account popup.
+   */
+  readonly communityLink?: ReactNode;
 }
 
 /**
@@ -26,7 +33,7 @@ interface HomeHeaderProps {
  * Tablet and phone: logo and a menu button. The menu holds the account controls, the planet
  * sections, and page links. The music player is mounted at page level, so it is not part of the menu.
  */
-export function HomeHeader({ logo, account }: HomeHeaderProps) {
+export function HomeHeader({ logo, account, communityLink }: HomeHeaderProps) {
   const [isDesktop, setIsDesktop] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -118,13 +125,16 @@ export function HomeHeader({ logo, account }: HomeHeaderProps) {
                 Pages
               </h2>
               <ul className="space-y-2">
+                <li>
+                  {communityLink ?? (
+                    <Link href="/community" onClick={() => setOpen(false)} className={MENU_LINK}>
+                      Community
+                    </Link>
+                  )}
+                </li>
                 {PAGE_LINKS.map((link) => (
                   <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      onClick={() => setOpen(false)}
-                      className="block rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3.5 text-sm text-white/85 transition hover:bg-white/10 hover:text-white"
-                    >
+                    <Link href={link.href} onClick={() => setOpen(false)} className={MENU_LINK}>
                       {link.label}
                     </Link>
                   </li>

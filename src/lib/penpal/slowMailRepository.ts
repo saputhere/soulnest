@@ -1,8 +1,9 @@
 import { getSql } from "@/lib/db";
+import { takeDailyAllowance } from "@/lib/membership/dailyLimits";
 import { signatureFromColumns, type Signature } from "@/lib/signature/signatureRules";
 import { DELIVERY_DELAY_HOURS, MAX_LETTERS_IN_TRANSIT, type Letter, type Stationery } from "./slowMailRules";
 
-export type SendOutcome = "sent" | "in_transit" | "not_connected";
+export type SendOutcome = "sent" | "in_transit" | "not_connected" | "daily_limit";
 
 interface LetterRow {
   id: string;
@@ -115,8 +116,8 @@ function toLetter(row: LetterRow, userId: string): Letter {
 }
 
 /**
- * Sends a letter for a chosen arrival time. Refused if the two aren't pen pals, or if the sender
- * already has MAX_LETTERS_IN_TRANSIT letters on the way to this person.
+ * Sends a letter for a chosen arrival time. Refused if the two aren't pen pals, if a Free member
+ * has used today's letters, or if the sender already has MAX_LETTERS_IN_TRANSIT letters on the way.
  */
 export async function sendLetter(
   senderId: string,
@@ -128,6 +129,9 @@ export async function sendLetter(
   deliverAt: string,
   signature: Signature | null,
 ): Promise<SendOutcome> {
+  if (!(await isPenPal(senderId, recipientId))) return "not_connected";
+  if (!(await takeDailyAllowance(senderId, "letter"))) return "daily_limit";
+
   const sql = getSql();
   const rows = (await sql`
     INSERT INTO pen_pal_mail (
@@ -137,11 +141,7 @@ export async function sendLetter(
     SELECT ${senderId}::uuid, ${recipientId}::uuid, ${body}::text, ${imageData}::text,
       ${stationery}::text, ${stampId}::text, ${deliverAt}::timestamptz,
       ${signature?.kind ?? null}::text, ${signature?.data ?? null}::text, ${signature?.text ?? null}::text
-    WHERE EXISTS (
-      SELECT 1 FROM pen_pal_contacts c
-      WHERE c.owner_id = ${senderId}::uuid AND c.friend_id = ${recipientId}::uuid
-    )
-    AND (
+    WHERE (
       SELECT count(*) FROM pen_pal_mail m
       WHERE m.sender_id = ${senderId}::uuid
         AND m.recipient_id = ${recipientId}::uuid
@@ -150,8 +150,7 @@ export async function sendLetter(
     RETURNING id
   `) as { id: string }[];
 
-  if (rows.length > 0) return "sent";
-  return (await isPenPal(senderId, recipientId)) ? "in_transit" : "not_connected";
+  return rows.length > 0 ? "sent" : "in_transit";
 }
 
 /** Marks an arrived letter as read. Only the recipient can do this, and only after delivery. */

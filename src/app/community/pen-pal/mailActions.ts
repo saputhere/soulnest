@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSignedIn } from "@/lib/account/access";
+import { DAILY_LIMIT_MESSAGE } from "@/lib/membership/dailyLimits";
 import { SPEED_POST_AVAILABLE, transitBetween } from "@/lib/penpal/deliveryZones";
 import { grantEarnedPapers, ownsPaper } from "@/lib/penpal/paperRepository";
 import { addPublicLetter, markPublicLetterRead } from "@/lib/penpal/publicLetterRepository";
@@ -154,6 +155,7 @@ export async function sendLetterAction(input: LetterInput & { partnerId: string 
   if (outcome === "sent") {
     return ok(arrival.iso ? "Your letter is scheduled." : `Your letter is on its way. ${route.label}`);
   }
+  if (outcome === "daily_limit") return fail(DAILY_LIMIT_MESSAGE);
   if (outcome === "in_transit") {
     return fail(
       `You already have ${MAX_LETTERS_IN_TRANSIT} letters on the way. You can write again when one arrives.`,

@@ -32,7 +32,8 @@ const SOCIAL =
 
 const TAB_BASE = "flex-1 rounded-full px-4 py-2 text-sm font-semibold transition";
 const SCROLLBAR = "[scrollbar-width:thin] [scrollbar-color:rgba(181,245,218,0.35)_transparent]";
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Maps every form state onto the shared status line, which knows only idle, ok, and error. */
 function feedback(state: AuthFormState): { status: "idle" | "ok" | "error"; message?: string } {
@@ -55,12 +56,14 @@ function GoogleGlyph() {
 interface AuthDialogProps {
   readonly redirectTo: string;
   readonly label?: string;
+  /** Which tab opens first. Create account is used by the Community link for visitors who are not signed in. */
+  readonly defaultView?: "login" | "signup";
 }
 
-export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialogProps) {
+export function AuthDialog({ redirectTo, label = "Sign up / Log in", defaultView = "login" }: AuthDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [view, setView] = useState<View>("login");
+  const [view, setView] = useState<View>(defaultView);
   /** Changing this remounts the sign-up form, which clears any old "check your inbox" result. */
   const [signupKey, setSignupKey] = useState(0);
   const titleId = useId();
@@ -69,7 +72,7 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
 
   function closeDialog(): void {
     setIsOpen(false);
-    setView("login");
+    setView(defaultView);
     setSignupKey((key) => key + 1);
   }
 
@@ -97,7 +100,7 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key === "Escape") {
         setIsOpen(false);
-        setView("login");
+        setView(defaultView);
         setSignupKey((key) => key + 1);
         return;
       }
@@ -125,6 +128,7 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
       window.removeEventListener("keydown", handleKeyDown);
       triggerRef.current?.focus();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   /**
@@ -135,7 +139,13 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
    */
   const dialog = isOpen ? (
     <div className="dark fixed inset-0 z-[100] flex items-center justify-center p-4" role="presentation">
-      <button type="button" aria-label="Close sign in" onClick={closeDialog} tabIndex={-1} className="absolute inset-0 bg-[#140f2a]/75 backdrop-blur-sm" />
+      <button
+        type="button"
+        aria-label="Close sign in"
+        onClick={closeDialog}
+        tabIndex={-1}
+        className="absolute inset-0 bg-[#140f2a]/75 backdrop-blur-sm"
+      />
 
       <div
         ref={panelRef}
@@ -162,7 +172,7 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
           <ul className="mt-6 space-y-3 text-sm text-white/75">
             <li className="flex items-start gap-2.5">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#ffd29a]" aria-hidden="true" />
-              Your membership and planned deliveries sync automatically.
+              Start free with community, play, and public letters. Upgrade any time.
             </li>
             <li className="flex items-start gap-2.5">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
@@ -180,7 +190,10 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
 
             <form action={signInWithGoogleTo}>
               <input type="hidden" name="redirectTo" value={redirectTo} />
-              <button type="submit" className={`${SOCIAL} border border-white/20 bg-white/10 text-white hover:bg-white/15`}>
+              <button
+                type="submit"
+                className={`${SOCIAL} border border-white/20 bg-white/10 text-white hover:bg-white/15`}
+              >
                 <GoogleGlyph />
                 Continue with Google
               </button>
@@ -249,7 +262,7 @@ export function AuthDialog({ redirectTo, label = "Sign up / Log in" }: AuthDialo
         ref={triggerRef}
         type="button"
         onClick={() => {
-          setView("login");
+          setView(defaultView);
           setIsOpen(true);
         }}
         aria-haspopup="dialog"
@@ -281,7 +294,9 @@ function Field({ label, error, id: idProp, ...input }: FieldProps) {
     <div>
       <label htmlFor={id} className="mb-1.5 block text-xs font-medium text-white/85">
         {label}
-        <span className="ml-0.5 text-[#ffb8d6]" aria-hidden="true">*</span>
+        <span className="ml-0.5 text-[#ffb8d6]" aria-hidden="true">
+          *
+        </span>
         <span className="sr-only"> (required)</span>
       </label>
       <input
@@ -307,10 +322,20 @@ function PasswordChecklist({ password, email }: { readonly password: string; rea
   const checks = getPasswordChecks(password, email);
 
   return (
-    <ul aria-label="Password requirements" className="grid grid-cols-1 gap-1.5 rounded-xl bg-white/[0.04] p-3 sm:grid-cols-2">
+    <ul
+      aria-label="Password requirements"
+      className="grid grid-cols-1 gap-1.5 rounded-xl bg-white/[0.04] p-3 sm:grid-cols-2"
+    >
       {checks.map((check) => (
-        <li key={check.id} className={`flex items-center gap-2 text-xs transition-colors ${check.passed ? "text-[#b5f5da]" : "text-white/50"}`}>
-          {check.passed ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <Circle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+        <li
+          key={check.id}
+          className={`flex items-center gap-2 text-xs transition-colors ${check.passed ? "text-[#b5f5da]" : "text-white/50"}`}
+        >
+          {check.passed ? (
+            <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <Circle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          )}
           <span>{check.label}</span>
           <span className="sr-only">{check.passed ? "(met)" : "(not met)"}</span>
         </li>
@@ -350,7 +375,7 @@ function LoginForm({ redirectTo, onForgot }: { readonly redirectTo: string; read
 
   const emailCheck = emailSchema.safeParse(email);
   const showEmailError = !emailCheck.success && (submitAttempted || (emailTouched && email.length > 0));
-  const emailError = showEmailError ? emailCheck.error?.issues[0]?.message ?? null : null;
+  const emailError = showEmailError ? (emailCheck.error?.issues[0]?.message ?? null) : null;
 
   const canSubmit = emailCheck.success && password.length > 0 && !isPending;
 
@@ -366,19 +391,49 @@ function LoginForm({ redirectTo, onForgot }: { readonly redirectTo: string; read
       <form action={formAction} onSubmit={handleSubmit} className="space-y-4" noValidate>
         <input type="hidden" name="redirectTo" value={redirectTo} />
 
-        <Field label="Email" name="email" type="email" autoComplete="email" autoFocus placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} onBlur={() => setEmailTouched(true)} error={emailError} />
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          autoFocus
+          placeholder="you@example.com"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          onBlur={() => setEmailTouched(true)}
+          error={emailError}
+        />
 
-        <Field label="Password" name="password" type="password" autoComplete="current-password" placeholder="Your password" maxLength={MAX_PASSWORD_LENGTH} value={password} onChange={(event) => setPassword(event.target.value)} error={submitAttempted && password.length === 0 ? "Please enter your password." : null} />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          placeholder="Your password"
+          maxLength={MAX_PASSWORD_LENGTH}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          error={submitAttempted && password.length === 0 ? "Please enter your password." : null}
+        />
 
         <div className="flex justify-end">
-          <button type="button" onClick={onForgot} className="text-xs text-white/55 underline-offset-4 hover:text-white hover:underline">
+          <button
+            type="button"
+            onClick={onForgot}
+            className="text-xs text-white/55 underline-offset-4 hover:text-white hover:underline"
+          >
             Forgot password?
           </button>
         </div>
 
         <FormStatus {...feedback(state)} />
 
-        <button type="submit" aria-disabled={!canSubmit} disabled={isPending} className={`${SUBMIT} aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}>
+        <button
+          type="submit"
+          aria-disabled={!canSubmit}
+          disabled={isPending}
+          className={`${SUBMIT} aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}
+        >
           {isPending ? "Logging in..." : "Log in"}
         </button>
       </form>
@@ -394,7 +449,8 @@ function ForgotForm() {
   const [touched, setTouched] = useState(false);
 
   const emailCheck = emailSchema.safeParse(email);
-  const emailError = touched && email.length > 0 && !emailCheck.success ? emailCheck.error?.issues[0]?.message ?? null : null;
+  const emailError =
+    touched && email.length > 0 && !emailCheck.success ? (emailCheck.error?.issues[0]?.message ?? null) : null;
 
   return (
     <form action={formAction} className="space-y-4" noValidate>
@@ -405,7 +461,17 @@ function ForgotForm() {
         </p>
       </div>
 
-      <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} onBlur={() => setTouched(true)} error={emailError} />
+      <Field
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        placeholder="you@example.com"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        onBlur={() => setTouched(true)}
+        error={emailError}
+      />
 
       <FormStatus {...feedback(state)} />
 
@@ -440,14 +506,14 @@ function SignupForm({ redirectTo, onGoToLogin }: { readonly redirectTo: string; 
 
   const displayError =
     !displayCheck.success && displayName.length > 0 && (touched.displayName || submitAttempted)
-      ? displayCheck.error?.issues[0]?.message ?? null
+      ? (displayCheck.error?.issues[0]?.message ?? null)
       : submitAttempted && displayName.length === 0
         ? "Please choose a display name."
         : null;
 
   const emailError =
     !emailCheck.success && email.length > 0 && (touched.email || submitAttempted)
-      ? emailCheck.error?.issues[0]?.message ?? null
+      ? (emailCheck.error?.issues[0]?.message ?? null)
       : submitAttempted && email.length === 0
         ? "Please enter your email address."
         : null;
@@ -498,27 +564,79 @@ function SignupForm({ redirectTo, onGoToLogin }: { readonly redirectTo: string; 
     <form action={formAction} onSubmit={handleSubmit} className="space-y-4" noValidate>
       <input type="hidden" name="redirectTo" value={redirectTo} />
 
-      <Field label="Your name" name="name" autoComplete="name" maxLength={80} placeholder="Your full name" value={name} onChange={(event) => setName(event.target.value)} onBlur={() => setTouched((t) => ({ ...t, name: true }))} error={nameError} />
+      <Field
+        label="Your name"
+        name="name"
+        autoComplete="name"
+        maxLength={80}
+        placeholder="Your full name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+        error={nameError}
+      />
 
-      <Field label="Display name" name="displayName" autoComplete="nickname" maxLength={24} placeholder="How you'll appear in the community" value={displayName} onChange={(event) => setDisplayName(event.target.value)} onBlur={() => setTouched((t) => ({ ...t, displayName: true }))} error={displayError} />
+      <Field
+        label="Display name"
+        name="displayName"
+        autoComplete="nickname"
+        maxLength={24}
+        placeholder="How you'll appear in the community"
+        value={displayName}
+        onChange={(event) => setDisplayName(event.target.value)}
+        onBlur={() => setTouched((t) => ({ ...t, displayName: true }))}
+        error={displayError}
+      />
 
       <div className="space-y-1.5">
-        <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} onBlur={() => setTouched((t) => ({ ...t, email: true }))} error={emailError} />
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          maxLength={254}
+          placeholder="you@example.com"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+          error={emailError}
+        />
         {typoSuggestion && !emailError ? (
-          <button type="button" onClick={() => setEmail(typoSuggestion)} className="text-xs text-[#ffd29a] underline-offset-4 hover:underline">
+          <button
+            type="button"
+            onClick={() => setEmail(typoSuggestion)}
+            className="text-xs text-[#ffd29a] underline-offset-4 hover:underline"
+          >
             Did you mean {typoSuggestion}? Tap to fix
           </button>
         ) : null}
       </div>
 
       <div className="space-y-2">
-        <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} value={password} onChange={(event) => setPassword(event.target.value)} onBlur={() => setTouched((t) => ({ ...t, password: true }))} error={passwordError} />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          minLength={MIN_PASSWORD_LENGTH}
+          maxLength={MAX_PASSWORD_LENGTH}
+          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+          error={passwordError}
+        />
         <PasswordChecklist password={password} email={email} />
       </div>
 
       <FormStatus {...feedback(state)} />
 
-      <button type="submit" aria-disabled={!isValid} disabled={isPending} className={`${SUBMIT} aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}>
+      <button
+        type="submit"
+        aria-disabled={!isValid}
+        disabled={isPending}
+        className={`${SUBMIT} aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}
+      >
         {isPending ? "Creating account..." : "Create account"}
       </button>
     </form>

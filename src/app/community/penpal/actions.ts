@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSignedIn } from "@/lib/account/access";
-import * as repo from "@/lib/penpal/penPalContactsRepository";
+import { DAILY_LIMIT_MESSAGE } from "@/lib/membership/dailyLimits";
+import * as penPal from "@/lib/penpal/penPalContactsRepository";
 
 export type PenPalResult =
   | { readonly status: "ok"; readonly message: string }
@@ -29,7 +30,7 @@ export async function sendPenPalRequestAction(targetId: string): Promise<PenPalR
   if (!uuid.safeParse(targetId).success) return fail("That member couldn't be found.");
   if (me === targetId) return fail("You can't add yourself.");
 
-  const result = await repo.sendPenRequest(me, targetId);
+  const result = await penPal.sendPenRequest(me, targetId);
   refresh();
 
   switch (result) {
@@ -43,6 +44,8 @@ export async function sendPenPalRequestAction(targetId: string): Promise<PenPalR
       return ok("You're already pen pals.");
     case "missing":
       return fail("That member couldn't be found.");
+    case "daily_limit":
+      return fail(DAILY_LIMIT_MESSAGE);
   }
 }
 
@@ -51,7 +54,7 @@ export async function respondPenPalRequestAction(requestId: string, accept: bool
   if (!me) return fail("Please sign in first.");
   if (!uuid.safeParse(requestId).success) return fail("This request is no longer available.");
 
-  const done = await repo.respondPenRequest(me, requestId, accept);
+  const done = await penPal.respondPenRequest(me, requestId, accept);
   refresh();
   if (!done) return fail("This request is no longer available.");
   return ok(accept ? "You're now pen pals. Choose what you'd like to share." : "Request declined.");
@@ -66,7 +69,7 @@ export async function setPenPalSharingAction(
   if (!me) return fail("Please sign in first.");
   if (!uuid.safeParse(friendId).success) return fail("That contact couldn't be found.");
 
-  const saved = await repo.setPenSharing(me, friendId, sharePhone, shareAddress);
+  const saved = await penPal.setPenSharing(me, friendId, sharePhone, shareAddress);
   refresh();
   if (!saved) return fail("That contact couldn't be found.");
   return ok("Your sharing choices are saved.");
@@ -77,7 +80,7 @@ export async function removePenPalAction(friendId: string): Promise<PenPalResult
   if (!me) return fail("Please sign in first.");
   if (!uuid.safeParse(friendId).success) return fail("That contact couldn't be found.");
 
-  await repo.removePenContact(me, friendId);
+  await penPal.removePenContact(me, friendId);
   refresh();
   return ok("Pen pal removed.");
 }

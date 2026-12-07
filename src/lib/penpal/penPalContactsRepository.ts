@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { takeDailyAllowance } from "@/lib/membership/dailyLimits";
 import type { Relation } from "@/lib/social/socialRepository";
 
 export type PenState = "none" | "requested" | "incoming" | "connected";
@@ -66,7 +67,7 @@ export async function getRelationsFor(viewerId: string, ids: readonly string[]):
   return result;
 }
 
-export type SendPenResult = "sent" | "already" | "incoming" | "connected" | "missing";
+export type SendPenResult = "sent" | "already" | "incoming" | "connected" | "missing" | "daily_limit";
 
 export async function sendPenRequest(requesterId: string, targetId: string): Promise<SendPenResult> {
   const sql = getSql();
@@ -86,6 +87,9 @@ export async function sendPenRequest(requesterId: string, targetId: string): Pro
     WHERE requester_id = ${targetId}::uuid AND target_id = ${requesterId}::uuid AND status = 'pending'
   `) as { ok: number }[];
   if (reverse[0]) return "incoming";
+
+  // Counted only for a request that is really about to be sent.
+  if (!(await takeDailyAllowance(requesterId, "penpal_request"))) return "daily_limit";
 
   // A declined request can be sent again. A pending one is left as it is.
   const rows = (await sql`

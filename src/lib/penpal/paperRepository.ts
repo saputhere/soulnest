@@ -1,33 +1,41 @@
 import { getSql } from "@/lib/db";
+import { hasTier, tierForCents, type TierId } from "@/lib/membership/tiers";
 import { DEFAULT_PAPER_IDS, STATIONERY, STATIONERY_IDS, type Stationery } from "@/lib/penpal/slowMailRules";
 
-/** The value of users.patron_status for a current paying member. Check it with: SELECT DISTINCT patron_status FROM users; */
+/** The value of users.patron_status for a current paying member. Check with: SELECT DISTINCT patron_status FROM users; */
 const ACTIVE_MEMBER_STATUS = "active_patron";
 
 export interface Access {
   readonly isAdmin: boolean;
-  readonly isMember: boolean;
+  /** The member's tier. Signed-in members without an active membership are Free. */
+  readonly tier: TierId;
+  /** True when the tier unlocks the membership papers. */
+  readonly canUseMemberPapers: boolean;
 }
 
 /** Who the viewer is for premium access. Admins bypass every premium check. */
 export async function accessFor(userId: string): Promise<Access> {
   const sql = getSql();
   const rows = (await sql`
-    SELECT role, patron_status FROM users WHERE id = ${userId}::uuid
-  `) as { role: string | null; patron_status: string | null }[];
+    SELECT role, patron_status, entitled_cents FROM users WHERE id = ${userId}::uuid
+  `) as { role: string | null; patron_status: string | null; entitled_cents: number | null }[];
 
   const row = rows[0];
+  const isActive = row?.patron_status === ACTIVE_MEMBER_STATUS;
+  const tier = tierForCents(isActive ? (row?.entitled_cents ?? 0) : 0);
+
   return {
     isAdmin: row?.role === "admin",
-    isMember: row?.patron_status === ACTIVE_MEMBER_STATUS,
+    tier,
+    canUseMemberPapers: hasTier(tier, "heart"),
   };
 }
 
 /**
  * Every paper this member may use:
  * - Admins: all papers.
- * - Everyone: the free papers, and any paper they have unlocked through activity.
- * - Active members: the membership papers, for as long as the membership is active.
+ * - Everyone: the default papers, and any paper unlocked through activity.
+ * - Heart and Keepsake: the membership papers, for as long as the membership is active.
  * Membership is never stored, so a lapsed membership locks those papers again straight away.
  */
 export async function ownedPaperIds(userId: string): Promise<Stationery[]> {
@@ -40,7 +48,7 @@ export async function ownedPaperIds(userId: string): Promise<Stationery[]> {
   `) as { paper_id: string }[];
 
   const owned = new Set<string>([...DEFAULT_PAPER_IDS, ...rows.map((row) => row.paper_id)]);
-  if (access.isMember) {
+  if (access.canUseMemberPapers) {
     for (const id of STATIONERY_IDS) {
       if (STATIONERY[id].member) owned.add(id);
     }
