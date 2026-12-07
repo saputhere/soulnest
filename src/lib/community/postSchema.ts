@@ -1,8 +1,9 @@
 import { z } from "zod";
 import "@/lib/zodConfig";
+import { POST_KINDS } from "./postKinds";
 
-export const POST_KINDS = ["idea", "thought", "reflection"] as const;
-export type PostKind = (typeof POST_KINDS)[number];
+export { POST_KINDS } from "./postKinds";
+export type { PostKind } from "./postKinds";
 
 export const REPORT_REASONS = ["harmful", "harassment", "spam", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];

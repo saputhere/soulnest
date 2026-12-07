@@ -6,13 +6,8 @@ import { useState, type FormEvent } from "react";
 import { DrawingPad } from "@/components/draw/DrawingPad";
 import { ImagePicker } from "@/components/social/ImagePicker";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
-import { MAX_POST_LENGTH, POST_KINDS, type PostKind } from "@/lib/community/postSchema";
-
-const KIND_LABELS: Record<PostKind, string> = {
-  idea: "Idea",
-  thought: "Thought",
-  reflection: "Reflection",
-};
+import { POST_KINDS, POST_KIND_HINT, POST_KIND_LABEL, type PostKind } from "@/lib/community/postKinds";
+import { MAX_POST_LENGTH } from "@/lib/community/postSchema";
 
 type Visibility = "public" | "private";
 
@@ -32,16 +27,25 @@ interface NewPostFormProps {
 
 export function NewPostForm({ displayName }: NewPostFormProps) {
   const router = useRouter();
-  const [kind, setKind] = useState<PostKind>("thought");
-  const [visibility, setVisibility] = useState<Visibility>("public");
+  // Nothing is selected until the member chooses, so they always make a deliberate choice.
+  const [kind, setKind] = useState<PostKind | null>(null);
+  const [visibility, setVisibility] = useState<Visibility | null>(null);
   const [body, setBody] = useState("");
   const [image, setImage] = useState<string | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const hasContent = body.trim().length > 0 || image !== null;
+  const canShare = kind !== null && visibility !== null && hasContent && !isSubmitting;
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+    if (!kind || !visibility) {
+      setMessage({ tone: "error", text: "Choose a post type and who can see it first." });
+      return;
+    }
+
     setIsSubmitting(true);
     setMessage(null);
 
@@ -60,9 +64,14 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
 
       setBody("");
       setImage(null);
+      setKind(null);
+      setVisibility(null);
       setMessage({
         tone: "ok",
-        text: visibility === "private" ? "Shared privately with your followers." : "Shared. Thank you for opening your heart here.",
+        text:
+          visibility === "private"
+            ? "Shared privately with your followers."
+            : "Shared. Thank you for opening your heart here.",
       });
       router.refresh();
     } catch {
@@ -73,7 +82,7 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
   }
 
   const remaining = MAX_POST_LENGTH - body.length;
-  const current = VISIBILITY_OPTIONS.find((option) => option.value === visibility);
+  const currentVisibility = VISIBILITY_OPTIONS.find((option) => option.value === visibility);
 
   return (
     <>
@@ -88,25 +97,33 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
           <span className="text-xs text-white/40">{remaining} left</span>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Post type">
-          {POST_KINDS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setKind(option)}
-              aria-pressed={kind === option}
-              className={`h-9 rounded-full px-4 text-xs font-semibold transition ${
-                kind === option
-                  ? "bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] text-[#3b1f3a]"
-                  : "border border-white/20 text-white/75 hover:bg-white/10"
-              }`}
-            >
-              {KIND_LABELS[option]}
-            </button>
-          ))}
-        </div>
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/45">Post type</legend>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Post type">
+            {POST_KINDS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={kind === option}
+                onClick={() => setKind(option)}
+                className={`h-9 rounded-full px-4 text-xs font-semibold transition ${
+                  kind === option
+                    ? "bg-gradient-to-r from-[#ff9e8a] to-[#ffd29a] text-[#3b1f3a]"
+                    : "border border-white/20 text-white/75 hover:bg-white/10"
+                }`}
+              >
+                {POST_KIND_LABEL[option]}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-white/45">
+            {kind ? POST_KIND_HINT[kind] : "Choose a post type to continue."}
+          </p>
+        </fieldset>
 
-        <div className="space-y-2">
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/45">Who can see this</legend>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Who can see this">
             {VISIBILITY_OPTIONS.map(({ value, label, Icon }) => (
               <button
@@ -126,8 +143,10 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
               </button>
             ))}
           </div>
-          {current ? <p className="text-xs text-white/45">{current.hint}</p> : null}
-        </div>
+          <p className="text-xs text-white/45">
+            {currentVisibility ? currentVisibility.hint : "Choose who can see this post."}
+          </p>
+        </fieldset>
 
         <label className="block">
           <span className="sr-only">What&apos;s on your heart?</span>
@@ -152,10 +171,14 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <p role="status" aria-live="polite" className={`text-sm ${message?.tone === "error" ? "text-rose-300" : "text-white/70"}`}>
+          <p
+            role="status"
+            aria-live="polite"
+            className={`text-sm ${message?.tone === "error" ? "text-rose-300" : "text-white/70"}`}
+          >
             {message?.text}
           </p>
-          <button type="submit" disabled={isSubmitting || (body.trim().length === 0 && !image)} className={BTN_PRIMARY}>
+          <button type="submit" disabled={!canShare} className={BTN_PRIMARY}>
             {isSubmitting ? "Sharing..." : "Share"}
           </button>
         </div>

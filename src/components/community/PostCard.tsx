@@ -11,12 +11,8 @@ import type { Relations } from "@/lib/penpal/penPalContactsRepository";
 import { CommentSection, avatarGradient, commentInputId } from "./CommentSection";
 import { ReportButton } from "./ReportButton";
 import { BTN_SECONDARY } from "@/components/ui/buttonStyles";
+import { POST_KIND_LABEL } from "@/lib/community/postKinds";
 
-const KIND_LABEL: Record<FeedPost["kind"], string> = {
-  idea: "Idea",
-  thought: "Thought",
-  reflection: "Reflection",
-};
 
 const ACTION_BUTTON = `${BTN_SECONDARY} flex-1`;
 
@@ -137,7 +133,7 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
             {post.displayName}
           </Link>
           <p className="mt-1 text-[11px] text-white/45">
-            {KIND_LABEL[post.kind]} · {date}
+            {POST_KIND_LABEL[post.kind]} · {date}
           </p>
         </div>
 
