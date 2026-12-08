@@ -13,8 +13,43 @@ import { ReportButton } from "./ReportButton";
 import { BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import { POST_KIND_LABEL } from "@/lib/community/postKinds";
 
-
 const ACTION_BUTTON = `${BTN_SECONDARY} flex-1`;
+
+/** Posts longer than this (characters or lines) get a "Show more" toggle. */
+const MAX_CHARS = 280;
+const MAX_LINES = 6;
+
+interface ExpandableTextProps {
+  readonly text: string;
+}
+
+/** Long post text is clamped to a few lines with a Show more / Show less toggle. */
+function ExpandableText({ text }: ExpandableTextProps) {
+  const [expanded, setExpanded] = useState(false);
+  const isLong = text.length > MAX_CHARS || text.split("\n").length > MAX_LINES;
+
+  return (
+    <div className="mt-4">
+      <p
+        className={`whitespace-pre-line break-words text-sm leading-relaxed text-white/90 ${
+          isLong && !expanded ? "line-clamp-6" : ""
+        }`}
+      >
+        {text}
+      </p>
+      {isLong ? (
+        <button
+          type="button"
+          onClick={() => setExpanded((value) => !value)}
+          aria-expanded={expanded}
+          className="mt-1 text-xs font-semibold text-[#b5f5da] hover:underline"
+        >
+          {expanded ? "Show less" : "Show more"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 interface PostCardProps {
   readonly post: FeedPost;
@@ -30,6 +65,8 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
   const [copied, setCopied] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Comments stay collapsed on busy posts so the feed doesn't get very tall.
+  const [commentsOpen, setCommentsOpen] = useState(post.comments.length <= 1);
 
   useEffect(() => {
     setLiked(post.likedByMe);
@@ -55,7 +92,11 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
   const isOthersPost = post.canReport;
 
   function focusReplyBox(): void {
-    document.getElementById(commentInputId(post.id))?.focus();
+    setCommentsOpen(true);
+    // Wait a frame so the comment section is visible before focusing.
+    requestAnimationFrame(() => {
+      document.getElementById(commentInputId(post.id))?.focus();
+    });
   }
 
   async function handleLike(): Promise<void> {
@@ -116,7 +157,7 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
   if (isDeleting) return null;
 
   return (
-    <article className="flex h-full flex-col rounded-3xl border border-white/10 bg-[#2a2050]/70 p-5 shadow-xl backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-white/20 hover:shadow-2xl">
+    <article className="flex flex-col rounded-3xl border border-white/10 bg-[#2a2050]/70 p-4 shadow-xl backdrop-blur transition duration-300 sm:p-5 md:hover:-translate-y-1 md:hover:border-white/20 md:hover:shadow-2xl">
       <header className="flex items-start gap-3">
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-semibold text-[#2a1f4a] ${avatarGradient(post.displayName)}`}
@@ -187,7 +228,7 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
         </div>
       ) : null}
 
-      <p className="mt-4 whitespace-pre-line break-words text-sm leading-relaxed text-white/90">{post.body}</p>
+      <ExpandableText text={post.body} />
 
       {post.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -195,7 +236,7 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
           src={post.imageUrl}
           alt="Image shared by a member"
           loading="lazy"
-          className="mt-3 h-40 w-full rounded-2xl object-cover"
+          className="mt-3 h-40 w-full rounded-2xl object-cover sm:h-56"
         />
       ) : null}
 
@@ -206,8 +247,14 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
           </span>
           {likeCount}
         </span>
-        <button type="button" onClick={focusReplyBox} className="hover:underline">
+        <button
+          type="button"
+          onClick={() => setCommentsOpen((open) => !open)}
+          aria-expanded={commentsOpen}
+          className="hover:underline"
+        >
           {post.comments.length} {post.comments.length === 1 ? "message" : "messages"}
+          {post.comments.length > 0 ? (commentsOpen ? " · Hide" : " · View") : ""}
         </button>
       </div>
 
@@ -241,7 +288,8 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
         </p>
       ) : null}
 
-      <div className="mt-4">
+      {/* Kept mounted (just hidden) so the reply box can be focused from the Comment button. */}
+      <div className={commentsOpen ? "mt-4" : "hidden"}>
         <CommentSection postId={post.id} comments={post.comments} isSignedIn={isSignedIn} />
       </div>
     </article>
