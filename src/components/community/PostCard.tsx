@@ -231,13 +231,16 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
       <ExpandableText text={post.body} />
 
       {post.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={post.imageUrl}
-          alt="Image shared by a member"
-          loading="lazy"
-          className="mt-3 h-40 w-full rounded-2xl object-cover sm:h-56"
-        />
+        // Square (1:1) frame; object-contain shows the whole image without cropping.
+        <div className="mx-auto mt-3 aspect-square w-full max-w-[480px] overflow-hidden rounded-2xl bg-black/25">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={post.imageUrl}
+            alt="Image shared by a member"
+            loading="lazy"
+            className="h-full w-full object-contain"
+          />
+        </div>
       ) : null}
 
       <div className="mt-4 flex items-center justify-between text-xs text-white/55">
