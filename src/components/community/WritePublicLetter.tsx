@@ -4,17 +4,20 @@ import { PenLine } from "lucide-react";
 import { useState } from "react";
 import { LetterComposer } from "@/components/penpal/LetterComposer";
 import { BTN_PRIMARY } from "@/components/ui/buttonStyles";
+import type { Stationery } from "@/lib/penpal/slowMailRules";
 import type { Signature } from "@/lib/signature/signatureRules";
 
 const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-4 shadow-xl backdrop-blur sm:p-6";
 
 interface WritePublicLetterProps {
   readonly ownedStamps: readonly string[];
+  /** Every paper the viewer may use. Admins receive all papers. */
+  readonly ownedPapers: readonly Stationery[];
   readonly profileSignature: Signature | null;
 }
 
 /** Opens the letter studio for a public letter. The finished letter appears in the feed. */
-export function WritePublicLetter({ ownedStamps, profileSignature }: WritePublicLetterProps) {
+export function WritePublicLetter({ ownedStamps, ownedPapers, profileSignature }: WritePublicLetterProps) {
   const [writing, setWriting] = useState(false);
 
   if (!writing) {
@@ -42,6 +45,7 @@ export function WritePublicLetter({ ownedStamps, profileSignature }: WritePublic
           mode="public"
           blocked={false}
           ownedStamps={ownedStamps}
+          ownedPapers={ownedPapers}
           profileSignature={profileSignature}
           onDone={() => setWriting(false)}
           onCancel={() => setWriting(false)}

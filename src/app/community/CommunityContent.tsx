@@ -17,12 +17,14 @@ import { siteContent } from "@/content/siteContent";
 import { getMemberName, listVisiblePosts, type FeedPost } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
 import { getMembership } from "@/lib/members/membershipRepository";
+import { accessFor, ownedPaperIds } from "@/lib/penpal/paperRepository";
 import { listPublicLetters, type PublicLetter } from "@/lib/penpal/publicLetterRepository";
 import { getRelationsFor, listPenContacts, type Relations } from "@/lib/penpal/penPalContactsRepository";
 import { searchPeople } from "@/lib/social/directoryRepository";
 import { listFollowers, listFollowing } from "@/lib/social/circleRepository";
 import { getSocialSettings, listIncomingRequests } from "@/lib/social/socialRepository";
 import { getProfileSignature } from "@/lib/signature/signatureRepository";
+import { STAMPS } from "@/lib/stamps/stampCatalog";
 import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
 
 const NO_RELATIONS: Relations = { follow: "none", pen: "none" };
@@ -83,15 +85,21 @@ export async function CommunityContent() {
 
   await grantEarnedStamps(viewer.id);
 
-  const [followers, following, penContacts, publicLetters, ownedStamps, profileSignature] = await Promise.all([
-    listFollowers(viewer.id),
-    listFollowing(viewer.id),
-    listPenContacts(viewer.id),
-    listPublicLetters(viewer.id),
-    ownedStampIds(viewer.id),
-    getProfileSignature(viewer.id),
-  ]);
+  const access = await accessFor(viewer.id);
+  const [followers, following, penContacts, publicLetters, collectedStamps, papers, profileSignature] =
+    await Promise.all([
+      listFollowers(viewer.id),
+      listFollowing(viewer.id),
+      listPenContacts(viewer.id),
+      listPublicLetters(viewer.id),
+      ownedStampIds(viewer.id),
+      ownedPaperIds(viewer.id),
+      getProfileSignature(viewer.id),
+    ]);
   const penPals = penContacts.map((contact) => ({ id: contact.id, name: contact.name }));
+
+  // Admins can use every stamp. Everyone else sees only the stamps they have collected.
+  const stamps = access.isAdmin ? STAMPS.map((stamp) => stamp.id) : collectedStamps;
 
   const people = await searchPeople(viewer.id, "");
   const directoryRelations = await getRelationsFor(viewer.id, people.map((person) => person.id));
@@ -111,7 +119,7 @@ export async function CommunityContent() {
         {displayName ? (
           <>
             <NewPostForm displayName={displayName} />
-            <WritePublicLetter ownedStamps={ownedStamps} profileSignature={profileSignature} />
+            <WritePublicLetter ownedStamps={stamps} ownedPapers={papers} profileSignature={profileSignature} />
           </>
         ) : (
           <NameSetup />
@@ -144,7 +152,7 @@ export async function CommunityContent() {
         <MembersPanel count={people.length}>
           <MemberDirectory people={people} relations={directoryRelations} />
         </MembersPanel>
-        <StampAlbum owned={ownedStamps} />
+        <StampAlbum owned={stamps} />
       </aside>
 
       {/* Right: settings, circle. Below the left panels on phones. */}
