@@ -15,7 +15,7 @@ export default function ThreadPage({ params }: PageProps) {
       <div className="mx-auto max-w-2xl px-5 pb-16 pt-6 sm:pt-8">
         <nav aria-label="Conversation" className="flex items-center justify-between">
           <Link href="/community/messages" className={NAV_LINK}>
-            ← Messages
+            ‹ Messages
           </Link>
         </nav>
         <div className="mt-8">

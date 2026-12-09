@@ -11,7 +11,7 @@ import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { CirclePanel } from "@/components/social/CirclePanel";
 import { CommunitySettings } from "@/components/social/CommunitySettings";
 import { MemberDirectory } from "@/components/social/MemberDirectory";
-import { MembersPanel } from "@/components/social/MembersPanel";
+import { MembersDialog } from "@/components/social/MembersDialog";
 import { StampAlbum } from "@/components/stamps/StampAlbum";
 import { siteContent } from "@/content/siteContent";
 import { getMemberName, listVisiblePosts, type FeedPost } from "@/lib/community/communityRepository";
@@ -149,9 +149,7 @@ export async function CommunityContent() {
       {/* Left: membership, members, stamp album. Below the feed on phones. */}
       <aside className={`order-2 xl:order-1 ${SIDE}`}>
         {membership ? <MembershipCard membership={membership} /> : null}
-        <MembersPanel count={people.length}>
-          <MemberDirectory people={people} relations={directoryRelations} />
-        </MembersPanel>
+        <MembersDialog people={people} relations={directoryRelations} />
         <StampAlbum owned={stamps} />
       </aside>
 

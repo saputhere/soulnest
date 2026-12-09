@@ -15,7 +15,7 @@ export default function PersonPage({ params }: PageProps) {
       <div className="mx-auto max-w-3xl px-5 pb-16 pt-6 sm:pt-8">
         <nav aria-label="Profile" className="flex items-center justify-between">
           <Link href="/community" className={NAV_LINK}>
-            ← Community
+            ‹ Community
           </Link>
         </nav>
 

@@ -2,6 +2,7 @@
 
 import { Brush, Check, Eraser, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { setWorkBusy } from "@/components/live/LiveRefresh";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 
 const WIDTH = 720;
@@ -29,6 +30,12 @@ export function DrawingPad({ onDone, onClose }: DrawingPadProps) {
   const [erasing, setErasing] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [hasInk, setHasInk] = useState(false);
+
+  // Tell the page to hold its refresh while the pad is open, and resume when it closes.
+  useEffect(() => {
+    setWorkBusy(true);
+    return () => setWorkBusy(false);
+  }, []);
 
   useEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");

@@ -11,7 +11,7 @@ export default function MessagesPage() {
       <div className="mx-auto max-w-2xl px-5 pb-16 pt-6 sm:pt-8">
         <nav aria-label="Messages" className="flex items-center justify-between">
           <Link href="/community" className={NAV_LINK}>
-            ← Community
+            ‹ Community
           </Link>
         </nav>
         <h1 className="mt-10 font-serif text-4xl text-white">Messages</h1>

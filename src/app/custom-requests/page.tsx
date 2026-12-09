@@ -61,7 +61,7 @@ export default function CustomRequestsPage() {
 
       <main className="relative z-10 mx-auto max-w-3xl px-5 pb-20 pt-10 sm:pt-16">
         <Link href="/" className="text-xs text-white/55 underline-offset-4 hover:text-white hover:underline">
-          ← Back to SoulNest
+          ‹ Back to SoulNest
         </Link>
 
         <p className="mt-10 text-xs uppercase tracking-[0.3em] text-[#b5f5da]/80">SoulNest custom requests</p>

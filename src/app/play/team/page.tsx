@@ -14,7 +14,7 @@ export default function TeamPlayPage() {
       <div className="relative mx-auto max-w-5xl px-5 pb-16 pt-6 sm:pt-8">
         <nav aria-label="Team play" className="flex items-center justify-between">
           <Link href="/play" className={NAV_LINK}>
-            ← All games
+            ‹ All games
           </Link>
         </nav>
 

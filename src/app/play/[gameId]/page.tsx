@@ -18,7 +18,7 @@ export default function GamePage({ params, searchParams }: PageProps) {
       <div className="relative mx-auto max-w-2xl px-5 pb-16 pt-6 sm:pt-8">
         <nav aria-label="Game" className="flex items-center justify-between">
           <Link href="/play" className={NAV_LINK}>
-            ← All games
+            ‹ All games
           </Link>
         </nav>
 

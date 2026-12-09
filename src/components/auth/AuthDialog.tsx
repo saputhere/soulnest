@@ -235,7 +235,7 @@ export function AuthDialog({
           {view === "forgot" ? (
             <>
               <button type="button" onClick={openLogin} className="mb-4 text-xs text-white/55 hover:text-white">
-                ← Back to log in
+                ‹ Back to log in
               </button>
               <ForgotForm />
             </>

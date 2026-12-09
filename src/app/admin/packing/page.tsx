@@ -30,7 +30,7 @@ export default function PackingPage({ searchParams }: PageProps) {
       <div className="mx-auto max-w-4xl px-5 pb-16 pt-6 sm:pt-8">
         <nav className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link href="/admin" className="text-sm text-white/60 hover:text-white">
-            ← Back to deliveries
+            ‹ Back to deliveries
           </Link>
           <PrintButton />
         </nav>

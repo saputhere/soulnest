@@ -2,12 +2,14 @@
 
 import { Brush, Globe, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { DrawingPad } from "@/components/draw/DrawingPad";
 import { ImagePicker } from "@/components/social/ImagePicker";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import { POST_KINDS, POST_KIND_HINT, POST_KIND_LABEL, type PostKind } from "@/lib/community/postKinds";
 import { MAX_POST_LENGTH } from "@/lib/community/postSchema";
+import { setWorkBusy } from "@/components/live/LiveRefresh";
+
 
 type Visibility = "public" | "private";
 
@@ -42,6 +44,13 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
   const [drawing, setDrawing] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Hold the page refresh while there is unsent text or an image, so the post box is never reset.
+  const hasDraft = body.trim().length > 0 || image !== null;
+  useEffect(() => {
+    setWorkBusy(hasDraft);
+    return () => setWorkBusy(false);
+  }, [hasDraft]);
 
   const hasContent = body.trim().length > 0 || image !== null;
   const canShare = hasContent && !isSubmitting;
