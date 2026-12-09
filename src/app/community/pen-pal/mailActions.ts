@@ -192,6 +192,7 @@ export async function sendPublicLetterAction(input: LetterInput): Promise<MailRe
     imageData: checked.imageData,
     stationery: checked.stationery,
     stampId: checked.stamp,
+    signature: checked.signature,
   });
   if (!id) return fail("Choose your community name before sharing a letter.");
 

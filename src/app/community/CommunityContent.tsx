@@ -22,6 +22,7 @@ import { searchPeople } from "@/lib/social/directoryRepository";
 import { listFollowers, listFollowing } from "@/lib/social/circleRepository";
 import { getSocialSettings, listIncomingRequests } from "@/lib/social/socialRepository";
 import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
+import { getProfileSignature } from "@/lib/signature/signatureRepository";
 
 const NO_RELATIONS: Relations = { follow: "none", pen: "none" };
 
@@ -76,12 +77,13 @@ export async function CommunityContent() {
 
   await grantEarnedStamps(viewer.id);
 
-  const [followers, following, penContacts, publicLetters, ownedStamps] = await Promise.all([
+  const [followers, following, penContacts, publicLetters, ownedStamps, profileSignature] = await Promise.all([
     listFollowers(viewer.id),
     listFollowing(viewer.id),
     listPenContacts(viewer.id),
     listPublicLetters(viewer.id),
     ownedStampIds(viewer.id),
+    getProfileSignature(viewer.id),
   ]);
   const penPals = penContacts.map((contact) => ({ id: contact.id, name: contact.name }));
 
@@ -96,7 +98,9 @@ export async function CommunityContent() {
       <section className="order-1 mx-auto w-full min-w-0 max-w-[640px] space-y-5 xl:order-2">
         {displayName ? <NewPostForm displayName={displayName} /> : <NameSetup />}
 
-        {displayName ? <PublicLettersSection letters={publicLetters} ownedStamps={ownedStamps} /> : null}
+        {displayName ? (
+          <PublicLettersSection letters={publicLetters} ownedStamps={ownedStamps} profileSignature={profileSignature} />
+        ) : null}
 
         {posts.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center">

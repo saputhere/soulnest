@@ -540,7 +540,7 @@ export function LetterComposer({
       stationery,
       stamp: stampId,
       deliverAt,
-      signature: mode === "private" ? signature : null,
+      signature,
     };
 
     const send =
@@ -648,63 +648,67 @@ export function LetterComposer({
       </section>
     ) : null;
 
-  const signaturePanel =
-    mode === "private" ? (
-      <section className={PANEL} aria-labelledby="signature-heading">
-        <p id="signature-heading" className={LABEL}>
-          Signature
-        </p>
+    const signaturePanel = (
+    <section className={PANEL} aria-labelledby="signature-heading">
+      <p id="signature-heading" className={LABEL}>
+        Signature
+      </p>
 
-        <div className="mt-3 flex min-h-[72px] items-center justify-center overflow-hidden rounded-xl bg-[#fff8ef] px-4 py-3">
-          {signature ? (
-            <div className="flex h-12 w-full items-center justify-center" style={{ fontSize: "26px" }}>
-              <SignatureView signature={signature} ink="#3b1f3a" className="h-full max-w-full" />
-            </div>
-          ) : (
-            <p className="text-xs text-[#3b1f3a]/55">No signature on this letter.</p>
-          )}
-        </div>
+      <div className="mt-3 flex min-h-[72px] items-center justify-center overflow-hidden rounded-xl bg-[#fff8ef] px-4 py-3">
+        {signature ? (
+          <div className="flex h-12 w-full items-center justify-center" style={{ fontSize: "26px" }}>
+            <SignatureView signature={signature} ink="#3b1f3a" className="h-full max-w-full" />
+          </div>
+        ) : (
+          <p className="text-xs text-[#3b1f3a]/55">No signature on this letter.</p>
+        )}
+      </div>
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          {profileSignature && signature !== profileSignature ? (
-            <button type="button" onClick={() => setSignature(profileSignature)} disabled={locked} className={BTN_SECONDARY}>
-              Use my saved
-            </button>
-          ) : null}
-          <button type="button" onClick={() => setEditingSignature((value) => !value)} disabled={locked} className={BTN_SECONDARY}>
-            <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
-            Sign for this letter
+      <div className="mt-3 flex flex-wrap gap-2">
+        {profileSignature && signature !== profileSignature ? (
+          <button type="button" onClick={() => setSignature(profileSignature)} disabled={locked} className={BTN_SECONDARY}>
+            Use my saved
           </button>
-          {signature ? (
-            <button type="button" onClick={() => setSignature(null)} disabled={locked} className={BTN_SECONDARY}>
-              No signature
-            </button>
-          ) : null}
-        </div>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setEditingSignature((value) => !value)}
+          disabled={locked}
+          className={BTN_SECONDARY}
+        >
+          <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+          Sign for this letter
+        </button>
+        {signature ? (
+          <button type="button" onClick={() => setSignature(null)} disabled={locked} className={BTN_SECONDARY}>
+            No signature
+          </button>
+        ) : null}
+      </div>
 
-        <AnimatePresence initial={false}>
-          {editingSignature ? (
-            <motion.div
-              key="signature-editor"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.3 }}
-              className="mt-4 overflow-hidden"
-            >
-              <SignatureEditor
-                saveLabel="Use for this letter"
-                onSave={(next) => {
-                  setSignature(next);
-                  setEditingSignature(false);
-                }}
-                onCancel={() => setEditingSignature(false)}
-              />
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-      </section>
-    ) : null;
+      <AnimatePresence initial={false}>
+        {editingSignature ? (
+          <motion.div
+            key="signature-editor"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.3 }}
+            className="mt-4 overflow-hidden"
+          >
+            <SignatureEditor
+              saveLabel="Use for this letter"
+              onSave={(next) => {
+                setSignature(next);
+                setEditingSignature(false);
+              }}
+              onCancel={() => setEditingSignature(false)}
+            />
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </section>
+  );
 
   const stylePanel = (
     <section className={PANEL} aria-labelledby="style-heading">
@@ -1031,7 +1035,7 @@ export function LetterComposer({
             {shownClosing}
           </button>
 
-          {signature && mode === "private" ? (
+          {signature ? (
             <div
               className="absolute flex items-center justify-end"
               style={{ top: row(ROW.signatureTop), right: "8cqw", width: "34cqw", height: row(ROW.signatureRows), fontSize: "4.6cqw" }}
@@ -1172,6 +1176,7 @@ export function LetterComposer({
     return (
       <div className="space-y-5">
         {paperBlock}
+        {signaturePanel}
         {stylePanel}
       </div>
     );

@@ -1,15 +1,26 @@
 import { getSql } from "@/lib/db";
+import { signatureFromColumns, type Signature } from "@/lib/signature/signatureRules";
 import type { Stationery } from "./slowMailRules";
 
 export interface PublicLetter {
   readonly id: string;
-  readonly authorName: string;
   readonly mine: boolean;
+  readonly authorName: string;
+  readonly createdAt: string;
+  /** Stored markup, including the greeting and closing header. */
   readonly body: string;
   readonly imageData: string | null;
   readonly stationery: Stationery;
   readonly stampId: string;
-  readonly createdAt: string;
+  readonly signature: Signature | null;
+}
+
+export interface NewPublicLetter {
+  readonly body: string;
+  readonly imageData: string | null;
+  readonly stationery: Stationery;
+  readonly stampId: string;
+  readonly signature?: Signature | null;
 }
 
 interface PublicLetterRow {
@@ -21,54 +32,20 @@ interface PublicLetterRow {
   stationery: Stationery;
   stamp_id: string;
   created_at: string;
+  signature_kind: string | null;
+  signature_data: string | null;
+  signature_text: string | null;
 }
 
-/**
- * Public letters the viewer may read. A private author's letters show only to their accepted followers,
- * matching the rules for posts.
- */
-export async function listPublicLetters(viewerId: string, limit = 30): Promise<PublicLetter[]> {
+/** Saves a public letter for a member who has chosen a community name. Returns null otherwise. */
+export async function addPublicLetter(authorId: string, input: NewPublicLetter): Promise<string | null> {
   const sql = getSql();
   const rows = (await sql`
-    SELECT pl.id, pl.author_id,
-      COALESCE(u.display_name, 'Member') AS author_name,
-      pl.body, pl.image_data, pl.stationery, pl.stamp_id,
-      pl.created_at::text AS created_at
-    FROM public_letters pl
-    JOIN users u ON u.id = pl.author_id
-    WHERE u.is_private = false
-      OR pl.author_id = ${viewerId}::uuid
-      OR EXISTS (
-        SELECT 1 FROM follows f
-        WHERE f.follower_id = ${viewerId}::uuid
-          AND f.followee_id = pl.author_id
-          AND f.status = 'accepted'
-      )
-    ORDER BY pl.created_at DESC
-    LIMIT ${limit}::int
-  `) as PublicLetterRow[];
-
-  return rows.map((row) => ({
-    id: row.id,
-    authorName: row.author_name,
-    mine: row.author_id === viewerId,
-    body: row.body,
-    imageData: row.image_data,
-    stationery: row.stationery,
-    stampId: row.stamp_id,
-    createdAt: row.created_at,
-  }));
-}
-
-/** Writes a public letter using the member's saved name. Returns null if the member hasn't chosen one. */
-export async function addPublicLetter(
-  authorId: string,
-  input: { body: string; imageData: string | null; stationery: Stationery; stampId: string },
-): Promise<string | null> {
-  const sql = getSql();
-  const rows = (await sql`
-    INSERT INTO public_letters (author_id, body, image_data, stationery, stamp_id)
-    SELECT u.id, ${input.body}::text, ${input.imageData}::text, ${input.stationery}::text, ${input.stampId}::text
+    INSERT INTO public_letters (
+      author_id, body, image_data, stationery, stamp_id, signature_kind, signature_data, signature_text
+    )
+    SELECT u.id, ${input.body}::text, ${input.imageData}::text, ${input.stationery}::text, ${input.stampId}::text,
+      ${input.signature?.kind ?? null}::text, ${input.signature?.data ?? null}::text, ${input.signature?.text ?? null}::text
     FROM users u
     WHERE u.id = ${authorId}::uuid AND u.display_name IS NOT NULL
     RETURNING id
@@ -76,28 +53,53 @@ export async function addPublicLetter(
 
   return rows[0]?.id ?? null;
 }
+
+/** The latest public letters, newest first. Each one carries its signature. */
+export async function listPublicLetters(viewerId: string): Promise<PublicLetter[]> {
+  const sql = getSql();
+  const rows = (await sql`
+    SELECT
+      l.id,
+      l.author_id,
+      COALESCE(u.display_name, 'Member') AS author_name,
+      l.body,
+      l.image_data,
+      l.stationery,
+      l.stamp_id,
+      l.created_at::text,
+      l.signature_kind,
+      l.signature_data,
+      l.signature_text
+    FROM public_letters l
+    JOIN users u ON u.id = l.author_id
+    ORDER BY l.created_at DESC
+    LIMIT 50
+  `) as PublicLetterRow[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    mine: row.author_id === viewerId,
+    authorName: row.author_name,
+    createdAt: row.created_at,
+    body: row.body,
+    imageData: row.image_data,
+    stationery: row.stationery,
+    stampId: row.stamp_id,
+    signature: signatureFromColumns(row.signature_kind, row.signature_data, row.signature_text),
+  }));
+}
+
 /**
- * Records that a member opened a public letter. Only letters the reader is allowed to see can be recorded,
- * using the same privacy rule as the feed.
+ * Records that a member read someone else's public letter. Returns true only the first time,
+ * so the Wanderer stamp counts each letter once.
  */
-export async function markPublicLetterRead(readerId: string, letterId: string): Promise<boolean> {
+export async function markPublicLetterRead(userId: string, letterId: string): Promise<boolean> {
   const sql = getSql();
   const rows = (await sql`
     INSERT INTO public_letter_reads (user_id, letter_id)
-    SELECT ${readerId}::uuid, pl.id
-    FROM public_letters pl
-    JOIN users u ON u.id = pl.author_id
-    WHERE pl.id = ${letterId}::uuid
-      AND pl.author_id <> ${readerId}::uuid
-      AND (
-        u.is_private = false
-        OR EXISTS (
-          SELECT 1 FROM follows f
-          WHERE f.follower_id = ${readerId}::uuid
-            AND f.followee_id = pl.author_id
-            AND f.status = 'accepted'
-        )
-      )
+    SELECT ${userId}::uuid, l.id
+    FROM public_letters l
+    WHERE l.id = ${letterId}::uuid AND l.author_id <> ${userId}::uuid
     ON CONFLICT (user_id, letter_id) DO NOTHING
     RETURNING letter_id
   `) as { letter_id: string }[];
