@@ -5,7 +5,8 @@ import { GuestPreview } from "@/components/community/GuestPreview";
 import { NameSetup } from "@/components/community/NameSetup";
 import { NewPostForm } from "@/components/community/NewPostForm";
 import { PostCard } from "@/components/community/PostCard";
-import { PublicLettersSection } from "@/components/community/PublicLettersSection";
+import { PublicLetterPost } from "@/components/community/PublicLetterPost";
+import { WritePublicLetter } from "@/components/community/WritePublicLetter";
 import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { CirclePanel } from "@/components/social/CirclePanel";
 import { CommunitySettings } from "@/components/social/CommunitySettings";
@@ -13,18 +14,23 @@ import { MemberDirectory } from "@/components/social/MemberDirectory";
 import { MembersPanel } from "@/components/social/MembersPanel";
 import { StampAlbum } from "@/components/stamps/StampAlbum";
 import { siteContent } from "@/content/siteContent";
-import { getMemberName, listVisiblePosts } from "@/lib/community/communityRepository";
+import { getMemberName, listVisiblePosts, type FeedPost } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
 import { getMembership } from "@/lib/members/membershipRepository";
-import { listPublicLetters } from "@/lib/penpal/publicLetterRepository";
+import { listPublicLetters, type PublicLetter } from "@/lib/penpal/publicLetterRepository";
 import { getRelationsFor, listPenContacts, type Relations } from "@/lib/penpal/penPalContactsRepository";
 import { searchPeople } from "@/lib/social/directoryRepository";
 import { listFollowers, listFollowing } from "@/lib/social/circleRepository";
 import { getSocialSettings, listIncomingRequests } from "@/lib/social/socialRepository";
-import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
 import { getProfileSignature } from "@/lib/signature/signatureRepository";
+import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
 
 const NO_RELATIONS: Relations = { follow: "none", pen: "none" };
+
+/** One item in the feed: either a normal post or a public letter. */
+type FeedItem =
+  | { readonly kind: "post"; readonly at: number; readonly post: FeedPost }
+  | { readonly kind: "letter"; readonly at: number; readonly letter: PublicLetter };
 
 /**
  * Phones and tablets: one column, with the feed first and the side panels below it.
@@ -90,27 +96,45 @@ export async function CommunityContent() {
   const people = await searchPeople(viewer.id, "");
   const directoryRelations = await getRelationsFor(viewer.id, people.map((person) => person.id));
 
+  // Posts and public letters share one feed, newest first.
+  const feed: FeedItem[] = [
+    ...posts.map((post): FeedItem => ({ kind: "post", at: Date.parse(post.createdAt), post })),
+    ...publicLetters.map((letter): FeedItem => ({ kind: "letter", at: Date.parse(letter.createdAt), letter })),
+  ].sort((a, b) => b.at - a.at);
+
   return (
     <div className={LAYOUT}>
       <LiveRefresh />
 
-      {/* Centre: posting, public letters, feed. First on phones. */}
+      {/* Centre: posting, writing, and the feed. First on phones. */}
       <section className="order-1 mx-auto w-full min-w-0 max-w-[640px] space-y-5 xl:order-2">
-        {displayName ? <NewPostForm displayName={displayName} /> : <NameSetup />}
-
         {displayName ? (
-          <PublicLettersSection letters={publicLetters} ownedStamps={ownedStamps} profileSignature={profileSignature} />
-        ) : null}
+          <>
+            <NewPostForm displayName={displayName} />
+            <WritePublicLetter ownedStamps={ownedStamps} profileSignature={profileSignature} />
+          </>
+        ) : (
+          <NameSetup />
+        )}
 
-        {posts.length === 0 ? (
+        {feed.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center">
             <p className="font-serif text-xl text-white/80">The space is quiet for now.</p>
             <p className="mt-1 text-sm text-white/50">Be the first to share an idea or a thought.</p>
           </div>
         ) : (
-          posts.map((post) => (
-            <PostCard key={post.id} post={post} isSignedIn relations={relations.get(post.authorId) ?? NO_RELATIONS} />
-          ))
+          feed.map((item) =>
+            item.kind === "post" ? (
+              <PostCard
+                key={`post-${item.post.id}`}
+                post={item.post}
+                isSignedIn
+                relations={relations.get(item.post.authorId) ?? NO_RELATIONS}
+              />
+            ) : (
+              <PublicLetterPost key={`letter-${item.letter.id}`} letter={item.letter} />
+            ),
+          )
         )}
       </section>
 
