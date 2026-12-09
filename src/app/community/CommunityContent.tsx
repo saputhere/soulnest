@@ -26,23 +26,11 @@ import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
 const NO_RELATIONS: Relations = { follow: "none", pen: "none" };
 
 /**
- * Layout notes
- * - Mobile / tablet: a single column. The feed comes first, then the left and right sidebars.
- *   Nothing is sticky here, so sidebars can never float over posts.
- * - xl and up: three columns. Sidebars become sticky, capped to the viewport height and scrollable
- *   inside themselves, so a tall sidebar can never spill over the feed.
- *
- * Left: membership, members, and stamp album.
- * Centre: posting, public letters, and the feed.
- * Right: settings, circle, and pen pals.
+ * Phones and tablets: one column, with the feed first and the side panels below it.
+ * Wide screens: left panels, the feed in the middle, and right panels, side by side.
  */
-const GRID =
-  "mt-6 grid grid-cols-1 gap-6 sm:mt-8 xl:grid-cols-[300px_minmax(0,640px)_280px] xl:items-start xl:justify-center";
-
-const SIDEBAR =
-  "min-w-0 space-y-5 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto xl:pr-1 xl:[scrollbar-width:thin]";
-
-const FEED = "mx-auto w-full min-w-0 max-w-[640px] space-y-5";
+const LAYOUT = "mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[300px_minmax(0,640px)_280px] xl:items-start xl:justify-center";
+const SIDE = "relative isolate z-0 min-w-0 space-y-5 xl:sticky xl:top-6";
 
 export async function CommunityContent() {
   await connection();
@@ -51,9 +39,13 @@ export async function CommunityContent() {
 
   if (!viewer) {
     return (
-      <div className={GRID}>
-        <aside className={`order-2 xl:order-1 ${SIDEBAR}`}>
-          <div className="rounded-3xl border border-white/10 bg-[#241a40]/80 p-5 shadow-xl backdrop-blur sm:p-6">
+      <div className={LAYOUT}>
+        <section className="order-1 mx-auto w-full min-w-0 max-w-[640px]">
+          <GuestPreview />
+        </section>
+
+        <aside className={`order-2 ${SIDE}`}>
+          <div className="rounded-3xl border border-white/10 bg-[#241a40]/80 p-6 shadow-xl backdrop-blur">
             <p className="font-serif text-xl text-white">Come share a little of your heart.</p>
             <p className="mt-2 text-sm leading-relaxed text-white/65">
               Sign in with Patreon or create a SoulNest account to post, follow, and connect.
@@ -71,10 +63,6 @@ export async function CommunityContent() {
             </div>
           </div>
         </aside>
-
-        <section className={`order-1 xl:order-2 ${FEED}`}>
-          <GuestPreview />
-        </section>
       </div>
     );
   }
@@ -101,17 +89,17 @@ export async function CommunityContent() {
   const directoryRelations = await getRelationsFor(viewer.id, people.map((person) => person.id));
 
   return (
-    <div className={GRID}>
+    <div className={LAYOUT}>
       <LiveRefresh />
 
-      {/* Centre: posting, public letters, feed. First on mobile. */}
-      <section className={`order-1 xl:order-2 ${FEED}`}>
+      {/* Centre: posting, public letters, feed. First on phones. */}
+      <section className="order-1 mx-auto w-full min-w-0 max-w-[640px] space-y-5 xl:order-2">
         {displayName ? <NewPostForm displayName={displayName} /> : <NameSetup />}
 
         {displayName ? <PublicLettersSection letters={publicLetters} ownedStamps={ownedStamps} /> : null}
 
         {posts.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-white/15 p-8 text-center sm:p-10">
+          <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center">
             <p className="font-serif text-xl text-white/80">The space is quiet for now.</p>
             <p className="mt-1 text-sm text-white/50">Be the first to share an idea or a thought.</p>
           </div>
@@ -122,19 +110,19 @@ export async function CommunityContent() {
         )}
       </section>
 
-      {/* Right: settings, circle, pen pals. Second on mobile. */}
-      <aside className={`order-2 xl:order-3 ${SIDEBAR}`}>
-        <CommunitySettings settings={settings} requests={requests} />
-        <CirclePanel followers={followers} following={following} penPals={penPals} />
-      </aside>
-
-      {/* Left: membership, members, stamp album. Last on mobile. */}
-      <aside className={`order-3 xl:order-1 ${SIDEBAR}`}>
+      {/* Left: membership, members, stamp album. Below the feed on phones. */}
+      <aside className={`order-2 xl:order-1 ${SIDE}`}>
         {membership ? <MembershipCard membership={membership} /> : null}
         <MembersPanel count={people.length}>
           <MemberDirectory people={people} relations={directoryRelations} />
         </MembersPanel>
         <StampAlbum owned={ownedStamps} />
+      </aside>
+
+      {/* Right: settings, circle. Below the left panels on phones. */}
+      <aside className={`order-3 xl:order-3 ${SIDE}`}>
+        <CommunitySettings settings={settings} requests={requests} />
+        <CirclePanel followers={followers} following={following} penPals={penPals} />
       </aside>
     </div>
   );
