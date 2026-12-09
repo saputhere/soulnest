@@ -7,8 +7,10 @@ import { SiteGuard } from "@/components/security/SiteGuard";
 import { siteContent } from "@/content/siteContent";
 
 const SITE_URL = "https://soulnestlife.vercel.app";
+const BRAND = siteContent.brand.name;
+const TITLE = `${BRAND} | Slow letters and handmade keepsakes`;
 const SITE_DESCRIPTION =
-  "Handmade monthly boxes from Sri Lanka, slow letters to pen pals, printed cards and posted keepsakes. A warm membership from $19 USD a month.";
+  "Write slow letters to pen pals on paper you choose, and receive handmade keepsakes packed by hand in Sri Lanka. A place where love never stops arriving.";
 
 const cormorant = Cormorant_Garamond({
   variable: "--font-cormorant",
@@ -24,39 +26,40 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  // The browser tab shows this. Pages with their own title appear as "Their title | SoulNest".
   title: {
-    default: "SoulNest | Handmade boxes, pen pal letters and printing from Sri Lanka",
-    template: `%s | ${siteContent.brand.name}`,
+    default: TITLE,
+    template: `%s | ${BRAND}`,
   },
   description: SITE_DESCRIPTION,
-  applicationName: siteContent.brand.name,
+  applicationName: BRAND,
   keywords: [
     "SoulNest",
-    "handmade box subscription Sri Lanka",
     "pen pal letters",
     "slow letters",
-    "printed cards Sri Lanka",
+    "handmade keepsakes Sri Lanka",
     "handmade stationery",
     "letters to a pen pal",
-    "monthly keepsake box",
+    "printed cards Sri Lanka",
+    "bookmarks and postcards",
   ],
-  authors: [{ name: siteContent.brand.name }],
-  creator: siteContent.brand.name,
-  publisher: siteContent.brand.name,
+  authors: [{ name: BRAND }],
+  creator: BRAND,
+  publisher: BRAND,
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "SoulNest | A place where love never stops arriving",
+    title: TITLE,
     description: SITE_DESCRIPTION,
     type: "website",
     url: SITE_URL,
-    siteName: siteContent.brand.name,
+    siteName: BRAND,
     locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
-    title: "SoulNest | A place where love never stops arriving",
+    title: TITLE,
     description: SITE_DESCRIPTION,
   },
   robots: {
@@ -70,6 +73,7 @@ export const metadata: Metadata = {
     },
   },
   verification: {
+    // Keep your real value from Search Console here.
     google: "PASTE_THE_CONTENT_VALUE_HERE",
   },
 };
@@ -81,14 +85,14 @@ export const viewport: Viewport = {
   ],
 };
 
-/** Structured data: tells Google what SoulNest is, what it offers, and where to find it. */
+/** Structured data: tells Google what SoulNest is and what it offers. */
 const structuredData = {
   "@context": "https://schema.org",
   "@graph": [
     {
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
-      name: siteContent.brand.name,
+      name: BRAND,
       url: SITE_URL,
       description: SITE_DESCRIPTION,
       areaServed: ["LK", "Worldwide"],
@@ -97,9 +101,16 @@ const structuredData = {
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,
       url: SITE_URL,
-      name: siteContent.brand.name,
+      name: BRAND,
       description: SITE_DESCRIPTION,
       publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+    {
+      "@type": "Service",
+      name: "SoulNest pen pal letters",
+      provider: { "@id": `${SITE_URL}/#organization` },
+      description:
+        "Write slow letters to pen pals on paper you choose, with stamps, handwriting, and an arrival time based on distance.",
     },
     {
       "@type": "Service",
@@ -112,13 +123,6 @@ const structuredData = {
         priceCurrency: "USD",
         billingIncrement: "P1M",
       },
-    },
-    {
-      "@type": "Service",
-      name: "SoulNest pen pal letters",
-      provider: { "@id": `${SITE_URL}/#organization` },
-      description:
-        "Write slow letters to pen pals on paper you choose, with stamps, handwriting, and an arrival time based on distance.",
     },
   ],
 };
