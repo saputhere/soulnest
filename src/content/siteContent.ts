@@ -35,7 +35,7 @@ export const siteContent = {
     badge: "Join our caring community",
     headline: "A Place Where Love Never Stops Arriving.",
         subheadline:
-      "Someone you love is thinking of you right now. SoulNest makes sure those feelings never fade. letters that arrive when you need them, handmade prints and keepsakes, and small surprises that remind you you're held.",
+      "SoulNest is a slow pen pal community from Sri Lanka. Write letters on paper you choose, send them to a pen pal you have chosen, and wait for a reply that is worth the wait. Each membership also brings handmade keepsakes to your door, including bookmarks, postcards, Lomo cards, and printed prints, packed by hand.",
     primaryCta: "Subscribe on Patreon",
     secondaryCta: "Explore SoulNest",
   },

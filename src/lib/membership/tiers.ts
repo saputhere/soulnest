@@ -21,12 +21,10 @@ export const TIERS: readonly Tier[] = [
     minCents: 0,
     summary: "Create an account and start writing, playing, and connecting.",
     includes: [
-      "Community and play area",
-      "Public letters",
+      "Pen pal letters, with 3 letters a day",
+      "3 pen pal requests and 3 follows a day",
+      "Community, play area, and public letters",
       "Default papers and stamps",
-      "Up to 3 pen pal letters a day",
-      "Up to 3 pen pal requests a day",
-      "Up to 3 follows a day",
     ],
   },
   {
@@ -36,7 +34,8 @@ export const TIERS: readonly Tier[] = [
     minCents: 600,
     summary: "Digital membership for writing, community, and play.",
     includes: [
-      "Everything in Free, with no daily limits",
+      "Pen pal letters with no daily limits",
+      "Community, play area, and public letters",
       "Papers and stamps unlocked through activity",
       "A bookmark set each quarter",
     ],
@@ -49,7 +48,9 @@ export const TIERS: readonly Tier[] = [
     summary: "Everything in Seed, plus the monthly handmade box.",
     includes: [
       "Everything in Seed",
+      "A welcome kit in your first box",
       "Monthly handmade box with a Lomo card set, a bookmark, and a greeting or birthday card",
+      "Membership papers: dashed, dotted, double rule, graph, and kraft",
     ],
   },
   {
@@ -60,6 +61,7 @@ export const TIERS: readonly Tier[] = [
     summary: "The fullest membership, with a larger box and extra keepsakes.",
     includes: [
       "Everything in Heart",
+      "A welcome kit in your first box",
       "A larger monthly box",
       "A Polaroid-style print pack each month",
       "One customised postcard each quarter",

@@ -36,6 +36,26 @@ interface DeliveryRow {
   ship_to: ShipTo;
 }
 
+/** A Heart or Keepsake member who has not yet received their welcome kit. */
+export interface WelcomeKitMember {
+  readonly id: string;
+  readonly name: string;
+  /** Null when the member has not added a shipping address yet. */
+  readonly ship: ShipTo | null;
+}
+
+interface WelcomeKitRow {
+  id: string;
+  name: string;
+  ship_full_name: string | null;
+  phone: string | null;
+  line1: string | null;
+  line2: string | null;
+  city: string | null;
+  postal_code: string | null;
+  country: string | null;
+}
+
 /** Deliveries matching the filters, earliest post-on date first. Capped to keep pages responsive. */
 export async function listAdminDeliveries(filters: DeliveryFilters): Promise<AdminDelivery[]> {
   const sql = getSql();
@@ -79,6 +99,62 @@ export async function setDeliveryStatus(deliveryId: string, status: DeliveryStat
     UPDATE scheduled_deliveries
     SET status = ${status}::text, updated_at = now()
     WHERE id = ${deliveryId}::uuid
+    RETURNING id
+  `) as { id: string }[];
+
+  return rows.length > 0;
+}
+
+/**
+ * Active members at or above the given pledge amount who have not had their welcome kit yet.
+ * Used for Heart and Keepsake, so pass the Heart minimum in cents.
+ */
+export async function listWelcomeKitMembers(minCents: number): Promise<WelcomeKitMember[]> {
+  const sql = getSql();
+  const rows = (await sql`
+    SELECT
+      u.id,
+      COALESCE(u.display_name, u.full_name, 'Member') AS name,
+      a.full_name AS ship_full_name,
+      a.phone,
+      a.line1,
+      a.line2,
+      a.city,
+      a.postal_code,
+      a.country
+    FROM users u
+    LEFT JOIN member_addresses a ON a.user_id = u.id
+    WHERE u.patron_status = 'active_patron'
+      AND COALESCE(u.entitled_cents, 0) >= ${minCents}::int
+      AND u.welcome_kit_sent_at IS NULL
+    ORDER BY name ASC
+    LIMIT 200
+  `) as WelcomeKitRow[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    ship: row.ship_full_name
+      ? {
+          fullName: row.ship_full_name,
+          phone: row.phone ?? "",
+          line1: row.line1 ?? "",
+          line2: row.line2 ?? "",
+          city: row.city ?? "",
+          postalCode: row.postal_code ?? "",
+          country: row.country ?? "",
+        }
+      : null,
+  }));
+}
+
+/** Records that a member's welcome kit has been packed. Only the first call changes anything. */
+export async function markWelcomeKitPacked(userId: string): Promise<boolean> {
+  const sql = getSql();
+  const rows = (await sql`
+    UPDATE users
+    SET welcome_kit_sent_at = now()
+    WHERE id = ${userId}::uuid AND welcome_kit_sent_at IS NULL
     RETURNING id
   `) as { id: string }[];
 
