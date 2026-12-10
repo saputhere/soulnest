@@ -108,6 +108,12 @@ async function prepareImage(file: File, allowed: readonly string[], maxSide: num
   return resizeRaster(file, maxSide);
 }
 
+/** A readable name from a file name: "rose_pink-01.png" becomes "rose pink 01". */
+function nameFromFile(file: File, fallback: string): string {
+  const stem = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  return (stem || fallback).slice(0, 40);
+}
+
 function Section({ title, hint, children }: { readonly title: string; readonly hint: string; readonly children: ReactNode }) {
   return (
     <section className="rounded-3xl border border-white/10 bg-[#241a40]/80 p-6 shadow-xl backdrop-blur">
@@ -125,12 +131,15 @@ interface UploaderProps {
   readonly buttonLabel: string;
   readonly accept: readonly string[];
   readonly maxSide: number;
+  readonly fallbackName: string;
   readonly upload: (formData: FormData) => Promise<AdminResult>;
 }
 
-function Uploader({ title, hint, fileLabel, buttonLabel, accept, maxSide, upload }: UploaderProps) {
+/** Uploads one file or many. Files are saved one at a time, so one bad file never stops the others. */
+function Uploader({ title, hint, fileLabel, buttonLabel, accept, maxSide, fallbackName, upload }: UploaderProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState<AdminResult | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -138,26 +147,55 @@ function Uploader({ title, hint, fileLabel, buttonLabel, accept, maxSide, upload
     const form = formRef.current;
     if (!form) return;
 
-    const label = (form.elements.namedItem("label") as HTMLInputElement).value.trim();
-    const file = (form.elements.namedItem("file") as HTMLInputElement).files?.[0];
-    if (!label || !file) {
-      setMessage({ status: "error", message: "Add a name and choose a file." });
+    const prefix = (form.elements.namedItem("label") as HTMLInputElement).value.trim();
+    const files = Array.from((form.elements.namedItem("files") as HTMLInputElement).files ?? []);
+    if (files.length === 0) {
+      setMessage({ status: "error", message: "Choose at least one file." });
       return;
     }
 
     start(async () => {
       setMessage(null);
-      try {
-        const imageData = await prepareImage(file, accept, maxSide);
-        const formData = new FormData();
-        formData.set("label", label);
-        formData.set("imageData", imageData);
+      const failures: string[] = [];
+      let added = 0;
 
-        const result = await upload(formData);
-        setMessage(result);
-        if (result.status === "ok") form.reset();
-      } catch (error) {
-        setMessage({ status: "error", message: error instanceof Error ? error.message : "Upload failed." });
+      for (let index = 0; index < files.length; index += 1) {
+        const file = files[index];
+        setProgress(`Uploading ${index + 1} of ${files.length}...`);
+
+        try {
+          const imageData = await prepareImage(file, accept, maxSide);
+          const label = prefix
+            ? `${prefix} ${files.length > 1 ? index + 1 : ""}`.trim().slice(0, 40)
+            : nameFromFile(file, fallbackName);
+
+          const formData = new FormData();
+          formData.set("label", label);
+          formData.set("imageData", imageData);
+
+          const result = await upload(formData);
+          if (result.status === "ok") {
+            added += 1;
+          } else {
+            failures.push(`${file.name}: ${result.message}`);
+          }
+        } catch (error) {
+          failures.push(`${file.name}: ${error instanceof Error ? error.message : "Upload failed."}`);
+        }
+      }
+
+      setProgress(null);
+      if (failures.length === 0) {
+        setMessage({
+          status: "ok",
+          message: files.length === 1 ? "Added." : `Added ${added} of ${files.length}.`,
+        });
+        form.reset();
+      } else {
+        setMessage({
+          status: "error",
+          message: `Added ${added} of ${files.length}. Not added: ${failures.join(" | ")}`,
+        });
       }
     });
   }
@@ -171,14 +209,15 @@ function Uploader({ title, hint, fileLabel, buttonLabel, accept, maxSide, upload
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs text-white/60">
-          Name
-          <input name="label" maxLength={40} required className={INPUT} />
+          Name prefix (optional)
+          <input name="label" maxLength={30} placeholder="Leave empty to use file names" className={INPUT} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-white/60">
           {fileLabel}
           <input
-            name="file"
+            name="files"
             type="file"
+            multiple
             accept={accept.join(",")}
             required
             className="text-xs text-white/70 file:mr-3 file:rounded-full file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-white"
@@ -188,10 +227,10 @@ function Uploader({ title, hint, fileLabel, buttonLabel, accept, maxSide, upload
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="submit" disabled={pending} className={BUTTON}>
-          {pending ? "Uploading..." : buttonLabel}
+          {pending ? (progress ?? "Uploading...") : buttonLabel}
         </button>
         {message ? (
-          <p role="status" className={`text-xs ${message.status === "ok" ? "text-[#b5f5da]" : "text-rose-300"}`}>
+          <p role="status" className={`max-w-xl text-xs ${message.status === "ok" ? "text-[#b5f5da]" : "text-rose-300"}`}>
             {message.message}
           </p>
         ) : null}
@@ -375,15 +414,16 @@ export function AccessPanel({ avatars, customStamps, papers, stamps, avatarRules
     <div className="space-y-8">
       <Section
         title="Profile picture library"
-        hint="Members pick these from the Choose avatar pop-up. Set which tiers can use each picture in the grid below."
+        hint="Members pick these from the Choose avatar pop-up. Select several files at once, then set which tiers can use each picture in the grid below."
       >
         <Uploader
-          title="Add a picture"
-          hint="PNG or JPEG. Resized to 256 pixels automatically."
-          fileLabel="Picture (PNG or JPEG)"
+          title="Add pictures"
+          hint="PNG or JPEG. Resized to 256 pixels automatically. Hold Ctrl or Shift to select several files."
+          fileLabel="Pictures (PNG or JPEG)"
           buttonLabel="Add to library"
           accept={["image/png", "image/jpeg"]}
           maxSide={256}
+          fallbackName="Picture"
           upload={uploadAvatarAction}
         />
         <AvatarManager avatars={avatars} />
@@ -394,12 +434,13 @@ export function AccessPanel({ avatars, customStamps, papers, stamps, avatarRules
         hint="Upload PNG or SVG stamps only. SVG files containing scripts or links to other content are refused."
       >
         <Uploader
-          title="Add a stamp"
-          hint="PNG is resized to 240 pixels. SVG is saved as it is."
-          fileLabel="Stamp (PNG or SVG)"
-          buttonLabel="Add stamp"
+          title="Add stamps"
+          hint="PNG is resized to 240 pixels. SVG is saved as it is. Select several files at once."
+          fileLabel="Stamps (PNG or SVG)"
+          buttonLabel="Add stamps"
           accept={["image/png", "image/svg+xml"]}
           maxSide={240}
+          fallbackName="Stamp"
           upload={uploadStampAction}
         />
         <StampManager stamps={customStamps} />
