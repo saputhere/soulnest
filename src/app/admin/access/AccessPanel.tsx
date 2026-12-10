@@ -9,7 +9,7 @@ import {
   uploadAvatarAction,
   uploadStampAction,
 } from "@/app/admin/access/actions";
-import type { AccessRule, AdminResult } from "@/lib/access/accessRules";
+import type { AdminResult } from "@/lib/access/accessRules";
 
 export interface AvatarItem {
   readonly id: string;
@@ -28,7 +28,9 @@ export interface RuleItem {
   readonly key: string;
   readonly label: string;
   readonly note: string;
-  readonly rule: AccessRule | null;
+  readonly rule: string | null;
+  /** A small preview image, shown beside the label. */
+  readonly thumb?: string;
 }
 
 interface AccessPanelProps {
@@ -36,6 +38,7 @@ interface AccessPanelProps {
   readonly customStamps: readonly StampAdminItem[];
   readonly papers: readonly RuleItem[];
   readonly stamps: readonly RuleItem[];
+  readonly avatarRules: readonly RuleItem[];
 }
 
 const INPUT =
@@ -45,21 +48,33 @@ const BUTTON =
 const SMALL_BUTTON =
   "rounded-full border border-white/20 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10 disabled:opacity-40";
 
-const RULE_OPTIONS = [
-  { value: "default", label: "Default (built-in rule)" },
-  { value: "free", label: "Everyone (Free and up)" },
-  { value: "seed", label: "Seed and up" },
-  { value: "heart", label: "Heart and up" },
-  { value: "keepsake", label: "Keepsake and up" },
+/** Columns of the permissions grid. "Default" keeps the built-in rule for that item. */
+const COLUMNS = [
+  { value: "default", label: "Default" },
+  { value: "free", label: "Everyone" },
+  { value: "seed", label: "Seed+" },
+  { value: "heart", label: "Heart+" },
+  { value: "keepsake", label: "Keepsake+" },
   { value: "admin", label: "Admins only" },
 ] as const;
 
-/** Reads a chosen PNG or JPEG, shrinks it, and returns it as a base64 data URL. */
-async function fileToDataUrl(file: File, maxSide: number): Promise<string> {
-  if (file.type !== "image/png" && file.type !== "image/jpeg") {
-    throw new Error("Upload a PNG or JPEG picture.");
-  }
+const TYPE_NAMES: Record<string, string> = {
+  "image/png": "PNG",
+  "image/jpeg": "JPEG",
+  "image/svg+xml": "SVG",
+};
 
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("That file couldn't be read."));
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Shrinks a PNG or JPEG onto a canvas and returns it as a base64 data URL. */
+async function resizeRaster(file: File, maxSide: number): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -84,6 +99,15 @@ async function fileToDataUrl(file: File, maxSide: number): Promise<string> {
   }
 }
 
+/** Checks the file type, then returns it as a data URL. SVG is kept as it is, and rasters are resized. */
+async function prepareImage(file: File, allowed: readonly string[], maxSide: number): Promise<string> {
+  if (!allowed.includes(file.type)) {
+    throw new Error(`Choose a ${allowed.map((type) => TYPE_NAMES[type] ?? type).join(" or ")} file.`);
+  }
+  if (file.type === "image/svg+xml") return readAsDataUrl(file);
+  return resizeRaster(file, maxSide);
+}
+
 function Section({ title, hint, children }: { readonly title: string; readonly hint: string; readonly children: ReactNode }) {
   return (
     <section className="rounded-3xl border border-white/10 bg-[#241a40]/80 p-6 shadow-xl backdrop-blur">
@@ -97,12 +121,14 @@ function Section({ title, hint, children }: { readonly title: string; readonly h
 interface UploaderProps {
   readonly title: string;
   readonly hint: string;
+  readonly fileLabel: string;
   readonly buttonLabel: string;
+  readonly accept: readonly string[];
   readonly maxSide: number;
   readonly upload: (formData: FormData) => Promise<AdminResult>;
 }
 
-function Uploader({ title, hint, buttonLabel, maxSide, upload }: UploaderProps) {
+function Uploader({ title, hint, fileLabel, buttonLabel, accept, maxSide, upload }: UploaderProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState<AdminResult | null>(null);
   const [pending, start] = useTransition();
@@ -115,14 +141,14 @@ function Uploader({ title, hint, buttonLabel, maxSide, upload }: UploaderProps) 
     const label = (form.elements.namedItem("label") as HTMLInputElement).value.trim();
     const file = (form.elements.namedItem("file") as HTMLInputElement).files?.[0];
     if (!label || !file) {
-      setMessage({ status: "error", message: "Add a name and choose a picture." });
+      setMessage({ status: "error", message: "Add a name and choose a file." });
       return;
     }
 
     start(async () => {
       setMessage(null);
       try {
-        const imageData = await fileToDataUrl(file, maxSide);
+        const imageData = await prepareImage(file, accept, maxSide);
         const formData = new FormData();
         formData.set("label", label);
         formData.set("imageData", imageData);
@@ -149,11 +175,11 @@ function Uploader({ title, hint, buttonLabel, maxSide, upload }: UploaderProps) 
           <input name="label" maxLength={40} required className={INPUT} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-white/60">
-          Picture (PNG or JPEG)
+          {fileLabel}
           <input
             name="file"
             type="file"
-            accept="image/png,image/jpeg"
+            accept={accept.join(",")}
             required
             className="text-xs text-white/70 file:mr-3 file:rounded-full file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-white"
           />
@@ -192,6 +218,7 @@ function AvatarManager({ avatars }: { readonly avatars: readonly AvatarItem[] })
     <ul className="grid grid-cols-3 gap-3 sm:grid-cols-6">
       {avatars.map((avatar) => (
         <li key={avatar.id} className="space-y-2 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={avatar.imageData} alt={avatar.label} className="mx-auto aspect-square w-full rounded-full object-cover" />
           <p className="truncate text-xs text-white/70">{avatar.label}</p>
           <button type="button" disabled={pending} onClick={() => remove(avatar.id)} className={SMALL_BUTTON}>
@@ -231,6 +258,7 @@ function StampManager({ stamps }: { readonly stamps: readonly StampAdminItem[] }
       {stamps.map((stamp) => (
         <li key={stamp.id} className="space-y-2 text-center">
           <div className={`mx-auto aspect-[4/5] w-full overflow-hidden rounded-md ${stamp.active ? "" : "opacity-40 grayscale"}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={stamp.imageData} alt={stamp.label} className="h-full w-full object-contain" />
           </div>
           <p className="truncate text-xs text-white/70">{stamp.label}</p>
@@ -248,75 +276,129 @@ function StampManager({ stamps }: { readonly stamps: readonly StampAdminItem[] }
   );
 }
 
-function RuleRow({ item }: { readonly item: RuleItem }) {
-  const [value, setValue] = useState<string>(item.rule ?? "default");
-  const [message, setMessage] = useState<string | null>(null);
+/** A grid: one row per item, one column per tier. Clicking a cell sets who may use the item. */
+function RuleGrid({ items }: { readonly items: readonly RuleItem[] }) {
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(items.map((item) => [item.key, item.rule ?? "default"])),
+  );
+  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  function change(next: string): void {
-    setValue(next);
-    setMessage(null);
+  function choose(key: string, value: string): void {
+    const previous = values[key] ?? "default";
+    setValues((current) => ({ ...current, [key]: value }));
+    setError(null);
+
     start(async () => {
       const formData = new FormData();
-      formData.set("key", item.key);
-      formData.set("rule", next);
+      formData.set("key", key);
+      formData.set("rule", value);
       const result = await setRuleAction(formData);
-      setMessage(result.message);
+      if (result.status !== "ok") {
+        setValues((current) => ({ ...current, [key]: previous }));
+        setError(result.message);
+      }
     });
   }
 
+  if (items.length === 0) return <p className="text-sm text-white/50">Nothing here yet.</p>;
+
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-sm font-semibold text-white">{item.label}</p>
-        <p className="text-xs text-white/45">Built-in rule: {item.note}</p>
+    <div className="space-y-2">
+      <div className="overflow-x-auto rounded-2xl border border-white/10 [scrollbar-width:thin]">
+        <table className="w-full min-w-[640px] text-left text-sm">
+          <thead className="bg-white/[0.05] text-[11px] uppercase tracking-[0.12em] text-white/50">
+            <tr>
+              <th scope="col" className="px-4 py-3 font-semibold">
+                Item
+              </th>
+              {COLUMNS.map((column) => (
+                <th key={column.value} scope="col" className="px-2 py-3 text-center font-semibold">
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {items.map((item) => {
+              const current = values[item.key] ?? "default";
+              return (
+                <tr key={item.key} className="text-white/80">
+                  <th scope="row" className="px-4 py-3 text-left font-normal">
+                    <span className="flex items-center gap-3">
+                      {item.thumb ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={item.thumb} alt="" className="h-8 w-8 shrink-0 rounded-md object-contain" />
+                      ) : null}
+                      <span className="min-w-0">
+                        <span className="block text-sm text-white">{item.label}</span>
+                        <span className="block text-[11px] text-white/45">{item.note}</span>
+                      </span>
+                    </span>
+                  </th>
+                  {COLUMNS.map((column) => {
+                    const on = current === column.value;
+                    return (
+                      <td key={column.value} className="px-2 py-3 text-center">
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          aria-label={`${item.label}: ${column.label}`}
+                          disabled={pending}
+                          onClick={() => choose(item.key, column.value)}
+                          className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full border-2 transition disabled:opacity-50 ${
+                            on ? "border-[#b5f5da] bg-[#b5f5da]" : "border-white/25 hover:border-white/60"
+                          }`}
+                        >
+                          {on ? <span className="h-2 w-2 rounded-full bg-[#2a1f4a]" aria-hidden="true" /> : null}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
-      <div className="flex items-center gap-3">
-        <select
-          aria-label={`Who can use ${item.label}`}
-          value={value}
-          disabled={pending}
-          onChange={(event) => change(event.target.value)}
-          className={`${INPUT} w-auto`}
-        >
-          {RULE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        {message ? (
-          <span role="status" className="text-xs text-[#b5f5da]">
-            {message}
-          </span>
-        ) : null}
-      </div>
-    </li>
+      {error ? (
+        <p role="alert" className="text-xs text-rose-300">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
-export function AccessPanel({ avatars, customStamps, papers, stamps }: AccessPanelProps) {
+export function AccessPanel({ avatars, customStamps, papers, stamps, avatarRules }: AccessPanelProps) {
   return (
     <div className="space-y-8">
       <Section
         title="Profile picture library"
-        hint="Members choose one of these as their profile picture. Pictures are saved as text inside the database."
+        hint="Members pick these from the Choose avatar pop-up. Set which tiers can use each picture in the grid below."
       >
         <Uploader
           title="Add a picture"
-          hint="Resized to 256 pixels automatically."
+          hint="PNG or JPEG. Resized to 256 pixels automatically."
+          fileLabel="Picture (PNG or JPEG)"
           buttonLabel="Add to library"
+          accept={["image/png", "image/jpeg"]}
           maxSide={256}
           upload={uploadAvatarAction}
         />
         <AvatarManager avatars={avatars} />
       </Section>
 
-      <Section title="Stamps" hint="Upload a stamp, then choose who can use it in the permissions below.">
+      <Section
+        title="Stamps"
+        hint="Upload PNG or SVG stamps only. SVG files containing scripts or links to other content are refused."
+      >
         <Uploader
           title="Add a stamp"
-          hint="Resized to 240 pixels automatically. A PNG with a transparent background looks best."
+          hint="PNG is resized to 240 pixels. SVG is saved as it is."
+          fileLabel="Stamp (PNG or SVG)"
           buttonLabel="Add stamp"
+          accept={["image/png", "image/svg+xml"]}
           maxSide={240}
           upload={uploadStampAction}
         />
@@ -327,21 +409,17 @@ export function AccessPanel({ avatars, customStamps, papers, stamps }: AccessPan
         title="Permissions"
         hint="Choose who can use each item. Default keeps the built-in rule. Admins always have everything."
       >
-        <div>
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.15em] text-white/50">Paper materials</h3>
-          <ul className="space-y-2">
-            {papers.map((item) => (
-              <RuleRow key={item.key} item={item} />
-            ))}
-          </ul>
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold uppercase tracking-[0.15em] text-white/50">Profile pictures</h3>
+          <RuleGrid items={avatarRules} />
         </div>
-        <div>
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.15em] text-white/50">Stamps</h3>
-          <ul className="space-y-2">
-            {stamps.map((item) => (
-              <RuleRow key={item.key} item={item} />
-            ))}
-          </ul>
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold uppercase tracking-[0.15em] text-white/50">Paper materials</h3>
+          <RuleGrid items={papers} />
+        </div>
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold uppercase tracking-[0.15em] text-white/50">Stamps</h3>
+          <RuleGrid items={stamps} />
         </div>
       </Section>
     </div>

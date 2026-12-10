@@ -147,9 +147,8 @@ async function MembersContent({ searchParams }: { readonly searchParams: Promise
       </div>
 
       <p className="text-xs text-white/45">
-        Patreon status and pledge are refreshed by the sync button, and also each time a member signs in with
-        Patreon. Pledges are shown in USD. Members who only sign in with Google or email appear here only if their
-        Patreon account is linked.
+        Patreon status and pledge are refreshed by the sync button, and also each time a member signs in with Patreon.
+        Pledges are shown in USD.
       </p>
     </div>
   );
@@ -164,6 +163,9 @@ export default function AdminMembersPage({ searchParams }: { readonly searchPara
           <div className="flex flex-wrap gap-2">
             <Link href="/admin" className={NAV_LINK}>
               Dashboard
+            </Link>
+            <Link href="/admin/access" className={NAV_LINK}>
+              Access and library
             </Link>
             <Link href="/admin/packing" className={NAV_LINK}>
               Packing list
