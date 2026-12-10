@@ -11,9 +11,11 @@ import { MAX_LETTER_LENGTH, MAX_LETTERS_IN_TRANSIT, STATIONERY_IDS, type Station
 import * as repo from "@/lib/penpal/slowMailRepository";
 import { checkSignature, type Signature } from "@/lib/signature/signatureRules";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
-import { grantEarnedStamps, ownsStamp } from "@/lib/stamps/stampRepository";
+import { grantEarnedStamps } from "@/lib/stamps/stampRepository";
 import { isStampId } from "@/lib/stamps/stampCatalog";
 import { checkImageDataUrl } from "@/lib/social/socialRules";
+import { isStampAllowed } from "@/lib/stamps/stampAccess";
+import { isCustomStampId } from "@/lib/stamps/customStampIds";
 
 export type MailResult = { status: "ok"; message: string } | { status: "error"; message: string };
 
@@ -71,9 +73,11 @@ async function checkLetter(input: LetterInput, viewerId: string, isAdmin: boolea
   if (!image.ok) return { ok: false, message: image.message };
   if (!parsed.data.body && !image.value) return { ok: false, message: "Write a letter or add a drawing." };
 
-  if (!isStampId(input.stamp)) return { ok: false, message: "That stamp doesn't exist." };
-  if (!isAdmin && !(await ownsStamp(viewerId, input.stamp))) {
-    return { ok: false, message: "You haven't collected that stamp yet." };
+  if (!isStampId(input.stamp) && !isCustomStampId(input.stamp)) {
+    return { ok: false, message: "That stamp doesn't exist." };
+  }
+  if (!(await isStampAllowed(viewerId, input.stamp))) {
+    return { ok: false, message: "You haven't unlocked that stamp yet." };
   }
 
   const signature = checkSignature(input.signature ?? null);

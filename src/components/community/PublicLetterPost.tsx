@@ -5,7 +5,7 @@ import { markPublicLetterReadAction } from "@/app/community/pen-pal/mailActions"
 import { LetterText } from "@/components/penpal/LetterText";
 import { PaperBody, paperSurfaceStyle } from "@/components/penpal/letter/PaperSurface";
 import { SignatureView } from "@/components/signature/SignatureView";
-import { StampArt } from "@/components/stamps/StampArt";
+import { StampDisplay } from "@/components/stamps/StampDisplay";
 import { FONT_STACK, SIZE_REM, splitLetter } from "@/lib/penpal/letterMarkup";
 import type { PublicLetter } from "@/lib/penpal/publicLetterRepository";
 import { STATIONERY } from "@/lib/penpal/slowMailRules";
@@ -96,7 +96,7 @@ export function PublicLetterPost({ letter }: PublicLetterPostProps) {
         </div>
 
         <span className="h-12 w-10 shrink-0">
-          <StampArt stampId={letter.stampId} />
+          <StampDisplay stampId={letter.stampId} />
         </span>
       </header>
 

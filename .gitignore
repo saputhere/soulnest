@@ -44,3 +44,5 @@ create-community-tables.mjs
 parteon items/
 
 soulnest-social-skill.md
+scripts*
+scripts/

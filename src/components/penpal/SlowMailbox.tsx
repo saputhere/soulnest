@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { openLetterAction } from "@/app/community/pen-pal/mailActions";
 import { LetterComposer } from "@/components/penpal/LetterComposer";
 import { LetterReader } from "@/components/penpal/letter/LetterReader";
-import { StampArt } from "@/components/stamps/StampArt";
+import { StampDisplay } from "@/components/stamps/StampDisplay";
 import { BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
 import { splitLetter } from "@/lib/penpal/letterMarkup";
@@ -19,6 +19,8 @@ interface SlowMailboxProps {
   /** Received and sent letters together, newest first. */
   readonly letters: readonly Letter[];
   readonly ownedStamps: readonly string[];
+  /** Uploaded stamps this viewer may use. */
+  readonly customStamps?: readonly { readonly id: string; readonly label: string }[];
   readonly ownedPapers: readonly Stationery[];
   readonly transit: TransitQuote;
   readonly profileSignature: Signature | null;
@@ -79,7 +81,7 @@ function LetterRow({
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <span className="block h-11 w-9 shrink-0">
-            <StampArt stampId={letter.stampId} />
+            <StampDisplay stampId={letter.stampId} />
           </span>
           {icon}
           <span className="min-w-0">
@@ -120,6 +122,7 @@ export function SlowMailbox({
   partnerName,
   letters: initial,
   ownedStamps,
+  customStamps = [],
   ownedPapers,
   transit,
   profileSignature,
@@ -265,6 +268,7 @@ export function SlowMailbox({
             partnerName={partnerName}
             blocked={!isAdmin && inTransit.length >= MAX_LETTERS_IN_TRANSIT}
             ownedStamps={ownedStamps}
+            customStamps={customStamps}
             ownedPapers={ownedPapers}
             history={history}
             transit={transit}

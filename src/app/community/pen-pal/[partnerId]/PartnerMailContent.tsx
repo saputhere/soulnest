@@ -9,8 +9,8 @@ import { transitBetween } from "@/lib/penpal/deliveryZones";
 import { accessFor, grantEarnedPapers, ownedPaperIds } from "@/lib/penpal/paperRepository";
 import { isPenPal, listLetters, listSentLetters } from "@/lib/penpal/slowMailRepository";
 import { getProfileSignature } from "@/lib/signature/signatureRepository";
-import { STAMPS } from "@/lib/stamps/stampCatalog";
-import { grantEarnedStamps, ownedStampIds } from "@/lib/stamps/stampRepository";
+import { allowedCustomStamps, ownedStampsFor } from "@/lib/stamps/stampAccess";
+import { grantEarnedStamps } from "@/lib/stamps/stampRepository";
 import { getProfile } from "@/lib/social/socialRepository";
 
 interface PartnerMailContentProps {
@@ -40,11 +40,12 @@ export async function PartnerMailContent({ params }: PartnerMailContentProps) {
   await grantEarnedStamps(viewer.id);
   await grantEarnedPapers(viewer.id);
 
-  const [profile, received, sent, stamps, papers, signature, transit, access] = await Promise.all([
+  const [profile, received, sent, stamps, customStamps, papers, signature, transit, access] = await Promise.all([
     getProfile(viewer.id, partnerId),
     listLetters(viewer.id, partnerId),
     listSentLetters(viewer.id, partnerId),
-    ownedStampIds(viewer.id),
+    ownedStampsFor(viewer.id),
+    allowedCustomStamps(viewer.id),
     ownedPaperIds(viewer.id),
     getProfileSignature(viewer.id),
     transitBetween(viewer.id, partnerId),
@@ -52,8 +53,7 @@ export async function PartnerMailContent({ params }: PartnerMailContentProps) {
   ]);
   if (!profile) notFound();
 
-  // Admins see every stamp, and their letters are sent without a route delay.
-  const stampIds = access.isAdmin ? STAMPS.map((stamp) => stamp.id) : stamps;
+  // Admins' letters arrive without a route delay.
   const viewerTransit = access.isAdmin
     ? { ...transit, ready: true, hours: 0, label: "Sent without delay." }
     : transit;
@@ -79,7 +79,8 @@ export async function PartnerMailContent({ params }: PartnerMailContentProps) {
         partnerId={partnerId}
         partnerName={profile.name}
         letters={letters}
-        ownedStamps={stampIds}
+        ownedStamps={stamps}
+        customStamps={customStamps}
         ownedPapers={papers}
         transit={viewerTransit}
         profileSignature={signature}

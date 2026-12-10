@@ -11,13 +11,14 @@ const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-4 shadow-xl 
 
 interface WritePublicLetterProps {
   readonly ownedStamps: readonly string[];
+  readonly customStamps: readonly { readonly id: string; readonly label: string }[];
   /** Every paper the viewer may use. Admins receive all papers. */
   readonly ownedPapers: readonly Stationery[];
   readonly profileSignature: Signature | null;
 }
 
 /** Opens the letter studio for a public letter. The finished letter appears in the feed. */
-export function WritePublicLetter({ ownedStamps, ownedPapers, profileSignature }: WritePublicLetterProps) {
+export function WritePublicLetter({ ownedStamps, customStamps, ownedPapers, profileSignature }: WritePublicLetterProps) {
   const [writing, setWriting] = useState(false);
 
   if (!writing) {
@@ -45,6 +46,7 @@ export function WritePublicLetter({ ownedStamps, ownedPapers, profileSignature }
           mode="public"
           blocked={false}
           ownedStamps={ownedStamps}
+          customStamps={customStamps}
           ownedPapers={ownedPapers}
           profileSignature={profileSignature}
           onDone={() => setWriting(false)}

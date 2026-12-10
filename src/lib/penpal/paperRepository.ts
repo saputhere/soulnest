@@ -1,4 +1,6 @@
 import { getSql } from "@/lib/db";
+import { ruleAllows } from "@/lib/access/accessRules";
+import { getOverrides } from "@/lib/access/itemAccess";
 import { hasTier, tierForCents, type TierId } from "@/lib/membership/tiers";
 import { DEFAULT_PAPER_IDS, STATIONERY, STATIONERY_IDS, type Stationery } from "@/lib/penpal/slowMailRules";
 
@@ -9,7 +11,7 @@ export interface Access {
   readonly isAdmin: boolean;
   /** The member's tier. Signed-in members without an active membership are Free. */
   readonly tier: TierId;
-  /** True when the tier unlocks the membership papers. */
+  /** True when the tier unlocks the built-in membership papers. */
   readonly canUseMemberPapers: boolean;
 }
 
@@ -34,9 +36,8 @@ export async function accessFor(userId: string): Promise<Access> {
 /**
  * Every paper this member may use:
  * - Admins: all papers.
- * - Everyone: the default papers, and any paper unlocked through activity.
- * - Heart and Keepsake: the membership papers, for as long as the membership is active.
- * Membership is never stored, so a lapsed membership locks those papers again straight away.
+ * - A paper with a rule set in the admin panel: the rule decides.
+ * - Otherwise: the built-in rule (default papers, activity unlocks, membership papers for Heart and up).
  */
 export async function ownedPaperIds(userId: string): Promise<Stationery[]> {
   const access = await accessFor(userId);
@@ -47,13 +48,15 @@ export async function ownedPaperIds(userId: string): Promise<Stationery[]> {
     SELECT paper_id FROM user_papers WHERE user_id = ${userId}::uuid
   `) as { paper_id: string }[];
 
-  const owned = new Set<string>([...DEFAULT_PAPER_IDS, ...rows.map((row) => row.paper_id)]);
-  if (access.canUseMemberPapers) {
-    for (const id of STATIONERY_IDS) {
-      if (STATIONERY[id].member) owned.add(id);
-    }
-  }
-  return STATIONERY_IDS.filter((id) => owned.has(id));
+  const earned = new Set(rows.map((row) => row.paper_id));
+  const overrides = await getOverrides();
+
+  return STATIONERY_IDS.filter((id) => {
+    const rule = overrides.get(`paper:${id}`);
+    if (rule) return ruleAllows(rule, access);
+    if (DEFAULT_PAPER_IDS.includes(id) || earned.has(id)) return true;
+    return STATIONERY[id].member && access.canUseMemberPapers;
+  });
 }
 
 /** Server check used before a letter is sent. The browser's choice is never trusted. */

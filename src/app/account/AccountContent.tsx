@@ -1,4 +1,7 @@
+import { connection } from "next/server";
+import { IdCard, MapPin, PenLine, UserRound } from "lucide-react";
 import { AddressForm } from "@/components/account/AddressForm";
+import { AvatarPicker } from "@/components/account/AvatarPicker";
 import { AvatarUploader } from "@/components/account/AvatarUploader";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { SignatureSection } from "@/components/account/SignatureSection";
@@ -8,9 +11,8 @@ import { getAddress } from "@/lib/account/accountRepository";
 import { getAccountEmail } from "@/lib/account/emailChange";
 import { getAccountNames } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
+import { listAvatars } from "@/lib/library/libraryRepository";
 import { getProfileSignature } from "@/lib/signature/signatureRepository";
-import { connection } from "next/server";
-import { IdCard, MapPin, PenLine, UserRound } from "lucide-react";
 
 const SECTION = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-6 shadow-xl backdrop-blur sm:p-8";
 
@@ -30,11 +32,12 @@ export async function AccountContent() {
     );
   }
 
-  const [names, address, account, signature] = await Promise.all([
+  const [names, address, account, signature, avatars] = await Promise.all([
     getAccountNames(viewer.id),
     getAddress(viewer.id),
     getAccountEmail(viewer.id),
     getProfileSignature(viewer.id),
+    listAvatars(),
   ]);
   const label = names.displayName ?? names.fullName?.trim() ?? "Member";
 
@@ -48,6 +51,14 @@ export async function AccountContent() {
         <p className="mt-1 text-sm text-white/55">Shown on your account and beside your name in the community.</p>
         <div className="mt-6">
           <AvatarUploader current={names.avatarData} name={label} />
+        </div>
+      </section>
+
+      <section className={SECTION}>
+        <h2 className="font-serif text-2xl font-semibold text-white">Choose a profile picture</h2>
+        <p className="mt-1 text-sm text-white/55">Pick one of the SoulNest pictures, or upload your own above.</p>
+        <div className="mt-6">
+          <AvatarPicker avatars={avatars} current={names.avatarData} />
         </div>
       </section>
 

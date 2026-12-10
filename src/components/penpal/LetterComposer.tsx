@@ -60,6 +60,7 @@ import { ScheduleCalendar, type Schedule } from "@/components/penpal/ScheduleCal
 import { SignatureEditor } from "@/components/signature/SignatureEditor";
 import { SignatureView } from "@/components/signature/SignatureView";
 import { StampArt } from "@/components/stamps/StampArt";
+import { StampDisplay } from "@/components/stamps/StampDisplay";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
 import { clearDraft, draftKey, loadDraft, saveDraft } from "@/lib/penpal/letterDrafts";
@@ -119,7 +120,7 @@ const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-4 shadow-xl 
 const LABEL = "text-[11px] uppercase tracking-[0.2em] text-white/50";
 const OPTION_ON = "border-[#b5f5da]/60 bg-[#b5f5da]/15 text-white";
 const OPTION_OFF = "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]";
-const TOOL_ROW = "soul-scroll flex items-center gap-1.5 overflow-x-auto pb-2";
+const TOOL_ROW = "flex items-center gap-1.5 overflow-x-auto pb-2 [scrollbar-width:thin]";
 const INPUT =
   "w-full min-w-0 rounded-xl border border-white/15 bg-[#1e1638]/80 px-3 py-2 text-sm text-white placeholder:text-white/35 focus:border-[#b5f5da]/60 focus:outline-none";
 
@@ -224,7 +225,12 @@ function PaperPopover({
   }
 
   return (
-    <div role="dialog" aria-label={label} className="absolute z-20 rounded-xl border border-white/15 bg-[#241a40] p-2.5 shadow-2xl" style={style}>
+    <div
+      role="dialog"
+      aria-label={label}
+      className="absolute z-20 rounded-xl border border-white/15 bg-[#241a40] p-2.5 shadow-2xl"
+      style={style}
+    >
       <label className="block text-[11px] uppercase tracking-wider text-white/55">
         {label}
         <input
@@ -240,10 +246,20 @@ function PaperPopover({
         />
       </label>
       <div className="mt-2 flex justify-end gap-2">
-        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onChange("")} className={BTN_SECONDARY}>
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onChange("")}
+          className={BTN_SECONDARY}
+        >
           Use default
         </button>
-        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onClose} className={BTN_PRIMARY}>
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onClose}
+          className={BTN_PRIMARY}
+        >
           Done
         </button>
       </div>
@@ -257,6 +273,8 @@ interface LetterComposerProps {
   readonly partnerName?: string;
   readonly blocked: boolean;
   readonly ownedStamps: readonly string[];
+  /** Uploaded stamps this viewer may use. */
+  readonly customStamps?: readonly { readonly id: string; readonly label: string }[];
   readonly ownedPapers?: readonly Stationery[];
   readonly history?: ReactNode;
   readonly transit?: TransitQuote;
@@ -278,6 +296,7 @@ export function LetterComposer({
   partnerName,
   blocked,
   ownedStamps,
+  customStamps = [],
   ownedPapers = DEFAULT_PAPER_IDS,
   history,
   transit,
@@ -294,7 +313,7 @@ export function LetterComposer({
   const historyRef = useRef<ImageData[]>([]);
 
   const storageKey = draftKey(mode, partnerId);
-  const defaultStamp: StampId = ownedStamps.includes("first-letter")
+  const defaultStamp: string = ownedStamps.includes("first-letter")
     ? "first-letter"
     : (ownedStamps[0] ?? "first-letter");
 
@@ -302,7 +321,7 @@ export function LetterComposer({
   const defaultClosing = "With love,";
 
   const [stationery, setStationery] = useState<Stationery>("cream");
-  const [stampId, setStampId] = useState<StampId>(defaultStamp);
+  const [stampId, setStampId] = useState<string>(defaultStamp);
   const [letterStyle, setLetterStyle] = useState<LetterStyle>(DEFAULT_LETTER_STYLE);
   const [greetingText, setGreetingText] = useState("");
   const [closingText, setClosingText] = useState("");
@@ -648,7 +667,7 @@ export function LetterComposer({
       </section>
     ) : null;
 
-    const signaturePanel = (
+  const signaturePanel = (
     <section className={PANEL} aria-labelledby="signature-heading">
       <p id="signature-heading" className={LABEL}>
         Signature
@@ -735,10 +754,7 @@ export function LetterComposer({
               style={{ backgroundColor: def.paper }}
             >
               {!owned ? (
-                <Lock
-                  className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 text-[#3b1f3a]"
-                  aria-hidden="true"
-                />
+                <Lock className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 text-[#3b1f3a]" aria-hidden="true" />
               ) : null}
             </button>
           );
@@ -771,6 +787,25 @@ export function LetterComposer({
                   aria-hidden="true"
                 />
               ) : null}
+            </button>
+          );
+        })}
+        {customStamps.map((stamp) => {
+          const selected = stampId === stamp.id;
+          return (
+            <button
+              key={stamp.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={`${stamp.label} stamp`}
+              title={stamp.label}
+              onClick={() => setStampId(stamp.id)}
+              className={`relative aspect-[4/5] rounded-md transition hover:-translate-y-0.5 ${
+                selected ? "ring-2 ring-[#b5f5da] ring-offset-2 ring-offset-[#241a40]" : ""
+              }`}
+            >
+              <StampDisplay stampId={stamp.id} />
             </button>
           );
         })}
@@ -877,12 +912,26 @@ export function LetterComposer({
         <div className={TOOL_ROW}>
           <Type className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
           {TEXT_INK_COLORS.map((color) => (
-            <ColorDot key={color} color={color} label={`Text colour ${color}`} disabled={!canStyle} active={sameColor(active.c, color)} onClick={() => format("c", color)} />
+            <ColorDot
+              key={color}
+              color={color}
+              label={`Text colour ${color}`}
+              disabled={!canStyle}
+              active={sameColor(active.c, color)}
+              onClick={() => format("c", color)}
+            />
           ))}
           <Divider />
           <Highlighter className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
           {HIGHLIGHT_COLORS.map((color) => (
-            <ColorDot key={color} color={color} label={`Highlight ${color}`} disabled={!canStyle} active={sameColor(active.h, color)} onClick={() => format("h", color)} />
+            <ColorDot
+              key={color}
+              color={color}
+              label={`Highlight ${color}`}
+              disabled={!canStyle}
+              active={sameColor(active.h, color)}
+              onClick={() => format("h", color)}
+            />
           ))}
         </div>
 
@@ -973,7 +1022,7 @@ export function LetterComposer({
             style={{ top: "0.9cqw", right: "6cqw", width: "17cqw", height: "21.25cqw", filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.22))" }}
             aria-hidden="true"
           >
-            <StampArt stampId={stampId} />
+            <StampDisplay stampId={stampId} />
           </div>
 
           <p
