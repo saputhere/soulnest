@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { openLetterAction } from "@/app/community/pen-pal/mailActions";
 import { LetterComposer } from "@/components/penpal/LetterComposer";
 import { LetterReader } from "@/components/penpal/letter/LetterReader";
-import { StampDisplay } from "@/components/stamps/StampDisplay";
+import { StampPreview } from "@/components/stamps/StampPreview";
 import { BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
 import { splitLetter } from "@/lib/penpal/letterMarkup";
@@ -71,34 +71,39 @@ function LetterRow({
     <MailOpen className="h-4 w-4 shrink-0 text-white/50" aria-hidden="true" />
   );
 
+  const badge = onTheWay ? (
+    <span className="shrink-0 rounded-full bg-[#ffd29a]/20 px-2 py-0.5 text-[10px] font-semibold text-[#ffe6bd]">
+      On its way
+    </span>
+  ) : isUnread ? (
+    <span className="shrink-0 rounded-full bg-[#ffb8d6] px-2 py-0.5 text-[10px] font-semibold text-[#2a1f4a]">
+      New
+    </span>
+  ) : null;
+
   return (
-    <li className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
-      <button
-        type="button"
-        onClick={() => onOpen(letter)}
-        disabled={onTheWay}
-        className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition hover:bg-white/[0.06] disabled:cursor-default disabled:hover:bg-transparent"
-      >
-        <span className="flex min-w-0 items-center gap-2.5">
-          <span className="block h-11 w-9 shrink-0">
-            <StampDisplay stampId={letter.stampId} />
-          </span>
-          {icon}
-          <span className="min-w-0">
-            <span className="block truncate text-sm text-white/90">{label}</span>
-            <span className="block text-[11px] text-white/45">{onTheWay ? `Arrives ${when}` : when}</span>
-          </span>
+    <li className="rounded-2xl border border-white/10 bg-white/[0.03]">
+      <div className="flex items-center gap-2.5 px-3 py-2.5">
+        <span className="block h-11 w-9 shrink-0">
+          <StampPreview stampId={letter.stampId} className="rounded" />
         </span>
-        {onTheWay ? (
-          <span className="shrink-0 rounded-full bg-[#ffd29a]/20 px-2 py-0.5 text-[10px] font-semibold text-[#ffe6bd]">
-            On its way
+
+        <button
+          type="button"
+          onClick={() => onOpen(letter)}
+          disabled={onTheWay}
+          className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg text-left transition hover:opacity-90 disabled:cursor-default disabled:hover:opacity-100"
+        >
+          <span className="flex min-w-0 items-center gap-2.5">
+            {icon}
+            <span className="min-w-0">
+              <span className="block truncate text-sm text-white/90">{label}</span>
+              <span className="block text-[11px] text-white/45">{onTheWay ? `Arrives ${when}` : when}</span>
+            </span>
           </span>
-        ) : isUnread ? (
-          <span className="shrink-0 rounded-full bg-[#ffb8d6] px-2 py-0.5 text-[10px] font-semibold text-[#2a1f4a]">
-            New
-          </span>
-        ) : null}
-      </button>
+          {badge}
+        </button>
+      </div>
 
       {!letter.mine ? (
         <div className="flex justify-end border-t border-white/5 px-3 py-1.5">

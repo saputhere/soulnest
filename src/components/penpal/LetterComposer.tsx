@@ -14,7 +14,6 @@ import {
   Highlighter,
   Italic,
   Lock,
-  Mail,
   Minus,
   PenLine,
   Pilcrow,
@@ -57,6 +56,7 @@ import {
   type FormatKey,
   type PaperEditorHandle,
 } from "@/components/penpal/letter/PaperEditor";
+import { LetterSendAnimation } from "@/components/penpal/LetterSendAnimation";
 import { ScheduleCalendar, type Schedule } from "@/components/penpal/ScheduleCalendar";
 import { SignatureEditor } from "@/components/signature/SignatureEditor";
 import { SignatureView } from "@/components/signature/SignatureView";
@@ -597,7 +597,7 @@ export function LetterComposer({
           router.refresh();
           onDone?.();
         },
-        reduceMotion ? 0 : 1800,
+        reduceMotion ? 0 : 2200,
       );
     } else {
       setPhase("writing");
@@ -1088,42 +1088,10 @@ export function LetterComposer({
             className={`absolute inset-0 h-full w-full ${drawMode ? "cursor-crosshair touch-none" : "pointer-events-none"}`}
           />
 
-          <AnimatePresence>
-            {phase === "sealing" || phase === "sent" ? (
-              <motion.div
-                key="envelope"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
-                <motion.div
-                  className="relative h-[60%] w-[78%] rounded-md bg-gradient-to-b from-[#f2dfc4] to-[#e8cfa8] shadow-2xl"
-                  initial={{ y: 0, scale: 1 }}
-                  animate={phase === "sent" ? { y: -420, x: 260, rotate: -8, scale: 0.6, opacity: 0 } : { y: 0, scale: 1 }}
-                  transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <motion.div
-                    className="absolute inset-x-[8%] top-[8%] h-[70%] rounded-sm bg-white shadow"
-                    initial={{ y: -180, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ duration: 0.6, delay: 0.2, ease: "easeOut" }}
-                    aria-hidden="true"
-                  />
-                  <div className="absolute inset-x-0 top-0 h-1/2 bg-[#e0bd8a]" style={{ clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} aria-hidden="true" />
-                  <motion.div
-                    className="absolute left-1/2 top-[45%] flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full bg-[#9b2f3f] text-white shadow-lg"
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ delay: 0.9, type: "spring", stiffness: 300, damping: 14 }}
-                    aria-hidden="true"
-                  >
-                    <Mail className="h-4 w-4" />
-                  </motion.div>
-                </motion.div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
+          <LetterSendAnimation
+            phase={phase}
+            doneLabel={mode === "private" ? "Sealed and on its way" : "Shared with the community"}
+          />
         </div>
 
         {editingField === "greeting" && !locked ? (
