@@ -135,6 +135,33 @@ export const STAMPS: readonly Stamp[] = [
     detail: "M12 22V11M9 22h6",
     earn: { metric: "accountAgeDays", threshold: 7, hint: "Be a member for 7 days" },
   },
+  {
+    id: "lotus",
+    label: "Lotus",
+    color: "#ffc2d9",
+    rarity: "rare",
+    path: "M12 3c2.5 4 3 7 0 10-3-3-2.5-6 0-10z M5 8c2 1 3 4 3 6-3-1-4.5-3-3-6z M19 8c-2 1-3 4-3 6 3-1 4.5-3 3-6z M3 17h18v2H3z",
+    detail: "M12 13v7M8.5 20h7",
+    earn: { metric: "streakDays", threshold: 14, hint: "Keep a 14-day streak" },
+  },
+  {
+    id: "galle-light",
+    label: "Galle Light",
+    color: "#ffe6a8",
+    rarity: "epic",
+    path: "M9 9h6l1 12H8z M11 11h2v2h-2z M9 4h6v5H9z M11 1.5h2V4h-2z",
+    detail: "M4 5l3 1.5M20 5l-3 1.5M3.5 11H6M20.5 11H18",
+    earn: { metric: "lettersSent", threshold: 25, hint: "Send 25 letters" },
+  },
+  {
+    id: "ceylon-tea",
+    label: "Ceylon Tea",
+    color: "#b8e0c0",
+    rarity: "common",
+    path: "M4 10h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z M17 11h1.5a3 3 0 0 1 0 6H17v-2h1.5a1 1 0 0 0 0-2H17z M2 21h19v1.5H2z",
+    detail: "M8 3c0 1.5 1.5 1.5 1.5 3M12.5 2c0 1.5 1.5 1.5 1.5 3",
+    earn: { metric: "repliesReceived", threshold: 5, hint: "Receive 5 replies" },
+  },
 ];
 
 export const STAMP_IDS: readonly string[] = STAMPS.map((stamp) => stamp.id);
