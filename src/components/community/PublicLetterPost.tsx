@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { markPublicLetterReadAction } from "@/app/community/pen-pal/mailActions";
 import { deletePublicLetterAction } from "@/app/community/public-letter/adminLetterActions";
 import { AdminLetterEditor, type StampOption } from "@/components/community/AdminLetterEditor";
-import { LetterStampPicker } from "@/components/community/LetterStampPicker";
+import { LetterStampView } from "@/components/community/LetterStampView";
 import { LetterText } from "@/components/penpal/LetterText";
 import { PaperBody, paperSurfaceStyle } from "@/components/penpal/letter/PaperSurface";
 import { SignatureView } from "@/components/signature/SignatureView";
@@ -34,11 +34,12 @@ function formatStamp(iso: string): string {
 
 interface PublicLetterPostProps {
   readonly letter: PublicLetter;
-  /** The viewer is an admin. Admins can delete letters, and don't see edited times. */
+  /** The viewer is an admin. Admins can delete letters and don't see edited times. */
   readonly isAdmin?: boolean;
-  /** The viewer may edit this letter. The server checks this again when saving. */
+  /** The viewer may edit this letter's text, paper, and signature. The server checks this again on save. */
   readonly canEdit?: boolean;
   readonly paperOptions?: readonly Stationery[];
+  /** Stamps for the admin's stamp picker in the editor. */
   readonly stampOptions?: readonly StampOption[];
 }
 
@@ -137,7 +138,7 @@ export function PublicLetterPost({
           </p>
         </div>
 
-        <LetterStampPicker letter={letter} options={stampOptions} canEdit={canEdit} />
+        <LetterStampView stampId={letter.stampId} />
       </header>
 
       <div ref={paperRef} className="relative mt-4 overflow-hidden rounded-2xl p-4 sm:p-6" style={paperSurfaceStyle(paper)}>
@@ -195,6 +196,7 @@ export function PublicLetterPost({
           letter={letter}
           paperOptions={paperOptions}
           stampOptions={stampOptions}
+          isAdmin={isAdmin}
           onClose={() => setEditing(false)}
         />
       ) : null}

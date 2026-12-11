@@ -48,6 +48,7 @@ import {
   type LetterInput,
   type MailResult,
 } from "@/app/community/pen-pal/mailActions";
+import { StampChoicePopover } from "@/components/stamps/StampChoicePopover";
 import { PaperLines, paperSurfaceStyle } from "@/components/penpal/letter/PaperSurface";
 import {
   NO_FORMATS,
@@ -59,7 +60,6 @@ import {
 import { ScheduleCalendar, type Schedule } from "@/components/penpal/ScheduleCalendar";
 import { SignatureEditor } from "@/components/signature/SignatureEditor";
 import { SignatureView } from "@/components/signature/SignatureView";
-import { StampArt } from "@/components/stamps/StampArt";
 import { StampDisplay } from "@/components/stamps/StampDisplay";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import type { TransitQuote } from "@/lib/penpal/deliveryZones";
@@ -92,7 +92,6 @@ import {
   type Stationery,
 } from "@/lib/penpal/slowMailRules";
 import type { Signature } from "@/lib/signature/signatureRules";
-import { STAMPS, type StampId } from "@/lib/stamps/stampCatalog";
 
 const PAPER_WIDTH = 720;
 const PAPER_HEIGHT = 900;
@@ -123,6 +122,9 @@ const OPTION_OFF = "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white
 const TOOL_ROW = "flex items-center gap-1.5 overflow-x-auto pb-2 [scrollbar-width:thin]";
 const INPUT =
   "w-full min-w-0 rounded-xl border border-white/15 bg-[#1e1638]/80 px-3 py-2 text-sm text-white placeholder:text-white/35 focus:border-[#b5f5da]/60 focus:outline-none";
+
+/** Stamp picker position: just below the stamp, on the right of the paper. */
+const STAMP_PICKER_STYLE: CSSProperties = { top: "23cqw", right: "6cqw" };
 
 type Timing = "default" | "scheduled";
 type PaperField = "greeting" | "closing";
@@ -326,6 +328,7 @@ export function LetterComposer({
   const [greetingText, setGreetingText] = useState("");
   const [closingText, setClosingText] = useState("");
   const [editingField, setEditingField] = useState<PaperField | null>(null);
+  const [stampOpen, setStampOpen] = useState(false);
   const [raw, setRaw] = useState("");
   const [plain, setPlain] = useState("");
   const [editorKey, setEditorKey] = useState(0);
@@ -425,6 +428,12 @@ export function LetterComposer({
   const paper = STATIONERY[stationery];
   const locked = phase !== "writing";
   const canStyle = !locked && !drawMode;
+
+  // Close the stamp picker whenever the paper can't be changed, so it never reopens on its own.
+  useEffect(() => {
+    if (!canStyle) setStampOpen(false);
+  }, [canStyle]);
+
   const today = new Date().toLocaleDateString("en-GB", {
     timeZone: "Asia/Colombo",
     day: "numeric",
@@ -761,55 +770,7 @@ export function LetterComposer({
         })}
       </div>
 
-      <p className={`${LABEL} mt-5`}>Stamp</p>
-      <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6 xl:grid-cols-4" role="radiogroup" aria-label="Stamp">
-        {STAMPS.map((stamp) => {
-          const owned = ownedStamps.includes(stamp.id);
-          const selected = stampId === stamp.id;
-          return (
-            <button
-              key={stamp.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              aria-label={owned ? `${stamp.label} stamp` : `${stamp.label} stamp, locked`}
-              title={owned ? stamp.label : stamp.earn.hint}
-              disabled={!owned}
-              onClick={() => setStampId(stamp.id)}
-              className={`relative aspect-[4/5] rounded-md transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${
-                selected ? "ring-2 ring-[#b5f5da] ring-offset-2 ring-offset-[#241a40]" : ""
-              }`}
-            >
-              <StampArt stampId={stamp.id} locked={!owned} />
-              {!owned ? (
-                <Lock
-                  className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#241a40]/80 p-0.5 text-white"
-                  aria-hidden="true"
-                />
-              ) : null}
-            </button>
-          );
-        })}
-        {customStamps.map((stamp) => {
-          const selected = stampId === stamp.id;
-          return (
-            <button
-              key={stamp.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              aria-label={`${stamp.label} stamp`}
-              title={stamp.label}
-              onClick={() => setStampId(stamp.id)}
-              className={`relative aspect-[4/5] rounded-md transition hover:-translate-y-0.5 ${
-                selected ? "ring-2 ring-[#b5f5da] ring-offset-2 ring-offset-[#241a40]" : ""
-              }`}
-            >
-              <StampDisplay stampId={stamp.id} />
-            </button>
-          );
-        })}
-      </div>
+      <p className="mt-3 text-xs text-white/45">Choose the stamp by clicking it on the top right of the paper.</p>
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button
@@ -1017,12 +978,19 @@ export function LetterComposer({
         >
           <PaperLines paper={paper} rowCss={row(1)} />
 
-          <div
-            className="absolute"
-            style={{ top: "0.9cqw", right: "6cqw", width: "17cqw", height: "21.25cqw", filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.22))" }}
-            aria-hidden="true"
-          >
-            <StampDisplay stampId={stampId} />
+          <div className="absolute" style={{ top: "0.9cqw", right: "6cqw", width: "17cqw", height: "21.25cqw" }}>
+            <button
+              type="button"
+              onClick={() => setStampOpen((value) => !value)}
+              disabled={!canStyle}
+              aria-label="Stamp: click to choose a stamp"
+              aria-expanded={stampOpen}
+              title="Click to choose a stamp"
+              className="block h-full w-full rounded transition hover:-translate-y-0.5 disabled:cursor-default disabled:hover:translate-y-0"
+              style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.22))" }}
+            >
+              <StampDisplay stampId={stampId} />
+            </button>
           </div>
 
           <p
@@ -1039,6 +1007,20 @@ export function LetterComposer({
             >
               {arrivalLine}
             </p>
+          ) : null}
+
+          {stampOpen && canStyle ? (
+            <StampChoicePopover
+              ownedStamps={ownedStamps}
+              customStamps={customStamps}
+              selectedId={stampId}
+              style={STAMP_PICKER_STYLE}
+              onChoose={(next) => {
+                setStampId(next);
+                setStampOpen(false);
+              }}
+              onClose={() => setStampOpen(false)}
+            />
           ) : null}
 
           <button

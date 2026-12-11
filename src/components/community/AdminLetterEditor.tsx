@@ -21,8 +21,10 @@ interface AdminLetterEditorProps {
   readonly letter: PublicLetter;
   /** Papers the editor may use. */
   readonly paperOptions: readonly Stationery[];
-  /** Stamps the editor may use. */
+  /** Stamps to choose from. Only used when the viewer is an admin. */
   readonly stampOptions: readonly StampOption[];
+  /** Only admins can change the stamp. Members see the stamp as it is. */
+  readonly isAdmin: boolean;
   readonly onClose: () => void;
 }
 
@@ -30,8 +32,14 @@ const INPUT =
   "w-full min-w-0 rounded-xl border border-white/15 bg-[#1e1638]/80 px-3 py-2 text-sm text-white focus:border-[#b5f5da]/60 focus:outline-none [color-scheme:dark]";
 const LABEL = "text-[11px] uppercase tracking-[0.2em] text-white/50";
 
-/** Popup for changing a public letter. Formatting codes stay in the text, so edit the words around them. */
-export function AdminLetterEditor({ letter, paperOptions, stampOptions, onClose }: AdminLetterEditorProps) {
+/** Popup for changing a posted public letter. Formatting codes stay in the text, so edit the words around them. */
+export function AdminLetterEditor({
+  letter,
+  paperOptions,
+  stampOptions,
+  isAdmin,
+  onClose,
+}: AdminLetterEditorProps) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [body, setBody] = useState(letter.body);
@@ -61,11 +69,15 @@ export function AdminLetterEditor({ letter, paperOptions, stampOptions, onClose 
     };
   }, [onClose]);
 
-  // Keep the letter's current paper and stamp selectable, even if they are no longer in the editor's list.
+  // Keep the letter's current paper selectable, even if the editor's list doesn't include it.
   const papers = paperOptions.includes(letter.stationery) ? paperOptions : [letter.stationery, ...paperOptions];
-  const stamps = stampOptions.some((option) => option.id === letter.stampId)
-    ? stampOptions
-    : [{ id: letter.stampId, label: "Current stamp" }, ...stampOptions];
+
+  // Stamps are admin-only. The current stamp is always listed so the admin can see what is set.
+  const stamps = !isAdmin
+    ? []
+    : stampOptions.some((option) => option.id === letter.stampId)
+      ? stampOptions
+      : [{ id: letter.stampId, label: "Current stamp" }, ...stampOptions];
 
   const tooLong = body.length > MAX_LETTER_LENGTH;
   const empty = body.trim().length === 0;
@@ -144,10 +156,14 @@ export function AdminLetterEditor({ letter, paperOptions, stampOptions, onClose 
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={`grid gap-4 ${isAdmin ? "sm:grid-cols-2" : ""}`}>
             <label className="flex flex-col gap-1.5">
               <span className={LABEL}>Paper</span>
-              <select value={stationery} onChange={(event) => setStationery(event.target.value as Stationery)} className={INPUT}>
+              <select
+                value={stationery}
+                onChange={(event) => setStationery(event.target.value as Stationery)}
+                className={INPUT}
+              >
                 {papers.map((id) => (
                   <option key={id} value={id}>
                     {STATIONERY[id].label}
@@ -156,16 +172,18 @@ export function AdminLetterEditor({ letter, paperOptions, stampOptions, onClose 
               </select>
             </label>
 
-            <label className="flex flex-col gap-1.5">
-              <span className={LABEL}>Stamp</span>
-              <select value={stampId} onChange={(event) => setStampId(event.target.value)} className={INPUT}>
-                {stamps.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {isAdmin ? (
+              <label className="flex flex-col gap-1.5">
+                <span className={LABEL}>Stamp (admin only)</span>
+                <select value={stampId} onChange={(event) => setStampId(event.target.value)} className={INPUT}>
+                  {stamps.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
           </div>
 
           <div>

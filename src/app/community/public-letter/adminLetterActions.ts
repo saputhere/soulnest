@@ -15,6 +15,7 @@ export interface LetterEditInput {
   readonly letterId: string;
   readonly body: string;
   readonly stationery: string;
+  /** Used only when the viewer is an admin. Ignored for everyone else. */
   readonly stamp: string;
   readonly signature: Signature | null;
 }
@@ -23,7 +24,7 @@ const fail = (message: string): LetterActionResult => ({ status: "error", messag
 const ok = (message: string): LetterActionResult => ({ status: "ok", message });
 const idSchema = z.uuid();
 
-/** Changes a letter. Admins may change any letter. Members may change their own, if the admin permission allows. */
+/** Changes a letter's text, paper, and signature. Only admins can also change the stamp. */
 export async function updatePublicLetterAction(input: LetterEditInput): Promise<LetterActionResult> {
   const access = await requireSignedIn();
   if (!access.ok) return fail(access.error);
@@ -45,7 +46,9 @@ export async function updatePublicLetterAction(input: LetterEditInput): Promise<
   if (!options.papers.includes(input.stationery as Stationery)) {
     return fail("You can't use that paper.");
   }
-  if (!options.stamps.some((stamp) => stamp.id === input.stamp)) {
+
+  // Only admins can change the stamp. For everyone else, the repository keeps the stamp the letter already has.
+  if (role.isAdmin && !options.stamps.some((stamp) => stamp.id === input.stamp)) {
     return fail("You can't use that stamp.");
   }
 

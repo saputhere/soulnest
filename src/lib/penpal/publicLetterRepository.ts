@@ -25,7 +25,7 @@ export interface NewPublicLetter {
   readonly signature?: Signature | null;
 }
 
-/** The fields that may change after a letter is posted. */
+/** The fields that may change after a letter is posted. The stamp only changes for admins. */
 export interface PublicLetterEdit {
   readonly body: string;
   readonly stationery: Stationery;
@@ -121,7 +121,8 @@ export async function markPublicLetterRead(userId: string, letterId: string): Pr
 }
 
 /**
- * Replaces the editable fields of a letter and records when it was changed.
+ * Replaces a letter's text, paper, and signature, and records when it was changed.
+ * The stamp is changed only when `isAdmin` is true. Otherwise the stored stamp is kept.
  * Admins can change any letter. Everyone else can change only letters they wrote.
  */
 export async function updatePublicLetter(
@@ -135,7 +136,7 @@ export async function updatePublicLetter(
     UPDATE public_letters
     SET body = ${edit.body}::text,
         stationery = ${edit.stationery}::text,
-        stamp_id = ${edit.stampId}::text,
+        stamp_id = CASE WHEN ${isAdmin}::boolean THEN ${edit.stampId}::text ELSE stamp_id END,
         signature_kind = ${edit.signature?.kind ?? null}::text,
         signature_data = ${edit.signature?.data ?? null}::text,
         signature_text = ${edit.signature?.text ?? null}::text,
