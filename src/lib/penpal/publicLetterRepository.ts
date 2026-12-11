@@ -7,6 +7,8 @@ export interface PublicLetter {
   readonly mine: boolean;
   readonly authorName: string;
   readonly createdAt: string;
+  /** Set when the letter was last changed. Null if it has never been edited. */
+  readonly editedAt: string | null;
   /** Stored markup, including the greeting and closing header. */
   readonly body: string;
   readonly imageData: string | null;
@@ -23,6 +25,14 @@ export interface NewPublicLetter {
   readonly signature?: Signature | null;
 }
 
+/** The fields that may change after a letter is posted. */
+export interface PublicLetterEdit {
+  readonly body: string;
+  readonly stationery: Stationery;
+  readonly stampId: string;
+  readonly signature: Signature | null;
+}
+
 interface PublicLetterRow {
   id: string;
   author_id: string;
@@ -32,6 +42,7 @@ interface PublicLetterRow {
   stationery: Stationery;
   stamp_id: string;
   created_at: string;
+  edited_at: string | null;
   signature_kind: string | null;
   signature_data: string | null;
   signature_text: string | null;
@@ -67,6 +78,7 @@ export async function listPublicLetters(viewerId: string): Promise<PublicLetter[
       l.stationery,
       l.stamp_id,
       l.created_at::text,
+      l.edited_at::text,
       l.signature_kind,
       l.signature_data,
       l.signature_text
@@ -81,6 +93,7 @@ export async function listPublicLetters(viewerId: string): Promise<PublicLetter[
     mine: row.author_id === viewerId,
     authorName: row.author_name,
     createdAt: row.created_at,
+    editedAt: row.edited_at,
     body: row.body,
     imageData: row.image_data,
     stationery: row.stationery,
@@ -103,6 +116,46 @@ export async function markPublicLetterRead(userId: string, letterId: string): Pr
     ON CONFLICT (user_id, letter_id) DO NOTHING
     RETURNING letter_id
   `) as { letter_id: string }[];
+
+  return rows.length > 0;
+}
+
+/**
+ * Replaces the editable fields of a letter and records when it was changed.
+ * Admins can change any letter. Everyone else can change only letters they wrote.
+ */
+export async function updatePublicLetter(
+  letterId: string,
+  edit: PublicLetterEdit,
+  editorId: string,
+  isAdmin: boolean,
+): Promise<boolean> {
+  const sql = getSql();
+  const rows = (await sql`
+    UPDATE public_letters
+    SET body = ${edit.body}::text,
+        stationery = ${edit.stationery}::text,
+        stamp_id = ${edit.stampId}::text,
+        signature_kind = ${edit.signature?.kind ?? null}::text,
+        signature_data = ${edit.signature?.data ?? null}::text,
+        signature_text = ${edit.signature?.text ?? null}::text,
+        edited_at = now()
+    WHERE id = ${letterId}::uuid
+      AND (${isAdmin}::boolean OR author_id = ${editorId}::uuid)
+    RETURNING id
+  `) as { id: string }[];
+
+  return rows.length > 0;
+}
+
+/** Deletes a public letter and its read records. Admin use only, checked by the calling action. */
+export async function deletePublicLetter(letterId: string): Promise<boolean> {
+  const sql = getSql();
+  await sql`DELETE FROM public_letter_reads WHERE letter_id = ${letterId}::uuid`;
+  const rows = (await sql`
+    DELETE FROM public_letters WHERE id = ${letterId}::uuid
+    RETURNING id
+  `) as { id: string }[];
 
   return rows.length > 0;
 }

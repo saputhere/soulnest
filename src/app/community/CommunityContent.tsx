@@ -10,14 +10,14 @@ import { WritePublicLetter } from "@/components/community/WritePublicLetter";
 import { LiveRefresh } from "@/components/live/LiveRefresh";
 import { CirclePanel } from "@/components/social/CirclePanel";
 import { CommunitySettings } from "@/components/social/CommunitySettings";
-import { MemberDirectory } from "@/components/social/MemberDirectory";
 import { MembersDialog } from "@/components/social/MembersDialog";
 import { StampAlbum } from "@/components/stamps/StampAlbum";
 import { siteContent } from "@/content/siteContent";
+import { canEditOwnPublicLetters, letterEditOptionsFor } from "@/lib/access/letterEditAccess";
 import { getMemberName, listVisiblePosts, type FeedPost } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
 import { getMembership } from "@/lib/members/membershipRepository";
-import { ownedPaperIds } from "@/lib/penpal/paperRepository";
+import { accessFor } from "@/lib/penpal/paperRepository";
 import { listPublicLetters, type PublicLetter } from "@/lib/penpal/publicLetterRepository";
 import { getRelationsFor, listPenContacts, type Relations } from "@/lib/penpal/penPalContactsRepository";
 import { searchPeople } from "@/lib/social/directoryRepository";
@@ -85,17 +85,28 @@ export async function CommunityContent() {
 
   await grantEarnedStamps(viewer.id);
 
-  const [followers, following, penContacts, publicLetters, stamps, customStamps, papers, profileSignature] =
-    await Promise.all([
-      listFollowers(viewer.id),
-      listFollowing(viewer.id),
-      listPenContacts(viewer.id),
-      listPublicLetters(viewer.id),
-      ownedStampsFor(viewer.id),
-      allowedCustomStamps(viewer.id),
-      ownedPaperIds(viewer.id),
-      getProfileSignature(viewer.id),
-    ]);
+  const access = await accessFor(viewer.id);
+  const [
+    followers,
+    following,
+    penContacts,
+    publicLetters,
+    stamps,
+    customStamps,
+    editOptions,
+    canEditOwn,
+    profileSignature,
+  ] = await Promise.all([
+    listFollowers(viewer.id),
+    listFollowing(viewer.id),
+    listPenContacts(viewer.id),
+    listPublicLetters(viewer.id),
+    ownedStampsFor(viewer.id),
+    allowedCustomStamps(viewer.id),
+    letterEditOptionsFor(viewer.id),
+    canEditOwnPublicLetters(viewer.id),
+    getProfileSignature(viewer.id),
+  ]);
   const penPals = penContacts.map((contact) => ({ id: contact.id, name: contact.name }));
 
   const people = await searchPeople(viewer.id, "");
@@ -119,7 +130,7 @@ export async function CommunityContent() {
             <WritePublicLetter
               ownedStamps={stamps}
               customStamps={customStamps}
-              ownedPapers={papers}
+              ownedPapers={editOptions.papers}
               profileSignature={profileSignature}
             />
           </>
@@ -142,7 +153,14 @@ export async function CommunityContent() {
                 relations={relations.get(item.post.authorId) ?? NO_RELATIONS}
               />
             ) : (
-              <PublicLetterPost key={`letter-${item.letter.id}`} letter={item.letter} />
+              <PublicLetterPost
+                key={`letter-${item.letter.id}`}
+                letter={item.letter}
+                isAdmin={access.isAdmin}
+                canEdit={access.isAdmin || (canEditOwn && item.letter.mine)}
+                paperOptions={editOptions.papers}
+                stampOptions={editOptions.stamps}
+              />
             ),
           )
         )}

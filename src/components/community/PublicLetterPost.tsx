@@ -1,30 +1,63 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Pencil, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { markPublicLetterReadAction } from "@/app/community/pen-pal/mailActions";
+import { deletePublicLetterAction } from "@/app/community/public-letter/adminLetterActions";
+import { AdminLetterEditor, type StampOption } from "@/components/community/AdminLetterEditor";
+import { LetterStampPicker } from "@/components/community/LetterStampPicker";
 import { LetterText } from "@/components/penpal/LetterText";
 import { PaperBody, paperSurfaceStyle } from "@/components/penpal/letter/PaperSurface";
 import { SignatureView } from "@/components/signature/SignatureView";
-import { StampDisplay } from "@/components/stamps/StampDisplay";
 import { FONT_STACK, SIZE_REM, splitLetter } from "@/lib/penpal/letterMarkup";
 import type { PublicLetter } from "@/lib/penpal/publicLetterRepository";
-import { STATIONERY } from "@/lib/penpal/slowMailRules";
+import { STATIONERY, type Stationery } from "@/lib/penpal/slowMailRules";
 import { avatarGradient } from "./CommentSection";
 
 /** How much of a letter must be on screen, and for how long, before it counts as read. */
 const READ_VISIBLE_RATIO = 0.6;
 const READ_DWELL_MS = 1500;
 
+const SMALL_BUTTON =
+  "inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10 disabled:opacity-40";
+
+function formatStamp(iso: string): string {
+  return new Date(iso).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Colombo",
+  });
+}
+
 interface PublicLetterPostProps {
   readonly letter: PublicLetter;
+  /** The viewer is an admin. Admins can delete letters, and don't see edited times. */
+  readonly isAdmin?: boolean;
+  /** The viewer may edit this letter. The server checks this again when saving. */
+  readonly canEdit?: boolean;
+  readonly paperOptions?: readonly Stationery[];
+  readonly stampOptions?: readonly StampOption[];
 }
 
 /** A public letter shown as a post in the community feed. The whole letter is on its paper. */
-export function PublicLetterPost({ letter }: PublicLetterPostProps) {
+export function PublicLetterPost({
+  letter,
+  isAdmin = false,
+  canEdit = false,
+  paperOptions = [],
+  stampOptions = [],
+}: PublicLetterPostProps) {
+  const router = useRouter();
   const paper = STATIONERY[letter.stationery];
   const { style, text } = splitLetter(letter.body);
   const paperRef = useRef<HTMLDivElement>(null);
   const markedRef = useRef(false);
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [deleting, start] = useTransition();
 
   // Someone else's letter counts as read once most of it has been on screen for a moment.
   useEffect(() => {
@@ -60,14 +93,20 @@ export function PublicLetterPost({ letter }: PublicLetterPostProps) {
     };
   }, [letter.id, letter.mine]);
 
-  const date = new Date(letter.createdAt).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Colombo",
-  });
+  function remove(): void {
+    if (!window.confirm("Delete this public letter? This can't be undone.")) return;
+    setNotice(null);
+    start(async () => {
+      const result = await deletePublicLetterAction(letter.id);
+      if (result.status === "ok") {
+        router.refresh();
+      } else {
+        setNotice(result.message);
+      }
+    });
+  }
 
+  const showEdited = letter.editedAt !== null && !isAdmin;
   const textStyle = {
     fontFamily: FONT_STACK[style.font].css,
     fontSize: `${SIZE_REM[style.size - 1]}rem`,
@@ -92,12 +131,13 @@ export function PublicLetterPost({ letter }: PublicLetterPostProps) {
               </span>
             ) : null}
           </p>
-          <p className="mt-1 text-[11px] text-white/45">Public letter · {date}</p>
+          <p className="mt-1 text-[11px] text-white/45">
+            Public letter · {formatStamp(letter.createdAt)}
+            {showEdited ? ` · edited ${formatStamp(letter.editedAt ?? letter.createdAt)}` : ""}
+          </p>
         </div>
 
-        <span className="h-12 w-10 shrink-0">
-          <StampDisplay stampId={letter.stampId} />
-        </span>
+        <LetterStampPicker letter={letter} options={stampOptions} canEdit={canEdit} />
       </header>
 
       <div ref={paperRef} className="relative mt-4 overflow-hidden rounded-2xl p-4 sm:p-6" style={paperSurfaceStyle(paper)}>
@@ -124,6 +164,38 @@ export function PublicLetterPost({ letter }: PublicLetterPostProps) {
           alt="Drawing in the letter"
           loading="lazy"
           className="mt-3 w-full rounded-xl bg-white object-contain"
+        />
+      ) : null}
+
+      {canEdit || isAdmin ? (
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-3">
+          {canEdit ? (
+            <button type="button" onClick={() => setEditing(true)} disabled={deleting} className={SMALL_BUTTON}>
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              Edit
+            </button>
+          ) : null}
+          {isAdmin ? (
+            <button type="button" onClick={remove} disabled={deleting} className={SMALL_BUTTON}>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {deleting ? "Deleting..." : "Delete"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {notice ? (
+        <p role="status" className="mt-2 text-xs text-rose-300">
+          {notice}
+        </p>
+      ) : null}
+
+      {editing ? (
+        <AdminLetterEditor
+          letter={letter}
+          paperOptions={paperOptions}
+          stampOptions={stampOptions}
+          onClose={() => setEditing(false)}
         />
       ) : null}
     </article>

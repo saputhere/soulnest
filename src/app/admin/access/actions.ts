@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isRule, type AdminResult } from "@/lib/access/accessRules";
 import { setOverride } from "@/lib/access/itemAccess";
+import { EDIT_PUBLIC_LETTER_KEY } from "@/lib/access/letterEditAccess";
 import { getAdminViewer } from "@/lib/admin/requireAdmin";
 import { avatarKey } from "@/lib/library/avatarAccess";
 import {
@@ -38,6 +39,7 @@ function refreshAll(): void {
 
 /** Only keys this app knows about can be changed, so the permissions table can't fill with junk. */
 function isKnownKey(key: string): boolean {
+  if (key === EDIT_PUBLIC_LETTER_KEY) return true;
   if (key.startsWith("paper:")) return (STATIONERY_IDS as readonly string[]).includes(key.slice(6));
   if (key.startsWith("avatar:")) return uuidSchema.safeParse(key.slice(7)).success;
   if (key.startsWith("stamp:custom:")) return uuidSchema.safeParse(key.slice(13)).success;

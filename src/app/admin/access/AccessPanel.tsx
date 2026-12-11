@@ -39,6 +39,7 @@ interface AccessPanelProps {
   readonly papers: readonly RuleItem[];
   readonly stamps: readonly RuleItem[];
   readonly avatarRules: readonly RuleItem[];
+  readonly features: readonly RuleItem[];
 }
 
 const INPUT =
@@ -409,7 +410,7 @@ function RuleGrid({ items }: { readonly items: readonly RuleItem[] }) {
   );
 }
 
-export function AccessPanel({ avatars, customStamps, papers, stamps, avatarRules }: AccessPanelProps) {
+export function AccessPanel({ avatars, customStamps, papers, stamps, avatarRules, features }: AccessPanelProps) {
   return (
     <div className="space-y-8">
       <Section
@@ -450,6 +451,10 @@ export function AccessPanel({ avatars, customStamps, papers, stamps, avatarRules
         title="Permissions"
         hint="Choose who can use each item. Default keeps the built-in rule. Admins always have everything."
       >
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold uppercase tracking-[0.15em] text-white/50">Features</h3>
+          <RuleGrid items={features} />
+        </div>
         <div className="space-y-3">
           <h3 className="text-sm font-semibold uppercase tracking-[0.15em] text-white/50">Profile pictures</h3>
           <RuleGrid items={avatarRules} />

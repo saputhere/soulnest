@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { AccessPanel } from "./AccessPanel";
+import { EDIT_PUBLIC_LETTER_KEY } from "@/lib/access/letterEditAccess";
 import { getOverrides } from "@/lib/access/itemAccess";
 import { getAdminViewer } from "@/lib/admin/requireAdmin";
 import { avatarKey } from "@/lib/library/avatarAccess";
@@ -53,6 +54,15 @@ export async function AccessContent() {
     thumb: avatar.imageData,
   }));
 
+  const features = [
+    {
+      key: EDIT_PUBLIC_LETTER_KEY,
+      label: "Edit own public letters",
+      note: "Built-in rule: Admins only. Also controls changing the stamp on your letters.",
+      rule: overrides.get(EDIT_PUBLIC_LETTER_KEY) ?? null,
+    },
+  ];
+
   return (
     <AccessPanel
       avatars={avatars}
@@ -60,6 +70,7 @@ export async function AccessContent() {
       papers={papers}
       stamps={stamps}
       avatarRules={avatarRules}
+      features={features}
     />
   );
 }
