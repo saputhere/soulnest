@@ -14,7 +14,7 @@ import { MembersDialog } from "@/components/social/MembersDialog";
 import { StampAlbum, type AlbumStamp } from "@/components/stamps/StampAlbum";
 import { siteContent } from "@/content/siteContent";
 import { canEditOwnPublicLetters, letterEditOptionsFor } from "@/lib/access/letterEditAccess";
-import { getMemberName, listVisiblePosts, type FeedPost } from "@/lib/community/communityRepository";
+import { getAccountNames, getMemberName, listVisiblePosts, type FeedPost } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
 import { getMembership } from "@/lib/members/membershipRepository";
 import { accessFor } from "@/lib/penpal/paperRepository";
@@ -25,7 +25,7 @@ import { listFollowers, listFollowing } from "@/lib/social/circleRepository";
 import { getSocialSettings, listIncomingRequests } from "@/lib/social/socialRepository";
 import { getProfileSignature } from "@/lib/signature/signatureRepository";
 import { allowedCustomStamps, ownedStampsFor } from "@/lib/stamps/stampAccess";
-import { premiumUncollectedFor } from "@/lib/stamps/premiumStamps";
+import { premiumStampsList } from "@/lib/stamps/premiumStamps";
 import { STAMPS } from "@/lib/stamps/stampCatalog";
 import { grantEarnedStamps } from "@/lib/stamps/stampRepository";
 
@@ -79,6 +79,7 @@ export async function CommunityContent() {
   }
 
   const displayName = await getMemberName(viewer.id);
+  const names = await getAccountNames(viewer.id);
   const membership = await getMembership(viewer.id);
   const settings = await getSocialSettings(viewer.id);
   const requests = await listIncomingRequests(viewer.id);
@@ -111,13 +112,21 @@ export async function CommunityContent() {
   ]);
   const penPals = penContacts.map((contact) => ({ id: contact.id, name: contact.name }));
 
-  // Collected: catalogue stamps the viewer can use, plus uploaded stamps they can use.
+  // Every paid-tier stamp goes in the premium section, whether or not the viewer owns it.
+  const premium = await premiumStampsList();
+  const premiumIds = new Set(premium.map((stamp) => stamp.id));
+
+  // Collected: everything the viewer can use, except paid-tier stamps, which live in the premium section.
   const collected: AlbumStamp[] = [
-    ...STAMPS.filter((stamp) => stamps.includes(stamp.id)).map((stamp) => ({ id: stamp.id, label: stamp.label })),
-    ...customStamps,
+    ...STAMPS.filter((stamp) => stamps.includes(stamp.id) && !premiumIds.has(stamp.id)).map((stamp) => ({
+      id: stamp.id,
+      label: stamp.label,
+    })),
+    ...customStamps.filter((stamp) => !premiumIds.has(stamp.id)),
   ];
-  // Premium uncollected: paid-tier stamps the viewer doesn't have yet.
-  const premium = await premiumUncollectedFor(stamps);
+
+  // Admins can use everything, so every premium stamp is shown unlocked for them.
+  const viewerTier = access.isAdmin ? "keepsake" : access.tier;
 
   const people = await searchPeople(viewer.id, "");
   const directoryRelations = await getRelationsFor(viewer.id, people.map((person) => person.id));
@@ -136,7 +145,7 @@ export async function CommunityContent() {
       <section className="order-1 mx-auto w-full min-w-0 max-w-[640px] space-y-5 xl:order-2">
         {displayName ? (
           <>
-            <NewPostForm displayName={displayName} />
+            <NewPostForm displayName={displayName} avatarData={names.avatarData} />
             <WritePublicLetter
               ownedStamps={stamps}
               customStamps={customStamps}
@@ -180,7 +189,7 @@ export async function CommunityContent() {
       <aside className={`order-2 xl:order-1 ${SIDE}`}>
         {membership ? <MembershipCard membership={membership} /> : null}
         <MembersDialog people={people} relations={directoryRelations} />
-        <StampAlbum collected={collected} premium={premium} viewerTier={access.tier} />
+        <StampAlbum collected={collected} premium={premium} viewerTier={viewerTier} />
       </aside>
 
       {/* Right: settings, circle. Below the left panels on phones. */}

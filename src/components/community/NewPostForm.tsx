@@ -4,12 +4,12 @@ import { Brush, Globe, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { DrawingPad } from "@/components/draw/DrawingPad";
+import { setWorkBusy } from "@/components/live/LiveRefresh";
 import { ImagePicker } from "@/components/social/ImagePicker";
+import { Avatar } from "@/components/ui/Avatar";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/buttonStyles";
 import { POST_KINDS, POST_KIND_HINT, POST_KIND_LABEL, type PostKind } from "@/lib/community/postKinds";
 import { MAX_POST_LENGTH } from "@/lib/community/postSchema";
-import { setWorkBusy } from "@/components/live/LiveRefresh";
-
 
 type Visibility = "public" | "private";
 
@@ -32,9 +32,11 @@ const LABEL = "text-[11px] uppercase tracking-[0.18em] text-white/45";
 
 interface NewPostFormProps {
   readonly displayName: string;
+  /** The member's own profile picture, or null to show their initial. */
+  readonly avatarData?: string | null;
 }
 
-export function NewPostForm({ displayName }: NewPostFormProps) {
+export function NewPostForm({ displayName, avatarData = null }: NewPostFormProps) {
   const router = useRouter();
   // The post type is optional, so it can stay empty. Visibility is required and starts on Public.
   const [kind, setKind] = useState<PostKind | null>(null);
@@ -45,15 +47,14 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Hold the page refresh while there is unsent text or an image, so the post box is never reset.
-  const hasDraft = body.trim().length > 0 || image !== null;
-  useEffect(() => {
-    setWorkBusy(hasDraft);
-    return () => setWorkBusy(false);
-  }, [hasDraft]);
-
   const hasContent = body.trim().length > 0 || image !== null;
   const canShare = hasContent && !isSubmitting;
+
+  // Hold the page refresh while there is unsent text or an image, so the post box is never reset.
+  useEffect(() => {
+    setWorkBusy(hasContent);
+    return () => setWorkBusy(false);
+  }, [hasContent]);
 
   const effectiveKind: PostKind = kind ?? FALLBACK_KIND;
   const visibilityHint = VISIBILITY_OPTIONS.find((option) => option.value === visibility)?.hint ?? "";
@@ -109,10 +110,13 @@ export function NewPostForm({ displayName }: NewPostFormProps) {
         className="space-y-5 rounded-[2rem] border border-white/10 bg-[#241a40]/80 p-6 shadow-2xl backdrop-blur sm:p-7"
       >
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-white/60">
-            Posting as <span className="font-semibold text-white">{displayName}</span>
-          </p>
-          <span className="text-xs text-white/40">{remaining} left</span>
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar name={displayName} imageData={avatarData} className="h-9 w-9 text-xs" />
+            <p className="min-w-0 truncate text-sm text-white/60">
+              Posting as <span className="font-semibold text-white">{displayName}</span>
+            </p>
+          </div>
+          <span className="shrink-0 text-xs text-white/40">{remaining} left</span>
         </div>
 
         <fieldset className="space-y-2">
