@@ -13,9 +13,20 @@ import { siteContent } from "@/content/siteContent";
 import { CommunityLink } from "@/components/auth/CommunityLink";
 import { CommunityTile } from "@/components/home/CommunityTile";
 
-/** Dark, translucent panel behind text so it stays readable over the animated background. */
-const READABLE_PANEL =
-  "w-[90%] rounded-3xl border border-white/10 bg-[#140f2a]/70 px-5 py-6 shadow-2xl backdrop-blur-md sm:px-8 sm:py-8";
+/**
+ * Background opacity for each panel. The number is the opacity percentage:
+ * 70 is quite dark, 45 is clearly see-through, 30 is very light.
+ * Change the number here to adjust that panel only.
+ */
+const EXPLORE_PANEL_OPACITY = 30;
+const MEMBERSHIP_PANEL_OPACITY = 30;
+
+/** Shared panel shape. The background opacity is added from the constants above. */
+const PANEL_BASE =
+  "w-[90%] rounded-3xl border border-white/10 px-5 py-6 shadow-2xl backdrop-blur-md sm:px-8 sm:py-8";
+
+const EXPLORE_PANEL = `${PANEL_BASE} bg-[#140f2a]/${EXPLORE_PANEL_OPACITY}`;
+const MEMBERSHIP_PANEL = `${PANEL_BASE} bg-[#140f2a]/${MEMBERSHIP_PANEL_OPACITY}`;
 
 /** Soft shadow for headings placed directly on the background. */
 const TEXT_SHADOW = "[text-shadow:0_2px_14px_rgba(10,6,24,0.85)]";
@@ -68,7 +79,7 @@ export default function HomePage() {
           </p>
 
           {/* 2. Explore SoulNest and the community, play, pen pal, and other cards. */}
-          <section aria-labelledby="explore-heading" className={`mt-10 ${READABLE_PANEL}`}>
+          <section aria-labelledby="explore-heading" className={`mt-10 ${EXPLORE_PANEL}`}>
             <h2 id="explore-heading" className="font-serif text-2xl text-white sm:text-3xl">
               Explore SoulNest
             </h2>
@@ -94,7 +105,7 @@ export default function HomePage() {
             {siteContent.hero.primaryCta}
           </a>
 
-          <div className={`mt-10 ${READABLE_PANEL}`}>
+          <div className={`mt-10 ${MEMBERSHIP_PANEL}`}>
             <p className="font-serif text-xl text-white sm:text-2xl">
               Memberships from $6 USD a month, through Patreon
             </p>
