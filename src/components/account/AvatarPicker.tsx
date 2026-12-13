@@ -1,29 +1,39 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { useEffect, useId, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { setAvatarFromLibraryAction } from "@/app/account/avatarLibraryActions";
+import { SubscriptionDialog } from "@/components/subscription/SubscriptionDialog";
 import { BTN_SECONDARY } from "@/components/ui/buttonStyles";
+import type { TierId } from "@/lib/membership/tiers";
 
-interface AvatarOption {
+export interface AvatarOption {
   readonly id: string;
   readonly label: string;
   readonly imageData: string;
+  readonly locked: boolean;
+  /** "free", "seed", "heart", "keepsake", or "admin". */
+  readonly requiredRule: string;
 }
 
 interface AvatarPickerProps {
-  /** Only the pictures this member's tier allows. The server filters them. */
+  /** Every library picture. Locked ones are shown with a lock. */
   readonly avatars: readonly AvatarOption[];
   readonly current: string | null;
 }
 
-/** A button that opens a pop-up with the pictures this member may use. */
+function isPaidTier(rule: string): rule is TierId {
+  return rule === "seed" || rule === "heart" || rule === "keepsake";
+}
+
+/** A button that opens a pop-up with every profile picture. Locked pictures open the membership plans. */
 export function AvatarPicker({ avatars, current }: AvatarPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [selected, setSelected] = useState<string | null>(current);
   const [error, setError] = useState<string | null>(null);
+  const [plan, setPlan] = useState<{ tier?: TierId; note?: string } | null>(null);
   const [pending, start] = useTransition();
   const titleId = useId();
 
@@ -47,7 +57,16 @@ export function AvatarPicker({ avatars, current }: AvatarPickerProps) {
     };
   }, [isOpen]);
 
-  function choose(avatar: AvatarOption): void {
+  function handleClick(avatar: AvatarOption): void {
+    if (avatar.locked) {
+      setPlan(
+        isPaidTier(avatar.requiredRule)
+          ? { tier: avatar.requiredRule }
+          : { note: "This picture is reserved for the SoulNest team." },
+      );
+      return;
+    }
+
     setError(null);
     start(async () => {
       const result = await setAvatarFromLibraryAction(avatar.id);
@@ -74,7 +93,7 @@ export function AvatarPicker({ avatars, current }: AvatarPickerProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#241a40] shadow-2xl"
+        className="relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#241a40] shadow-2xl"
       >
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/10 px-6 py-5">
           <div>
@@ -95,26 +114,36 @@ export function AvatarPicker({ avatars, current }: AvatarPickerProps) {
 
         <div className="min-h-0 flex-1 overflow-y-auto p-6 [scrollbar-width:thin]">
           {avatars.length === 0 ? (
-            <p className="text-sm text-white/55">No pictures are available for your plan yet.</p>
+            <p className="text-sm text-white/55">No pictures are available yet.</p>
           ) : (
-            <ul role="radiogroup" aria-label="Avatars" className="grid grid-cols-3 gap-4 sm:grid-cols-4">
+            <ul role="list" className="grid grid-cols-3 gap-4 sm:grid-cols-4">
               {avatars.map((avatar) => {
-                const on = selected === avatar.imageData;
+                const on = !avatar.locked && selected === avatar.imageData;
                 return (
                   <li key={avatar.id} className="min-w-0">
                     <button
                       type="button"
-                      role="radio"
-                      aria-checked={on}
-                      aria-label={avatar.label}
+                      aria-pressed={on}
+                      aria-label={avatar.locked ? `${avatar.label}, locked. View membership plans.` : avatar.label}
                       disabled={pending}
-                      onClick={() => choose(avatar)}
-                      className={`aspect-square w-full overflow-hidden rounded-full border-2 transition hover:scale-105 disabled:opacity-60 ${
+                      onClick={() => handleClick(avatar)}
+                      className={`relative aspect-square w-full overflow-hidden rounded-full border-2 transition hover:scale-105 disabled:opacity-60 ${
                         on ? "border-[#b5f5da] ring-2 ring-[#b5f5da]/40" : "border-white/15"
                       }`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={avatar.imageData} alt="" className="h-full w-full object-cover" />
+                      <img
+                        src={avatar.imageData}
+                        alt=""
+                        className={`h-full w-full object-cover ${avatar.locked ? "opacity-45 grayscale" : ""}`}
+                      />
+                      {avatar.locked ? (
+                        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
+                          <span className="rounded-full bg-[#241a40]/85 p-2 text-white shadow-lg">
+                            <Lock className="h-4 w-4" />
+                          </span>
+                        </span>
+                      ) : null}
                     </button>
                     <p className="mt-2 truncate text-center text-xs text-white/60">{avatar.label}</p>
                   </li>
@@ -144,7 +173,17 @@ export function AvatarPicker({ avatars, current }: AvatarPickerProps) {
       >
         Choose avatar
       </button>
+
       {mounted && dialog ? createPortal(dialog, document.body) : null}
+
+      {plan ? (
+        <SubscriptionDialog
+          requiredTier={plan.tier}
+          note={plan.note}
+          showPlans={plan.tier !== undefined}
+          onClose={() => setPlan(null)}
+        />
+      ) : null}
     </>
   );
 }

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PenPalActionButton } from "@/components/penpal/PenPalWidgets";
 import { FollowButton } from "@/components/social/FollowButton";
+import { Avatar } from "@/components/ui/Avatar";
 import type { FeedPost } from "@/lib/community/communityRepository";
 import type { Relations } from "@/lib/penpal/penPalContactsRepository";
 import { CommentSection, avatarGradient, commentInputId } from "./CommentSection";
@@ -159,12 +160,11 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
   return (
     <article className="flex flex-col rounded-3xl border border-white/10 bg-[#2a2050]/70 p-4 shadow-xl backdrop-blur transition duration-300 sm:p-5 md:hover:-translate-y-1 md:hover:border-white/20 md:hover:shadow-2xl">
       <header className="flex items-start gap-3">
-        <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-semibold text-[#2a1f4a] ${avatarGradient(post.displayName)}`}
-          aria-hidden="true"
-        >
-          {post.displayName.charAt(0).toUpperCase()}
-        </span>
+        <Avatar
+          name={post.displayName}
+          imageData={post.authorAvatar}
+          gradient={avatarGradient(post.displayName)}
+        />
 
         <div className="min-w-0 flex-1">
           <Link
@@ -198,7 +198,7 @@ export function PostCard({ post, isSignedIn, relations }: PostCardProps) {
                   onClick={() => setMenuOpen(false)}
                   className="fixed inset-0 z-10 cursor-default"
                 />
-                <div className="absolute right-0 top-9 z-20 w-56 rounded-xl border border-white/10 bg-[#30265a] p-1.5 shadow-2xl">
+                <div className="absolute right-0 top-9 z-20 w-56 max-w-[calc(100vw-3rem)] rounded-xl border border-white/10 bg-[#30265a] p-1.5 shadow-2xl">
                   {post.canDelete ? (
                     <button
                       type="button"

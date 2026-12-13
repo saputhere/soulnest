@@ -6,10 +6,11 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { markPublicLetterReadAction } from "@/app/community/pen-pal/mailActions";
 import { deletePublicLetterAction } from "@/app/community/public-letter/adminLetterActions";
 import { AdminLetterEditor, type StampOption } from "@/components/community/AdminLetterEditor";
-import { LetterStampView } from "@/components/community/LetterStampView";
 import { LetterText } from "@/components/penpal/LetterText";
 import { PaperBody, paperSurfaceStyle } from "@/components/penpal/letter/PaperSurface";
 import { SignatureView } from "@/components/signature/SignatureView";
+import { StampPreview } from "@/components/stamps/StampPreview";
+import { Avatar } from "@/components/ui/Avatar";
 import { FONT_STACK, SIZE_REM, splitLetter } from "@/lib/penpal/letterMarkup";
 import type { PublicLetter } from "@/lib/penpal/publicLetterRepository";
 import { STATIONERY, type Stationery } from "@/lib/penpal/slowMailRules";
@@ -116,12 +117,11 @@ export function PublicLetterPost({
   return (
     <article className="flex flex-col rounded-3xl border border-white/10 bg-[#2a2050]/70 p-4 shadow-xl backdrop-blur sm:p-5">
       <header className="flex items-start gap-3">
-        <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-semibold text-[#2a1f4a] ${avatarGradient(letter.authorName)}`}
-          aria-hidden="true"
-        >
-          {letter.authorName.charAt(0).toUpperCase()}
-        </span>
+        <Avatar
+          name={letter.authorName}
+          imageData={letter.authorAvatar}
+          gradient={avatarGradient(letter.authorName)}
+        />
 
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-2 text-sm font-semibold leading-tight text-white">
@@ -137,23 +137,28 @@ export function PublicLetterPost({
             {showEdited ? ` · edited ${formatStamp(letter.editedAt ?? letter.createdAt)}` : ""}
           </p>
         </div>
-
-        <LetterStampView stampId={letter.stampId} />
       </header>
 
       <div ref={paperRef} className="relative mt-4 overflow-hidden rounded-2xl p-4 sm:p-6" style={paperSurfaceStyle(paper)}>
-        <PaperBody paper={paper}>
-          {style.greeting ? <div>{style.greeting}</div> : null}
-          <div style={textStyle}>
-            <LetterText raw={text} ink={paper.ink} />
-          </div>
-          {style.closing ? <div className="text-right">{style.closing}</div> : null}
+        {/* The stamp sits inside the paper's top-right corner. The letter text keeps clear of it. */}
+        <div className="absolute right-3 top-3 z-10 h-16 w-12 sm:right-4 sm:top-4 sm:h-20 sm:w-14">
+          <StampPreview stampId={letter.stampId} className="rounded-md" />
+        </div>
 
-          {letter.signature ? (
-            <div className="flex h-16 items-end justify-end" style={{ fontSize: "28px" }}>
-              <SignatureView signature={letter.signature} ink={paper.ink} className="h-full max-w-[60%]" />
+        <PaperBody paper={paper}>
+          <div className="pr-14 sm:pr-16">
+            {style.greeting ? <div>{style.greeting}</div> : null}
+            <div style={textStyle}>
+              <LetterText raw={text} ink={paper.ink} />
             </div>
-          ) : null}
+            {style.closing ? <div className="text-right">{style.closing}</div> : null}
+
+            {letter.signature ? (
+              <div className="flex h-16 items-end justify-end" style={{ fontSize: "28px" }}>
+                <SignatureView signature={letter.signature} ink={paper.ink} className="h-full max-w-[60%]" />
+              </div>
+            ) : null}
+          </div>
         </PaperBody>
       </div>
 

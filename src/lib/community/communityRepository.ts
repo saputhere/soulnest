@@ -29,6 +29,8 @@ export interface FeedPost {
   readonly displayName: string;
   readonly createdAt: string;
   readonly authorId: string;
+  /** The author's profile picture as a data URL, or null if they haven't chosen one. */
+  readonly authorAvatar: string | null;
   /** Only populated for admins. */
   readonly realName: string | null;
   readonly likeCount: number;
@@ -48,6 +50,7 @@ interface PostRow {
   created_at: string;
   author_id: string;
   real_name: string | null;
+  author_avatar: string | null;
   like_count: number;
   liked_by_me: boolean;
 }
@@ -168,6 +171,7 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
       p.created_at,
       p.user_id AS author_id,
       u.full_name AS real_name,
+      u.avatar_data AS author_avatar,
       (SELECT count(*)::int FROM post_likes l WHERE l.post_id = p.id) AS like_count,
       EXISTS (
         SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ${viewerId}::uuid
@@ -240,6 +244,7 @@ export async function listVisiblePosts(viewer: Viewer | null): Promise<FeedPost[
   return posts.map((row) => ({
     id: row.id,
     authorId: row.author_id,
+    authorAvatar: row.author_avatar,
     kind: row.kind,
     visibility: row.visibility,
     body: row.body,

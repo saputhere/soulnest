@@ -92,7 +92,9 @@ function StampLightbox({ stampId, fallbackLabel, locked, onClose }: StampLightbo
         </h2>
 
         {stamp ? (
-          <span className={`mt-2 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] ${RARITY_TONE[stamp.rarity]}`}>
+          <span
+            className={`mt-2 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] ${RARITY_TONE[stamp.rarity]}`}
+          >
             {RARITY_LABEL[stamp.rarity]}
           </span>
         ) : null}
@@ -114,16 +116,13 @@ interface StampPreviewProps {
   readonly stampId: string;
   /** Name for uploaded stamps. Built-in stamps use their own name. */
   readonly fallbackLabel?: string;
-  /** Greys the stamp out and says it is locked in the large view. */
+  /** Greys the stamp out in the large view. */
   readonly locked?: boolean;
-  /** Extra classes for the button, such as rounding or a hover lift. */
+  /** Extra classes for the button. */
   readonly className?: string;
 }
 
-/**
- * A stamp that shows its name on hover and opens a large view when clicked.
- * Use it anywhere a stamp appears. It fills the box it is placed in.
- */
+/** A stamp that opens a large view when clicked. It fills the box it is placed in. No hover text. */
 export function StampPreview({ stampId, fallbackLabel, locked = false, className = "" }: StampPreviewProps) {
   const [open, setOpen] = useState(false);
   const name = stampName(stampId, fallbackLabel);
@@ -134,15 +133,9 @@ export function StampPreview({ stampId, fallbackLabel, locked = false, className
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`${name}${locked ? ", locked" : ""}. Open larger view.`}
-        className={`group relative block h-full w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${className}`}
+        className={`block h-full w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${className}`}
       >
         <StampDisplay stampId={stampId} locked={locked} />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-full z-30 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#2a1f4a] px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition group-hover:opacity-100 group-focus-visible:opacity-100"
-        >
-          {name}
-        </span>
       </button>
 
       {open ? (

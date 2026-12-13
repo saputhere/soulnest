@@ -11,7 +11,7 @@ import { getAddress } from "@/lib/account/accountRepository";
 import { getAccountEmail } from "@/lib/account/emailChange";
 import { getAccountNames } from "@/lib/community/communityRepository";
 import { getViewer } from "@/lib/community/viewer";
-import { avatarsFor } from "@/lib/library/avatarAccess";
+import { avatarLibraryFor } from "@/lib/library/avatarAccess";
 import { getProfileSignature } from "@/lib/signature/signatureRepository";
 
 const SECTION = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-6 shadow-xl backdrop-blur sm:p-8";
@@ -37,7 +37,7 @@ export async function AccountContent() {
     getAddress(viewer.id),
     getAccountEmail(viewer.id),
     getProfileSignature(viewer.id),
-    avatarsFor(viewer.id),
+    avatarLibraryFor(viewer.id),
   ]);
   const label = names.displayName ?? names.fullName?.trim() ?? "Member";
 

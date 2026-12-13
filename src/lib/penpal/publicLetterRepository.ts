@@ -6,6 +6,8 @@ export interface PublicLetter {
   readonly id: string;
   readonly mine: boolean;
   readonly authorName: string;
+  /** The author's profile picture as a data URL, or null if they haven't chosen one. */
+  readonly authorAvatar: string | null;
   readonly createdAt: string;
   /** Set when the letter was last changed. Null if it has never been edited. */
   readonly editedAt: string | null;
@@ -37,6 +39,7 @@ interface PublicLetterRow {
   id: string;
   author_id: string;
   author_name: string;
+  author_avatar: string | null;
   body: string;
   image_data: string | null;
   stationery: Stationery;
@@ -65,7 +68,7 @@ export async function addPublicLetter(authorId: string, input: NewPublicLetter):
   return rows[0]?.id ?? null;
 }
 
-/** The latest public letters, newest first. Each one carries its signature. */
+/** The latest public letters, newest first. Each one carries its signature and the author's picture. */
 export async function listPublicLetters(viewerId: string): Promise<PublicLetter[]> {
   const sql = getSql();
   const rows = (await sql`
@@ -73,6 +76,7 @@ export async function listPublicLetters(viewerId: string): Promise<PublicLetter[
       l.id,
       l.author_id,
       COALESCE(u.display_name, 'Member') AS author_name,
+      u.avatar_data AS author_avatar,
       l.body,
       l.image_data,
       l.stationery,
@@ -92,6 +96,7 @@ export async function listPublicLetters(viewerId: string): Promise<PublicLetter[
     id: row.id,
     mine: row.author_id === viewerId,
     authorName: row.author_name,
+    authorAvatar: row.author_avatar,
     createdAt: row.created_at,
     editedAt: row.edited_at,
     body: row.body,

@@ -1,99 +1,146 @@
 "use client";
 
-import { ChevronDown, Images } from "lucide-react";
-import { useState } from "react";
-import { STAMPS, type Rarity } from "@/lib/stamps/stampCatalog";
-import { StampArt } from "./StampArt";
+import { ChevronDown, Lock } from "lucide-react";
+import { useId, useState } from "react";
+import { StampDisplay } from "@/components/stamps/StampDisplay";
+import { StampPreview } from "@/components/stamps/StampPreview";
+import { SubscriptionDialog } from "@/components/subscription/SubscriptionDialog";
+import { hasTier, TIERS, type TierId } from "@/lib/membership/tiers";
 
-const CARD = "overflow-hidden rounded-3xl border border-white/10 bg-[#241a40]/75 shadow-xl backdrop-blur";
+export interface AlbumStamp {
+  readonly id: string;
+  readonly label: string;
+}
 
-const RARITY_LABEL: Record<Rarity, string> = {
-  common: "Common",
-  rare: "Rare",
-  epic: "Epic",
-  legendary: "Legendary",
-};
+export interface PremiumAlbumStamp extends AlbumStamp {
+  /** The lowest paid tier that unlocks this stamp. */
+  readonly requiredTier: TierId;
+}
 
-const RARITY_TEXT: Record<Rarity, string> = {
-  common: "text-white/55",
-  rare: "text-[#c5b3ff]",
-  epic: "text-[#ffb27a]",
-  legendary: "text-[#ffd98a]",
-};
+interface StampAlbumProps {
+  /** Stamps the viewer has collected or can use. */
+  readonly collected: readonly AlbumStamp[];
+  /** Paid-tier stamps the viewer doesn't have yet. */
+  readonly premium: readonly PremiumAlbumStamp[];
+  readonly viewerTier: TierId;
+}
 
-/** Collapsed by default. Collected stamps are in colour, and locked ones show how to earn them. */
-export function StampAlbum({ owned }: { readonly owned: readonly string[] }) {
-  const [open, setOpen] = useState(false);
-  const ownedSet = new Set(owned);
-  const locked = STAMPS.filter((stamp) => !ownedSet.has(stamp.id));
+const PANEL = "rounded-3xl border border-white/10 bg-[#241a40]/80 p-5 shadow-xl backdrop-blur";
+const TILE = "relative aspect-[4/5] w-full";
+const CAPTION = "mt-1.5 truncate text-center text-[11px] text-white/60";
+
+function tierName(tier: TierId): string {
+  return TIERS.find((item) => item.id === tier)?.name ?? tier;
+}
+
+function Collapsible({
+  title,
+  count,
+  defaultOpen = false,
+  children,
+}: {
+  readonly title: string;
+  readonly count: number;
+  readonly defaultOpen?: boolean;
+  readonly children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const panelId = useId();
 
   return (
-    <section className={CARD} aria-labelledby="album-heading">
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03]">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-controls="album-body"
-        className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left transition hover:bg-white/[0.04]"
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
       >
-        <span className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-[#ffd29a]">
-            <Images className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span>
-            <span id="album-heading" className="block font-serif text-xl text-white">
-              Stamp album
-            </span>
-            <span className="text-xs text-white/50">
-              {ownedSet.size} of {STAMPS.length} collected
-            </span>
-          </span>
+        <span className="font-serif text-lg text-white">
+          {title} <span className="ml-1 text-xs text-white/50">({count})</span>
         </span>
         <ChevronDown
-          className={`h-5 w-5 text-white/60 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
+          className={`h-4 w-4 shrink-0 text-white/60 transition-transform ${open ? "rotate-180" : ""}`}
           aria-hidden="true"
         />
       </button>
-
       {open ? (
-        <div id="album-body" className="border-t border-white/10 p-6">
-          <ul className="grid grid-cols-4 gap-3">
-            {STAMPS.map((stamp) => {
-              const have = ownedSet.has(stamp.id);
-              return (
-                <li
-                  key={stamp.id}
-                  className="flex flex-col items-center gap-1"
-                  title={have ? `${stamp.label} (${RARITY_LABEL[stamp.rarity]})` : stamp.earn.hint}
-                >
-                  <div className="h-14 w-14">
-                    <StampArt stampId={stamp.id} locked={!have} />
-                  </div>
-                  <span className="text-center text-[10px] leading-tight text-white/65">
-                    {have ? stamp.label : "Locked"}
-                  </span>
-                  <span className={`text-[9px] uppercase tracking-wide ${RARITY_TEXT[stamp.rarity]}`}>
-                    {RARITY_LABEL[stamp.rarity]}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-
-          {locked.length > 0 ? (
-            <div className="mt-5 border-t border-white/10 pt-4">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-white/45">How to earn</p>
-              <ul className="mt-2 space-y-1 text-xs text-white/60">
-                {locked.map((stamp) => (
-                  <li key={stamp.id}>
-                    {stamp.label}: {stamp.earn.hint}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+        <div id={panelId} className="px-4 pb-4">
+          {children}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+export function StampAlbum({ collected, premium, viewerTier }: StampAlbumProps) {
+  const [plan, setPlan] = useState<TierId | null>(null);
+
+  return (
+    <section className={PANEL} aria-labelledby="stamp-album-heading">
+      <h2 id="stamp-album-heading" className="font-serif text-xl text-white">
+        Stamp album
+      </h2>
+
+      <div className="mt-4 space-y-3">
+        <Collapsible title="Collected Stamps" count={collected.length} defaultOpen>
+          {collected.length === 0 ? (
+            <p className="text-sm text-white/55">No stamps collected yet. Write letters to earn them.</p>
+          ) : (
+            <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+              {collected.map((stamp) => (
+                <li key={stamp.id} className="min-w-0">
+                  <div className={TILE}>
+                    <StampPreview stampId={stamp.id} fallbackLabel={stamp.label} />
+                  </div>
+                  <p className={CAPTION}>{stamp.label}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Collapsible>
+
+        <Collapsible title="Premium Uncollected" count={premium.length}>
+          {premium.length === 0 ? (
+            <p className="text-sm text-white/55">No premium stamps waiting for you right now.</p>
+          ) : (
+            <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+              {premium.map((stamp) => {
+                const locked = !hasTier(viewerTier, stamp.requiredTier);
+                return (
+                  <li key={stamp.id} className="min-w-0">
+                    <div className={TILE}>
+                      {locked ? (
+                        <button
+                          type="button"
+                          onClick={() => setPlan(stamp.requiredTier)}
+                          aria-label={`${stamp.label}, locked. View membership plans.`}
+                          className="block h-full w-full rounded-md transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-white"
+                        >
+                          <StampDisplay stampId={stamp.id} locked />
+                          <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
+                            <span className="rounded-full bg-[#241a40]/85 p-2 text-white shadow-lg">
+                              <Lock className="h-4 w-4" />
+                            </span>
+                          </span>
+                        </button>
+                      ) : (
+                        <StampPreview stampId={stamp.id} fallbackLabel={stamp.label} />
+                      )}
+                    </div>
+                    <p className={CAPTION}>{stamp.label}</p>
+                    {locked ? (
+                      <p className="text-center text-[10px] text-[#ffe6bd]/80">{tierName(stamp.requiredTier)} plan</p>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Collapsible>
+      </div>
+
+      {plan ? <SubscriptionDialog requiredTier={plan} onClose={() => setPlan(null)} /> : null}
     </section>
   );
 }
