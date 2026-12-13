@@ -41,19 +41,32 @@ export default function HomePage() {
           }
         />
 
-        <main className="flex flex-col items-center px-6 pb-12 pt-14 text-center">
+        <main className="flex w-full flex-col items-center px-4 pb-12 pt-14 text-center sm:px-6">
           <span className="inline-flex items-center gap-2 rounded-full border border-line bg-raised/60 px-4 py-1.5 text-sm font-medium text-ink-muted backdrop-blur">
             <span className="h-2 w-2 animate-pulse rounded-full bg-gold-strong" aria-hidden="true" />
             {siteContent.hero.badge}
           </span>
 
-          <h1 className="mt-6 max-w-3xl font-serif text-4xl font-semibold leading-[1.08] text-ink sm:text-5xl lg:text-6xl">
+          <h1 className="mt-6 w-[90%] font-serif text-4xl font-semibold leading-[1.08] text-ink sm:text-5xl lg:text-6xl">
             {siteContent.hero.headline}
           </h1>
 
-          <p className="mx-auto mt-5 max-w-4xl text-base leading-relaxed text-ink-muted sm:text-lg">
+          <p className="mt-5 w-[90%] text-base leading-relaxed text-ink-muted sm:text-lg">
             {siteContent.hero.subheadline}
           </p>
+
+          {/* Explore SoulNest: sits directly above the subscription button. */}
+          <section aria-labelledby="explore-heading" className="mt-10 w-[90%]">
+            <h2 id="explore-heading" className="font-serif text-2xl text-white sm:text-3xl">
+              Explore SoulNest
+            </h2>
+            <p className="mt-2 text-sm text-white/55 sm:text-base">Everything you can open today.</p>
+            <p className="mt-6 text-left text-base leading-relaxed text-white/70 sm:text-center sm:text-lg md:text-xl">
+              SoulNest is a slow pen pal community from Sri Lanka. Write letters on paper you choose, send them to a pen
+              pal you have chosen, and wait for a reply that is worth the wait. Each membership also brings handmade
+              keepsakes to your door, including bookmarks, postcards, Lomo cards, and printed prints, packed by hand.
+            </p>
+          </section>
 
           {/* Goes to the membership tiers on this page. Payment happens on Patreon from the tier cards. */}
           <a
@@ -63,32 +76,29 @@ export default function HomePage() {
             {siteContent.hero.primaryCta}
           </a>
 
-          <div className="mx-auto mt-10 max-w-2xl">
+          <div className="mt-10 w-[90%]">
             <p className="font-serif text-xl text-white sm:text-2xl">Memberships from $6 USD a month, through Patreon</p>
-            <p className="mt-3 text-sm leading-relaxed text-ink-muted sm:text-base">
-              Every month, something made slowly arrives just for you. Start with letters and play, grow into a
-              handmade box, and let each season bring a little more care to your door. Choose the tier that fits
-              your heart, and take your time to see what each one holds.
+            <p className="mt-3 text-left text-sm leading-relaxed text-ink-muted sm:text-center sm:text-base md:text-lg">
+              Every month, something made slowly arrives just for you. Start with letters and play, grow into a handmade
+              box, and let each season bring a little more care to your door. Choose the tier that fits your heart, and
+              take your time to see what each one holds.
             </p>
           </div>
 
-          <section aria-labelledby="explore-heading" className="mt-16 w-full max-w-6xl">
-            <h2 id="explore-heading" className="font-serif text-2xl text-white sm:text-3xl">
-              Explore SoulNest
+          <section aria-labelledby="features-heading" className="mt-16 w-[90%]">
+            <h2 id="features-heading" className="sr-only">
+              Features
             </h2>
-            <p className="mt-2 text-sm text-white/55">Everything you can open today.</p>
-            <div className="mt-8">
-              <FeatureHub
-                communityTile={
-                  <Suspense fallback={<div className="h-60 animate-pulse rounded-3xl bg-white/5" aria-hidden="true" />}>
-                    <CommunityTile />
-                  </Suspense>
-                }
-              />
-            </div>
+            <FeatureHub
+              communityTile={
+                <Suspense fallback={<div className="h-60 animate-pulse rounded-3xl bg-white/5" aria-hidden="true" />}>
+                  <CommunityTile />
+                </Suspense>
+              }
+            />
           </section>
 
-          <Suspense fallback={<div className="mx-auto mt-14 h-96 max-w-6xl animate-pulse rounded-[2rem] bg-white/5" aria-hidden="true" />}>
+          <Suspense fallback={<div className="mx-auto mt-14 h-96 w-[90%] animate-pulse rounded-[2rem] bg-white/5" aria-hidden="true" />}>
             <MembershipTiers />
           </Suspense>
         </main>
@@ -110,7 +120,7 @@ export default function HomePage() {
               Terms of use
             </Link>
           </nav>
-          <nav aria-label="More from SoulNest" className="mx-auto mt-12 flex max-w-3xl flex-wrap justify-center gap-4 text-sm">
+          <nav aria-label="More from SoulNest" className="mx-auto mt-12 flex w-[90%] flex-wrap justify-center gap-4 text-sm">
             <a href="/pen-pals" className="text-[#b5f5da] underline-offset-4 hover:underline">
               Slow letters and pen pals
             </a>
