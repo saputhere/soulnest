@@ -1,5 +1,6 @@
 import { FollowButton } from "@/components/social/FollowButton";
 import { PenPalActionButton } from "@/components/penpal/PenPalWidgets";
+import { Avatar } from "@/components/ui/Avatar";
 import type { DirectoryPerson } from "@/lib/social/directoryRepository";
 import type { Relations } from "@/lib/penpal/penPalContactsRepository";
 
@@ -21,9 +22,12 @@ export function MemberDirectory({ people, relations }: MemberDirectoryProps) {
         return (
           <li key={person.id} className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c9f7e3] to-[#cfeaff] font-semibold text-[#2a1f4a]">
-                {person.name.charAt(0).toUpperCase()}
-              </span>
+              <Avatar
+                name={person.name}
+                imageData={person.avatarData}
+                gradient="from-[#c9f7e3] to-[#cfeaff]"
+                className="h-10 w-10 text-sm"
+              />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-white">{person.name}</p>
                 <p className="text-[11px] text-white/45">{person.isPrivate ? "Private account" : "Public account"}</p>

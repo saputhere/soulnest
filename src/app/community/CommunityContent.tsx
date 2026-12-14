@@ -110,7 +110,7 @@ export async function CommunityContent() {
     canEditOwnPublicLetters(viewer.id),
     getProfileSignature(viewer.id),
   ]);
-  const penPals = penContacts.map((contact) => ({ id: contact.id, name: contact.name }));
+  const penPals = penContacts.map((contact) => ({ id: contact.id, name: contact.name, avatarData: contact.avatarData }));
 
   // Every paid-tier stamp goes in the premium section, whether or not the viewer owns it.
   const premium = await premiumStampsList();

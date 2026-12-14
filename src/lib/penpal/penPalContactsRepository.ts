@@ -18,6 +18,8 @@ export interface IncomingPenRequest {
 export interface PenContact {
   readonly id: string;
   readonly name: string;
+  /** The pen pal's profile picture as a data URL, or null if they haven't chosen one. */
+  readonly avatarData: string | null;
   /** What I share with them. */
   readonly iShare: { readonly phone: boolean; readonly address: boolean };
   /** What they share with me. */
@@ -158,6 +160,7 @@ export async function listPenContacts(userId: string): Promise<PenContact[]> {
   const rows = (await sql`
     SELECT c.friend_id AS id,
       COALESCE(u.display_name, 'Member') AS name,
+      u.avatar_data,
       c.share_phone AS my_phone,
       c.share_address AS my_address,
       COALESCE(f.share_phone, false) AS their_phone,
@@ -173,6 +176,7 @@ export async function listPenContacts(userId: string): Promise<PenContact[]> {
   `) as {
     id: string;
     name: string;
+    avatar_data: string | null;
     my_phone: boolean;
     my_address: boolean;
     their_phone: boolean;
@@ -195,6 +199,7 @@ export async function listPenContacts(userId: string): Promise<PenContact[]> {
     return {
       id: row.id,
       name: row.name,
+      avatarData: row.avatar_data,
       iShare: { phone: row.my_phone, address: row.my_address },
       theyShare: { phone: row.their_phone, address: row.their_address },
       phone,

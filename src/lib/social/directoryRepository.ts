@@ -4,6 +4,8 @@ import type { Relation } from "./socialRepository";
 export interface DirectoryPerson {
   readonly id: string;
   readonly name: string;
+  /** The member's profile picture as a data URL, or null if they haven't chosen one. */
+  readonly avatarData: string | null;
   readonly isPrivate: boolean;
   readonly relation: Relation;
   readonly waitingForPenPal: boolean;
@@ -12,11 +14,13 @@ export interface DirectoryPerson {
 export interface WaitingPenPal {
   readonly id: string;
   readonly name: string;
+  readonly avatarData: string | null;
 }
 
 interface DirectoryRow {
   id: string;
   name: string;
+  avatar_data: string | null;
   is_private: boolean;
   out_status: string | null;
   in_status: string | null;
@@ -43,6 +47,7 @@ export async function searchPeople(viewerId: string, query: string): Promise<Dir
   const rows = (await sql`
     SELECT u.id,
       COALESCE(u.display_name, 'Member') AS name,
+      u.avatar_data,
       u.is_private,
       (SELECT f.status FROM follows f WHERE f.follower_id = ${viewerId}::uuid AND f.followee_id = u.id) AS out_status,
       (SELECT f.status FROM follows f WHERE f.follower_id = u.id AND f.followee_id = ${viewerId}::uuid) AS in_status,
@@ -58,6 +63,7 @@ export async function searchPeople(viewerId: string, query: string): Promise<Dir
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
+    avatarData: row.avatar_data,
     isPrivate: row.is_private,
     relation: relationFrom(row.out_status, row.in_status),
     waitingForPenPal: row.waiting,
@@ -68,14 +74,14 @@ export async function searchPeople(viewerId: string, query: string): Promise<Dir
 export async function listWaitingPenPals(viewerId: string): Promise<WaitingPenPal[]> {
   const sql = getSql();
   const rows = (await sql`
-    SELECT p.user_id AS id, COALESCE(u.display_name, 'Member') AS name
+    SELECT p.user_id AS id, COALESCE(u.display_name, 'Member') AS name, u.avatar_data
     FROM pen_pal_pool p
     JOIN users u ON u.id = p.user_id
     WHERE p.user_id <> ${viewerId}::uuid
       AND NOT EXISTS (SELECT 1 FROM pen_pal_links l WHERE l.user_id = p.user_id)
     ORDER BY p.created_at ASC
     LIMIT 60
-  `) as { id: string; name: string }[];
+  `) as { id: string; name: string; avatar_data: string | null }[];
 
-  return rows.map((row) => ({ id: row.id, name: row.name }));
+  return rows.map((row) => ({ id: row.id, name: row.name, avatarData: row.avatar_data }));
 }
