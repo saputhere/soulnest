@@ -5,10 +5,18 @@ import { AccountContent } from "./AccountContent";
 const NAV_BUTTON =
   "inline-flex items-center rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm text-white/80 transition hover:bg-white/10 hover:text-white";
 
+/**
+ * Width of the whole account section.
+ * - w-[90%]: the width on phones and tablets.
+ * - max-w-[80%]: the widest it can get on large screens. Change 80 to adjust it.
+ * The percentages are of the screen width, because this wrapper sits directly in the full-width page.
+ */
+const SECTION_WIDTH = "w-[90%] max-w-[80%]";
+
 export default function AccountPage() {
   return (
     <div className="dark min-h-dvh bg-canvas text-ink">
-      <div className="mx-auto max-w-3xl px-5 pb-16 pt-6 sm:pt-8">
+      <div className={`mx-auto ${SECTION_WIDTH} pb-16 pt-6 sm:pt-8`}>
         <nav aria-label="Account" className="flex items-center justify-end gap-2">
           <Link href="/community" className={NAV_BUTTON}>
             Community
@@ -21,7 +29,7 @@ export default function AccountPage() {
         <header className="mt-10">
           <p className="text-xs uppercase tracking-[0.3em] text-white/50">Your SoulNest</p>
           <h1 className="mt-3 font-serif text-4xl font-semibold text-white sm:text-5xl">Your account</h1>
-          <p className="mt-3 text-white/65">Your photo, profile, signature, pen pal profile, and shipping address.</p>
+          <p className="mt-3 text-white/65">Your photo, settings, and membership in one place.</p>
         </header>
 
         <Suspense fallback={<div className="mt-10 h-64 animate-pulse rounded-3xl bg-white/5" />}>
