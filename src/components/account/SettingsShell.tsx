@@ -1,13 +1,26 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
+import { Handshake, MapPin, MessageCircle, PenLine, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
+/** Icon names are plain strings, so the server can pass them to this client component. */
+export type SettingsIconKey = "profile" | "photo" | "messages" | "pen-pals" | "membership" | "shipping";
+
+const ICONS: Record<SettingsIconKey, LucideIcon> = {
+  profile: UserRound,
+  photo: PenLine,
+  messages: MessageCircle,
+  "pen-pals": Handshake,
+  membership: Sparkles,
+  shipping: MapPin,
+};
+
+/** A settings category. Everything here must be plain data or JSX, so it can cross from server to client. */
 export interface SettingsCategory {
   readonly id: string;
   readonly label: string;
   readonly description: string;
-  readonly Icon: LucideIcon;
+  readonly icon: SettingsIconKey;
   readonly content: ReactNode;
 }
 
@@ -56,6 +69,7 @@ export function SettingsShell({ categories }: SettingsShellProps) {
       >
         {categories.map((category, index) => {
           const on = category.id === active.id;
+          const Icon = ICONS[category.icon];
           return (
             <button
               key={category.id}
@@ -76,7 +90,7 @@ export function SettingsShell({ categories }: SettingsShellProps) {
                   : "border-white/10 bg-white/[0.03] text-white/70 hover:bg-white/[0.06] hover:text-white"
               }`}
             >
-              <category.Icon className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
+              <Icon className="h-4 w-4 shrink-0 text-[#b5f5da]" aria-hidden="true" />
               <span className="text-sm font-semibold">{category.label}</span>
             </button>
           );

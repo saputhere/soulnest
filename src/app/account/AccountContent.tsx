@@ -1,5 +1,4 @@
 import { connection } from "next/server";
-import { Handshake, MapPin, MessageCircle, PenLine, Sparkles, UserRound } from "lucide-react";
 import { AddressForm } from "@/components/account/AddressForm";
 import { AvatarPicker } from "@/components/account/AvatarPicker";
 import { AvatarUploader } from "@/components/account/AvatarUploader";
@@ -55,15 +54,17 @@ export async function AccountContent() {
     {
       id: "profile",
       label: "Profile",
-      description: "Your display name is how others see you. A change to your email is confirmed by a link sent to the new address.",
-      Icon: UserRound,
+      description:
+        "Your display name is how others see you. A change to your email is confirmed by a link sent to the new address.",
+      icon: "profile",
       content: <ProfileForm displayName={names.displayName ?? ""} email={account.email} isLocal={account.isLocal} />,
     },
     {
       id: "photo",
       label: "Photo & signature",
-      description: "Your picture appears beside your name across SoulNest. Your signature appears under \u201CWith love,\u201D on your letters.",
-      Icon: PenLine,
+      description:
+        "Your picture appears beside your name across SoulNest. Your signature appears under \u201CWith love,\u201D on your letters.",
+      icon: "photo",
       content: (
         <div className="space-y-10">
           <div className="space-y-4">
@@ -84,21 +85,22 @@ export async function AccountContent() {
       id: "messages",
       label: "Messages",
       description: "Choose which key sends a message. Your choice applies to comments and messages on this device.",
-      Icon: MessageCircle,
+      icon: "messages",
       content: <MessageSendPreference />,
     },
     {
       id: "pen-pals",
       label: "Pen pals",
-      description: "Your postal code sets how long your letters take. Your home address and phone stay private unless you share them with connected pen pals.",
-      Icon: Handshake,
+      description:
+        "Your postal code sets how long your letters take. Your home address and phone stay private unless you share them with connected pen pals.",
+      icon: "pen-pals",
       content: <PenPalProfileButton />,
     },
     {
       id: "membership",
       label: "Membership",
       description: "Your plan decides which papers, stamps, and pictures you can use.",
-      Icon: Sparkles,
+      icon: "membership",
       content: (
         <div className="space-y-5">
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
@@ -132,7 +134,9 @@ export async function AccountContent() {
             >
               Manage on Patreon
             </a>
-            <p className="text-xs text-white/45">Changes are made on Patreon. Your access updates when you next sign in.</p>
+            <p className="text-xs text-white/45">
+              Changes are made on Patreon. Your access updates when you next sign in.
+            </p>
           </div>
         </div>
       ),
@@ -140,8 +144,9 @@ export async function AccountContent() {
     {
       id: "shipping",
       label: "Shipping address",
-      description: "Only you and the SoulNest team can see this. Sri Lanka orders are posted 5 days ahead, and international orders 18 days ahead.",
-      Icon: MapPin,
+      description:
+        "Only you and the SoulNest team can see this. Sri Lanka orders are posted 5 days ahead, and international orders 18 days ahead.",
+      icon: "shipping",
       content: <AddressForm address={address} />,
     },
   ];
