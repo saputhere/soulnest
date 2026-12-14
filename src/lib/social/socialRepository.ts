@@ -5,6 +5,8 @@ export type Relation = "self" | "none" | "requested" | "following" | "incoming";
 export interface ProfileSummary {
   readonly id: string;
   readonly name: string;
+  /** The member's profile picture as a data URL, or null if they haven't chosen one. */
+  readonly avatarData: string | null;
   readonly isPrivate: boolean;
   readonly relation: Relation;
   readonly canSeePosts: boolean;
@@ -29,6 +31,7 @@ export interface ChatItem {
 export interface Connection {
   readonly id: string;
   readonly name: string;
+  readonly avatarData: string | null;
   readonly lastAt: string | null;
 }
 
@@ -45,12 +48,19 @@ export interface SocialSettings {
 export async function getProfile(viewerId: string | null, targetId: string): Promise<ProfileSummary | null> {
   const sql = getSql();
   const rows = (await sql`
-    SELECT u.id, COALESCE(u.display_name, 'Member') AS name, u.is_private,
+    SELECT u.id, COALESCE(u.display_name, 'Member') AS name, u.avatar_data, u.is_private,
       (SELECT f.status FROM follows f WHERE f.follower_id = ${viewerId}::uuid AND f.followee_id = u.id) AS out_status,
       (SELECT f.status FROM follows f WHERE f.follower_id = u.id AND f.followee_id = ${viewerId}::uuid) AS in_status
     FROM users u
     WHERE u.id = ${targetId}::uuid
-  `) as { id: string; name: string; is_private: boolean; out_status: string | null; in_status: string | null }[];
+  `) as {
+    id: string;
+    name: string;
+    avatar_data: string | null;
+    is_private: boolean;
+    out_status: string | null;
+    in_status: string | null;
+  }[];
 
   const row = rows[0];
   if (!row) return null;
@@ -65,6 +75,7 @@ export async function getProfile(viewerId: string | null, targetId: string): Pro
   return {
     id: row.id,
     name: row.name,
+    avatarData: row.avatar_data,
     isPrivate: row.is_private,
     relation,
     canSeePosts: !row.is_private || isSelf || relation === "following",
@@ -200,7 +211,7 @@ export async function isConnected(a: string, b: string): Promise<boolean> {
 export async function listConnections(userId: string): Promise<Connection[]> {
   const sql = getSql();
   const rows = (await sql`
-    SELECT u.id, COALESCE(u.display_name, 'Member') AS name,
+    SELECT u.id, COALESCE(u.display_name, 'Member') AS name, u.avatar_data,
       (SELECT max(m.created_at) FROM direct_messages m
         WHERE (m.sender_id = ${userId}::uuid AND m.recipient_id = u.id)
            OR (m.sender_id = u.id AND m.recipient_id = ${userId}::uuid)) AS last_at
@@ -211,9 +222,14 @@ export async function listConnections(userId: string): Promise<Connection[]> {
       SELECT follower_id FROM follows WHERE followee_id = ${userId}::uuid AND status = 'accepted'
     )
     ORDER BY last_at DESC NULLS LAST, name ASC
-  `) as { id: string; name: string; last_at: string | null }[];
+  `) as { id: string; name: string; avatar_data: string | null; last_at: string | null }[];
 
-  return rows.map((row) => ({ id: row.id, name: row.name, lastAt: row.last_at }));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    avatarData: row.avatar_data,
+    lastAt: row.last_at,
+  }));
 }
 
 export async function listMessages(me: string, other: string): Promise<ChatItem[]> {

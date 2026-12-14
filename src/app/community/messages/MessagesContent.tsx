@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { LiveRefresh } from "@/components/live/LiveRefresh";
+import { Avatar } from "@/components/ui/Avatar";
 import { getViewer } from "@/lib/community/viewer";
 import { listApprovedPartners } from "@/lib/social/connectionRepository";
 
@@ -41,9 +42,12 @@ export async function MessagesContent() {
                 href={`/community/messages/${person.id}`}
                 className="flex items-center gap-4 rounded-2xl border border-white/10 bg-[#241a40]/70 p-4 shadow-lg transition hover:-translate-y-0.5 hover:border-white/20"
               >
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#ffd1e5] to-[#cfeaff] font-semibold text-[#2a1f4a]">
-                  {person.name.charAt(0).toUpperCase()}
-                </span>
+                <Avatar
+                  name={person.name}
+                  imageData={person.avatarData ?? null}
+                  gradient="from-[#ffd1e5] to-[#cfeaff]"
+                  className="h-11 w-11 text-sm"
+                />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-white">{person.name}</span>
                   <span className="block text-xs text-white/45">

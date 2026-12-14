@@ -3,6 +3,8 @@ import { getSql } from "@/lib/db";
 export interface Partner {
   readonly id: string;
   readonly name: string;
+  /** The partner's profile picture as a data URL, or null if they haven't chosen one. */
+  readonly avatarData: string | null;
   readonly lastAt: string | null;
 }
 
@@ -19,15 +21,21 @@ export async function listApprovedPartners(userId: string): Promise<Partner[]> {
     )
     SELECT u.id,
       COALESCE(u.display_name, 'Member') AS name,
+      u.avatar_data,
       (SELECT max(m.created_at)::text FROM direct_messages m
         WHERE (m.sender_id = ${userId}::uuid AND m.recipient_id = u.id)
            OR (m.sender_id = u.id AND m.recipient_id = ${userId}::uuid)) AS last_at
     FROM users u
     JOIN partners p ON p.id = u.id
     ORDER BY last_at DESC NULLS LAST, name ASC
-  `) as { id: string; name: string; last_at: string | null }[];
+  `) as { id: string; name: string; avatar_data: string | null; last_at: string | null }[];
 
-  return rows.map((row) => ({ id: row.id, name: row.name, lastAt: row.last_at }));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    avatarData: row.avatar_data,
+    lastAt: row.last_at,
+  }));
 }
 
 /** True only if the two members are approved partners. Checked on every read and send. */

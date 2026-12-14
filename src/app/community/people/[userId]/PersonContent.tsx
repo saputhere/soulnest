@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { FollowButton } from "@/components/social/FollowButton";
+import { Avatar } from "@/components/ui/Avatar";
 import { getViewer } from "@/lib/community/viewer";
 import { getProfile, isConnected, listAuthorPosts } from "@/lib/social/socialRepository";
 
@@ -30,9 +31,12 @@ export async function PersonContent({ params }: PersonContentProps) {
   return (
     <>
       <header className={`${CARD} mt-6 flex flex-wrap items-center gap-5`}>
-        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#ffd1e5] to-[#cfeaff] font-serif text-2xl font-semibold text-[#2a1f4a]">
-          {profile.name.charAt(0).toUpperCase()}
-        </span>
+        <Avatar
+          name={profile.name}
+          imageData={profile.avatarData}
+          gradient="from-[#ffd1e5] to-[#cfeaff]"
+          className="h-16 w-16 text-2xl"
+        />
         <div className="min-w-0 flex-1">
           <h1 className="font-serif text-3xl text-white">{profile.name}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-white/45">

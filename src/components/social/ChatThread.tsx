@@ -3,6 +3,7 @@
 import { Brush, ImagePlus, Send } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { DrawingPad } from "@/components/draw/DrawingPad";
+import { Avatar } from "@/components/ui/Avatar";
 import { ImagePicker } from "./ImagePicker";
 import type { ChatItem } from "@/lib/social/socialRepository";
 
@@ -12,10 +13,12 @@ interface ChatThreadProps {
   readonly endpoint: string;
   readonly initial: readonly ChatItem[];
   readonly title: string;
+  /** The other member's profile picture as a data URL, or null to show their initial. */
+  readonly titleAvatar?: string | null;
   readonly emptyText: string;
 }
 
-export function ChatThread({ endpoint, initial, title, emptyText }: ChatThreadProps) {
+export function ChatThread({ endpoint, initial, title, titleAvatar = null, emptyText }: ChatThreadProps) {
   const [items, setItems] = useState<readonly ChatItem[]>(initial);
   const [draft, setDraft] = useState("");
   const [image, setImage] = useState<string | null>(null);
@@ -93,9 +96,12 @@ export function ChatThread({ endpoint, initial, title, emptyText }: ChatThreadPr
   return (
     <>
       <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#241a40]/80 shadow-2xl backdrop-blur">
-        <header className="border-b border-white/10 px-5 py-4">
-          <p className="text-[11px] uppercase tracking-[0.25em] text-white/45">Private conversation</p>
-          <h2 className="font-serif text-xl text-white">{title}</h2>
+        <header className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
+          <Avatar name={title} imageData={titleAvatar} gradient="from-[#ffd1e5] to-[#cfeaff]" className="h-11 w-11 text-sm" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] uppercase tracking-[0.25em] text-white/45">Private conversation</p>
+            <h2 className="truncate font-serif text-xl text-white">{title}</h2>
+          </div>
         </header>
 
         <div ref={listRef} className="max-h-[28rem] min-h-72 space-y-3 overflow-y-auto px-4 py-5">
@@ -111,7 +117,12 @@ export function ChatThread({ endpoint, initial, title, emptyText }: ChatThreadPr
                 >
                   {item.imageData ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.imageData} alt="Shared drawing or photo" loading="lazy" className="max-h-64 rounded-xl bg-white object-contain" />
+                    <img
+                      src={item.imageData}
+                      alt="Shared drawing or photo"
+                      loading="lazy"
+                      className="max-h-64 rounded-xl bg-white object-contain"
+                    />
                   ) : null}
                   {item.body ? <p className="whitespace-pre-line break-words">{item.body}</p> : null}
                 </div>
@@ -124,7 +135,12 @@ export function ChatThread({ endpoint, initial, title, emptyText }: ChatThreadPr
           {showPhoto ? <ImagePicker value={image} onChange={setImage} compact /> : null}
 
           <div className="flex items-end gap-2">
-            <button type="button" onClick={() => setShowPhoto((open) => !open)} aria-label="Add a photo" className={iconButton}>
+            <button
+              type="button"
+              onClick={() => setShowPhoto((open) => !open)}
+              aria-label="Add a photo"
+              className={iconButton}
+            >
               <ImagePlus className="h-5 w-5" aria-hidden="true" />
             </button>
             <button type="button" onClick={() => setDrawing(true)} aria-label="Draw a picture" className={iconButton}>

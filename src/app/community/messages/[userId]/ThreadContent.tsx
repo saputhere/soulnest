@@ -37,6 +37,7 @@ export async function ThreadContent({ params }: ThreadContentProps) {
       endpoint={`/api/social/messages/${userId}`}
       initial={messages}
       title={profile?.name ?? "Member"}
+      titleAvatar={profile?.avatarData ?? null}
       emptyText="No messages yet. Say something kind."
     />
   );
