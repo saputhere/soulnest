@@ -2,9 +2,10 @@
 
 import { Copy, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { FeedComment } from "@/lib/community/communityRepository";
 import { MAX_COMMENT_LENGTH } from "@/lib/community/postSchema";
+import { isSendKeypress, useSendKey } from "@/lib/messages/sendKey";
 
 const AVATAR_GRADIENTS = [
   "from-[#ffd1e5] to-[#ffb8d6]",
@@ -13,6 +14,9 @@ const AVATAR_GRADIENTS = [
   "from-[#fff3b8] to-[#ffd98a]",
   "from-[#e3d7ff] to-[#b9a2f5]",
 ];
+
+/** The reply box starts at two lines and grows with the text up to this height, then scrolls. */
+const INPUT_MAX_PX = 160;
 
 /** Stable gradient per name, so each person keeps the same avatar color. */
 export function avatarGradient(name: string): string {
@@ -35,7 +39,9 @@ interface CommentSectionProps {
 /** A chat panel under each post: message history on top, reply box at the bottom. */
 export function CommentSection({ postId, comments, isSignedIn }: CommentSectionProps) {
   const router = useRouter();
+  const sendKey = useSendKey();
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [body, setBody] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -47,6 +53,16 @@ export function CommentSection({ postId, comments, isSignedIn }: CommentSectionP
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [comments.length]);
+
+  // Grow the reply box with the text. It resets to two lines when the message is cleared after sending.
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    const next = Math.min(input.scrollHeight, INPUT_MAX_PX);
+    input.style.height = `${next}px`;
+    input.style.overflowY = input.scrollHeight > INPUT_MAX_PX ? "auto" : "hidden";
+  }, [body]);
 
   async function sendComment(): Promise<void> {
     if (body.trim().length === 0 || isSending) return;
@@ -81,8 +97,9 @@ export function CommentSection({ postId, comments, isSignedIn }: CommentSectionP
     void sendComment();
   }
 
+  // The member's send key decides which press sends. The other press starts a new line.
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (isSendKeypress(event, sendKey, event.nativeEvent.isComposing)) {
       event.preventDefault();
       void sendComment();
     }
@@ -118,12 +135,17 @@ export function CommentSection({ postId, comments, isSignedIn }: CommentSectionP
     }
   }
 
+  const sendHint = sendKey === "enter" ? "Enter to send" : "Shift + Enter to send";
+
   return (
     <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/20">
-      <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 text-xs text-white/50">
+      <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5 text-xs text-white/50">
         <span className="font-medium uppercase tracking-[0.2em]">Chat</span>
-        <span>
-          {comments.length} {comments.length === 1 ? "message" : "messages"}
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="hidden truncate text-white/40 sm:inline">{sendHint}</span>
+          <span className="shrink-0">
+            {comments.length} {comments.length === 1 ? "message" : "messages"}
+          </span>
         </span>
       </div>
 
@@ -210,17 +232,18 @@ export function CommentSection({ postId, comments, isSignedIn }: CommentSectionP
 
       {isSignedIn ? (
         <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t border-white/10 bg-white/5 p-3">
-          <div className="flex min-w-0 flex-1 items-end rounded-2xl bg-white/10 px-3.5 py-1.5">
+          <div className="flex min-w-0 flex-1 items-end rounded-2xl bg-white/10 px-3.5 py-2">
             <textarea
+              ref={inputRef}
               id={commentInputId(postId)}
               value={body}
               onChange={(event) => setBody(event.target.value)}
               onKeyDown={handleKeyDown}
               maxLength={MAX_COMMENT_LENGTH}
-              rows={1}
+              rows={2}
               placeholder="Write a message..."
               aria-label="Write a message"
-              className="max-h-28 min-h-7 flex-1 resize-none bg-transparent py-1 text-sm text-white placeholder:text-white/40 focus:outline-none"
+              className="w-full resize-none bg-transparent py-1 text-sm leading-relaxed text-white placeholder:text-white/40 focus:outline-none"
             />
           </div>
           <button
