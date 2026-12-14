@@ -3,14 +3,18 @@
 import { Handshake, UserCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { Avatar } from "@/components/ui/Avatar";
 import type { CirclePerson } from "@/lib/social/circleRepository";
+
+/** A person in the circle. The picture is optional, so the panel still works before the data layer sends it. */
+type CircleItem = CirclePerson & { readonly avatarData?: string | null };
 
 type Tab = "followers" | "following" | "pen";
 
 interface CirclePanelProps {
-  readonly followers: readonly CirclePerson[];
-  readonly following: readonly CirclePerson[];
-  readonly penPals: readonly CirclePerson[];
+  readonly followers: readonly CircleItem[];
+  readonly following: readonly CircleItem[];
+  readonly penPals: readonly CircleItem[];
 }
 
 const TABS = [
@@ -28,7 +32,7 @@ const EMPTY: Record<Tab, string> = {
 /** Followers, following, and pen pals in one panel. Each name links to that member's profile. */
 export function CirclePanel({ followers, following, penPals }: CirclePanelProps) {
   const [tab, setTab] = useState<Tab>("followers");
-  const lists: Record<Tab, readonly CirclePerson[]> = { followers, following, pen: penPals };
+  const lists: Record<Tab, readonly CircleItem[]> = { followers, following, pen: penPals };
   const list = lists[tab];
 
   return (
@@ -66,9 +70,11 @@ export function CirclePanel({ followers, following, penPals }: CirclePanelProps)
                 href={`/community/people/${person.id}`}
                 className="flex min-w-0 items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5 transition hover:bg-white/[0.08]"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ffd1e5] to-[#cfeaff] text-xs font-semibold text-[#2a1f4a]">
-                  {person.name.charAt(0).toUpperCase()}
-                </span>
+                <Avatar
+                  name={person.name}
+                  imageData={person.avatarData ?? null}
+                  className="h-8 w-8 text-xs"
+                />
                 <span className="min-w-0 truncate text-sm text-white/85">{person.name}</span>
               </Link>
             </li>
