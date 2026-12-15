@@ -32,6 +32,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: { "/play/windbell": ["./src/games/windbell/Windbell.html"] },
   cacheComponents: true,
   poweredByHeader: false,
   experimental: {
@@ -39,7 +40,19 @@ const nextConfig: NextConfig = {
     staleTimes: { dynamic: 0 },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/play/windbell",
+        headers: [
+          { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=()" },
+          { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY.replace(
+            "connect-src 'self'",
+            "connect-src 'self' https://0.peerjs.com wss://0.peerjs.com"
+          ) },
+        ],
+      },
+    ];
   },
 };
 

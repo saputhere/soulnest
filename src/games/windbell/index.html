@@ -1,0 +1,1078 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no"
+  /><title>Windbell | SoulNest Sky Post</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      height: 100dvh;
+      margin: 0;
+      overflow: hidden;
+      color: white;
+      font: 15px system-ui;
+      user-select: none;
+      background: linear-gradient(
+        #488aca,
+        #9ddaf3 30%,
+        #ffe4cc 54%,
+        #efbbcf 75%,
+        #92b0dd
+      );
+    }
+    canvas,
+    #sky {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+    #sky {
+      background: radial-gradient(
+        circle at 68% 30%,
+        #fffde6 0 3%,
+        #fff0ba99 3.3%,
+        transparent 23%
+      );
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      border: 0;
+      border-radius: 40px;
+      padding: 0 16px;
+      height: 46px;
+    }
+    button,
+    .glass {
+      background: #20385580;
+      box-shadow:
+        inset 0 0 0 1px #fff5,
+        0 4px 18px #24315212;
+      backdrop-filter: blur(14px);
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      touch-action: none;
+    }
+    button:hover,
+    .on {
+      background: #ffda98;
+      color: #353451;
+    }
+    svg {
+      width: 21px;
+      height: 21px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    header,
+    footer,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    header,
+    footer {
+      position: fixed;
+      left: 3%;
+      right: 3%;
+      justify-content: space-between;
+    }
+    header {
+      top: 4%;
+    }
+    footer {
+      bottom: 5%;
+    }
+    h1 {
+      font: italic 35px Georgia;
+      margin: 0;
+      letter-spacing: -1px;
+      text-shadow: 0 2px 9px #324b7744;
+    }
+    small {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+    }
+    #score,
+    #hint,
+    #toast {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 32px;
+      white-space: nowrap;
+      padding: 11px 20px;
+    }
+    #score {
+      top: 4%;
+      font-weight: 500;
+    }
+    #star {
+      color: #ffe19b;
+      font-size: 21px;
+    }
+    #hint {
+      bottom: 5%;
+      font-size: 13px;
+      pointer-events: none;
+    }
+    #toast {
+      top: 15%;
+      background: #263650ce;
+      pointer-events: none;
+    }
+    #toast:empty,
+    [hidden] {
+      display: none !important;
+    }
+    .round {
+      width: 46px;
+      padding: 0;
+    }
+    #panel {
+      position: fixed;
+      bottom: calc(5% + 60px);
+      left: 3%;
+      background: #22354dee;
+      width: min(360px, 94%);
+      border-radius: 24px;
+      padding: 20px;
+      max-height: 68vh;
+      overflow: auto;
+    }
+    h2 {
+      font: 25px Georgia;
+      margin: 5px 0 14px;
+    }
+    input {
+      background: #fff2;
+      min-width: 0;
+      flex: 1;
+      user-select: text;
+    }
+    input::placeholder {
+      color: #fff9;
+    }
+    p {
+      line-height: 1.5;
+      color: #e0ecff;
+      font-size: 14px;
+    }
+    #log {
+      max-height: 20vh;
+      overflow: auto;
+      overflow-wrap: anywhere;
+      user-select: text;
+      margin: 12px 0;
+    }
+    #log div {
+      padding: 4px;
+    }
+    #close {
+      float: right;
+      height: 32px;
+      width: 32px;
+    }
+    #pad {
+      display: none;
+    }
+    #tags span {
+      position: fixed;
+      transform: translate(-50%, -100%);
+      background: #26365699;
+      padding: 4px 9px;
+      border-radius: 15px;
+      pointer-events: none;
+    }
+    @media (max-width: 850px), (pointer: coarse) {
+      #hint,
+      .label {
+        display: none;
+      }
+      #score {
+        top: calc(4% + 57px);
+        font-size: 13px;
+        padding: 5px 12px;
+      }
+      h1 {
+        font-size: 26px;
+      }
+      small {
+        font-size: 8px;
+      }
+      button {
+        padding: 0 12px;
+      }
+      #pad {
+        display: flex;
+        position: fixed;
+        bottom: calc(5% + 65px);
+        left: 5%;
+        width: 104px;
+        height: 104px;
+        border-radius: 50%;
+        touch-action: none;
+        align-items: center;
+        justify-content: center;
+        background: #fff2;
+        border: 1px solid #fffa;
+      }
+      #stick {
+        background: #fffa;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+      }
+      #toast {
+        top: 23%;
+        font-size: 12px;
+      }
+      #fly {
+        height: 62px;
+      }
+      footer {
+        bottom: 4%;
+      }
+    }
+    #arrow {
+      position: fixed;
+      top: 43%;
+      transform: translateX(-50%);
+      color: #fff2a2;
+      font: 64px Georgia;
+      text-shadow: 0 0 12px #975019;
+      pointer-events: none;
+    }
+  </style>
+  <style>
+    :root {
+      --ink: #4a3558;
+      --rose: #b84a7a;
+      --paper: #fff8fb;
+      --mint: #c9f7e3;
+    }
+    body {
+      font-family: ui-rounded, "Trebuchet MS", system-ui;
+      color: var(--ink);
+    }
+    button,
+    .glass {
+      background: #fff8fbeb;
+      box-shadow:
+        0 5px 22px #47265520,
+        inset 0 0 0 1px #fff9;
+      font-weight: 600;
+    }
+    button:hover,
+    button.on,
+    .primary,
+    #fly {
+      background: var(--rose);
+      color: white;
+    }
+    #panel,
+    #book,
+    #closet {
+      background: var(--paper);
+      border: 1px solid white;
+      border-radius: 26px;
+      box-shadow: 0 20px 60px #32183845;
+      font-weight: 400;
+    }
+    input,
+    select {
+      color: var(--ink);
+      background: #f4eaf3;
+    }
+    input::placeholder {
+      color: #775e80;
+    }
+    #panel button,
+    #book button,
+    #closet button {
+      background: #f4eaf3;
+    }
+    #panel button:hover,
+    #book button:hover,
+    #closet button:hover,
+    #book .primary,
+    #closet .primary,
+    #panel #host {
+      background: var(--rose);
+      color: white;
+    }
+    p {
+      color: #644f6c;
+    }
+    #toast {
+      background: #4a3558ed;
+      color: white;
+      z-index: 5;
+      max-width: 96%;
+      white-space: normal;
+      text-align: center;
+    }
+    #score:hover #star {
+      color: white;
+    }
+    #star {
+      color: var(--rose);
+    }
+    #hint {
+      bottom: 3%;
+      font-weight: 400;
+    }
+    #brand {
+      height: auto;
+      background: none;
+      box-shadow: none;
+      backdrop-filter: none;
+      color: white;
+      text-align: left;
+      padding: 0;
+      display: block;
+      text-shadow: 0 2px 7px #4524539c;
+    }
+    #brand small {
+      font-size: 10px;
+      letter-spacing: 1.7px;
+    }
+    h1 {
+      font-size: 32px;
+      text-shadow: inherit;
+    }
+    #book,
+    #closet {
+      position: fixed;
+      z-index: 4;
+      max-height: 91dvh;
+      overflow: auto;
+      padding: 24px;
+      width: min(410px, 94%);
+      top: 50%;
+      transform: translateY(-50%);
+      right: 4%;
+    }
+    #book {
+      right: 50%;
+      transform: translate(50%, -50%);
+    }
+    #book h2,
+    #closet h2 {
+      font: italic 32px Georgia;
+      margin: 9px 0;
+    }
+    #book small,
+    #closet small {
+      color: var(--rose);
+    }
+    #routes {
+      display: grid;
+      gap: 7px;
+      margin: 18px 0;
+    }
+    #routes button {
+      justify-content: start;
+      border-radius: 14px;
+      text-align: left;
+      height: 49px;
+      font-size: 14px;
+    }
+    #routes button.active {
+      background: var(--mint);
+      color: var(--ink);
+    }
+    #routes button:disabled {
+      opacity: 0.58;
+      cursor: default;
+    }
+    #routes i {
+      margin-left: auto;
+      font-size: 12px;
+      font-weight: 400;
+    }
+    #closet label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 10px 0;
+      font-size: 14px;
+    }
+    select {
+      width: 57%;
+      border: 0;
+      border-radius: 12px;
+      padding: 10px;
+      font: inherit;
+    }
+    #closet .primary,
+    #next {
+      width: 100%;
+      margin-top: 10px;
+    }
+    #swatches {
+      display: flex;
+      gap: 10px;
+      padding: 7px 2px;
+    }
+    #swatches button {
+      height: 32px;
+      width: 32px;
+      border-radius: 50%;
+      padding: 0;
+    }
+    #swatches .chosen {
+      outline: 2px solid var(--ink);
+      outline-offset: 3px;
+    }
+    #book blockquote {
+      background: #ffe5ef;
+      padding: 16px;
+      border-radius: 16px;
+      font: italic 19px/1.5 Georgia;
+      margin: 14px 0;
+    }
+    #wardrobe svg {
+      width: 23px;
+    }
+    #score {
+      cursor: pointer;
+    }
+    #hint {
+      white-space: nowrap;
+    }
+    #turnAround {
+      float: right;
+    }
+    body.editing :is(header, footer, #pad, #score, #hint, #arrow, #tags) {
+      display: none;
+    }
+    @media (max-width: 980px) {
+      #hint {
+        display: none;
+      }
+      #score {
+        top: calc(4% + 62px);
+        padding: 8px 13px;
+        font-size: 13px;
+      }
+    }
+    @media (max-width: 740px) {
+      #closet {
+        right: 3%;
+        bottom: 2%;
+        top: auto;
+        transform: none;
+        padding: 16px;
+        max-height: 51dvh;
+      }
+      #closet label {
+        margin: 6px 0;
+      }
+      #closet h2 {
+        font-size: 24px;
+      }
+      #brand h1 {
+        font-size: 23px;
+      }
+      #brand small {
+        font-size: 8px;
+      }
+      header .row {
+        gap: 4px;
+      }
+      header .round {
+        width: 36px;
+        height: 36px;
+      }
+      #invite {
+        height: 36px;
+        padding: 0 9px;
+      }
+      #book {
+        padding: 18px;
+      }
+      #score {
+        top: calc(4% + 53px);
+      }
+    }
+    @media (max-width: 365px) {
+      #count {
+        display: none;
+      }
+      #brand small {
+        letter-spacing: 1px;
+      }
+    }
+    @media (max-height: 510px) {
+      #closet {
+        top: 4%;
+        bottom: auto;
+        right: 2%;
+        transform: none;
+        max-height: 92%;
+        width: 46%;
+      }
+      #score {
+        top: 66px;
+      }
+      #pad {
+        bottom: 12%;
+      }
+    }
+  </style>
+  <style>
+    #score {
+      gap: 8px;
+      height: 46px;
+    }
+    #points {
+      font-variant-numeric: tabular-nums;
+      color: #304856;
+      background: var(--mint);
+      border-radius: 18px;
+      padding: 4px 9px;
+      white-space: nowrap;
+    }
+    body:has(#book:not([hidden]))
+      :is(header, footer, #pad, #hint, #score, #tags, #arrow, #toast) {
+      visibility: hidden;
+    }
+    body:has(#book:not([hidden])) #world {
+      filter: brightness(0.75) saturate(0.85);
+      pointer-events: none;
+    }
+    #book.results {
+      width: min(445px, 94%);
+      padding: 21px 24px;
+      max-height: 95dvh;
+      overscroll-behavior: contain;
+    }
+    #book.results h2 {
+      font-size: 30px;
+      margin: 4px 0 12px;
+      line-height: 1.1;
+    }
+    #book.results #story {
+      display: none;
+    }
+    #ribbon {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background:
+        radial-gradient(circle at 14% 22%, #ffebad 0 1px, transparent 2px),
+        radial-gradient(circle at 89% 67%, #fff 0 1px, transparent 2px),
+        linear-gradient(115deg, #734578, #453060 65%, #274958);
+      color: #ffefcd;
+      padding: 14px;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+    #ribbon:before,
+    #ribbon:after {
+      content: "✧";
+      position: absolute;
+      font-size: 33px;
+      color: #ffeff4a1;
+      left: 5%;
+      bottom: 7px;
+      z-index: -1;
+    }
+    #ribbon:after {
+      left: auto;
+      right: 9%;
+      top: 8px;
+      font-size: 24px;
+    }
+    #ribbon svg {
+      width: 84px;
+      height: 79px;
+      transform: rotate(-9deg);
+    }
+    #ribbon strong {
+      font: 600 41px/1.1 Georgia;
+      color: white;
+      letter-spacing: -1.5px;
+    }
+    #ribbon #scope {
+      color: #ffdfed;
+      font-size: 10px;
+    }
+    #record {
+      display: block;
+      font-size: 12px;
+      color: var(--mint);
+    }
+    #tally {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 13px 0 16px;
+      font-size: 12px;
+      color: #765b79;
+    }
+    #tally span {
+      text-align: center;
+      flex: 1;
+    }
+    #tally span + span {
+      border-left: 1px solid #ead8e3;
+    }
+    #tally b {
+      display: block;
+      font-size: 18px;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+    #tabs {
+      display: flex;
+      background: #f3e9f2;
+      border-radius: 16px;
+      padding: 4px;
+      gap: 3px;
+    }
+    #book #tabs button {
+      background: transparent;
+      box-shadow: none;
+      color: var(--ink);
+      flex: 1;
+      font-size: 13px;
+      height: 32px;
+      padding: 0 7px;
+      border-radius: 13px;
+    }
+    #book #tabs button[aria-pressed="true"] {
+      background: white;
+      box-shadow: 0 2px 5px #66395112;
+      color: var(--rose);
+    }
+    #summary table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    #summary th,
+    #summary td {
+      padding: 9px 6px;
+      text-align: right;
+    }
+    #summary th {
+      font-size: 11px;
+      color: #806c85;
+      font-weight: 500;
+    }
+    #summary td {
+      border-top: 1px dashed #e8d8e3;
+    }
+    #summary td:last-child {
+      color: var(--rose);
+      font-weight: bold;
+    }
+    #summary :is(th, td):first-child {
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    #summary tr.me {
+      background: #e2f8ef;
+    }
+    #tableBox {
+      max-height: 260px;
+      overflow: auto;
+    }
+    #summary #scoring {
+      margin: 9px 0 0;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    #book #journalLink {
+      width: 100%;
+      height: 33px;
+      color: var(--rose);
+      background: none;
+      box-shadow: none;
+      font-size: 13px;
+      margin-top: 5px;
+    }
+    #book #journalLink:hover {
+      color: var(--ink);
+    }
+    #book.results #next {
+      margin-top: 13px;
+    }
+    #book #letter {
+      margin: 12px 0;
+    }
+    #bonus {
+      position: fixed;
+      left: 50%;
+      bottom: 15%;
+      transform: translateX(-50%);
+      color: white;
+      background: #432958dd;
+      font-size: 13px;
+      border-radius: 25px;
+      overflow: hidden;
+      padding: 7px 15px 10px;
+      pointer-events: none;
+    }
+    #bonus i {
+      display: block;
+      position: absolute;
+      bottom: 1px;
+      left: 0;
+      height: 4px;
+      background: #b5f5da;
+      width: 100%;
+      transform-origin: left;
+    }
+    body.editing #bonus,
+    body:has(#book:not([hidden])) #bonus,
+    body:has(#panel:not([hidden])) #bonus {
+      display: none;
+    }
+    @media (max-width: 700px) {
+      #bonus {
+        bottom: 27%;
+        font-size: 12px;
+      }
+      #climb {
+        white-space: nowrap;
+      }
+    }
+    @media (max-height: 500px) {
+      #bonus {
+        bottom: 6%;
+      }
+    }
+    #climb {
+      position: fixed;
+      left: 50%;
+      top: 34%;
+      transform: translateX(-50%);
+      background: #392752bd;
+      color: white;
+      font-size: 13px;
+      border-radius: 20px;
+      padding: 7px 13px;
+      pointer-events: none;
+    }
+    body:has(#panel:not([hidden])) #climb,
+    #climb:empty,
+    body:has(#book:not([hidden])) #climb,
+    body.editing #climb {
+      display: none;
+    }
+    #boost:disabled {
+      opacity: 0.7;
+      cursor: default;
+    }
+    @media (max-width: 980px) {
+      #score {
+        height: 38px;
+        font-size: 12px;
+        gap: 6px;
+        padding: 5px 10px;
+      }
+    }
+    @media (max-width: 420px), (max-height: 735px) {
+      #book.results {
+        padding: 16px;
+      }
+      #book.results h2 {
+        font-size: 25px;
+      }
+      #ribbon {
+        padding: 10px;
+      }
+      #ribbon svg {
+        width: 65px;
+        height: 65px;
+      }
+      #ribbon strong {
+        font-size: 34px;
+      }
+      #tally {
+        padding: 10px 0;
+      }
+      #summary th,
+      #summary td {
+        padding: 7px 4px;
+      }
+      #summary table {
+        font-size: 13px;
+      }
+      #tableBox {
+        max-height: 235px;
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #book.results:not([hidden]) #ribbon svg {
+        animation: stamp 0.55s ease-out;
+      }
+      @keyframes stamp {
+        from {
+          transform: scale(1.5) rotate(14deg);
+          opacity: 0;
+        }
+      }
+    }
+  </style>
+  <div id="climb" style="z-index: 1"></div>
+  <div id="sky"></div>
+  <canvas id="world"></canvas>
+  <div id="arrow" hidden></div>
+  <div id="tags"></div>
+  <header>
+    <button id="brand" aria-label="Open journey">
+      <small>SOULNEST • SKY POST</small>
+      <h1>Windbell</h1>
+    </button>
+    <div class="row">
+      <button
+        id="wardrobe"
+        class="round"
+        aria-label="Wardrobe"
+        title="Wardrobe"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M8 3 2 7l3 5 2-1v10h10V11l2 1 3-5-6-4c-1 4-7 4-8 0Z" />
+        </svg></button
+      ><button id="invite" data-i="people">
+        <span id="count">Invite</span></button
+      ><button
+        class="round"
+        id="sound"
+        data-i="music"
+        aria-label="Toggle music"
+      ></button
+      ><button class="round" id="help" aria-label="Help">?</button>
+    </div>
+  </header>
+  <button class="glass row" id="score" title="Journey journal">
+    <span id="star">✦</span><span id="progress">0 / 7</span> ·
+    <span id="goal">Sky post</span><span id="points">0 pts</span>
+  </button>
+  <div id="bonus" hidden>✦ +25 next letter <i></i></div>
+  <div id="pad"><div id="stick"></div></div>
+  <footer>
+    <div class="row">
+      <button id="chat" data-i="chat"><span class="label">Chat</span></button
+      ><button
+        class="round"
+        id="mic"
+        data-i="off"
+        title="Microphone off"
+      ></button>
+    </div>
+    <div class="row">
+      <button id="boost" title="Speed burst">Burst</button
+      ><button id="fly" data-i="wing">Glide</button>
+    </div>
+  </footer>
+  <div class="glass" id="hint">
+    WASD · steer　 Space · rise　 Shift · dive　 E · burst
+  </div>
+  <div role="status" id="toast" class="glass"></div>
+  <section id="panel" hidden class="glass">
+    <button id="close" class="round">×</button>
+    <div id="social">
+      <h2>Fly together</h2>
+      <div class="row">
+        <input id="nick" maxlength="18" aria-label="Display name" /><button
+          id="save"
+        >
+          Rename
+        </button>
+      </div>
+      <p id="status">Solo flight · Invite friends to share your journey.</p>
+      <div class="row">
+        <button id="host">Create room</button
+        ><button id="leave" hidden>Leave</button>
+      </div>
+      <p id="linkText" hidden></p>
+      <form class="row" id="join">
+        <input
+          id="code"
+          placeholder="Room code"
+          required
+          maxlength="12"
+        /><button>Join</button>
+      </form>
+      <div id="log"></div>
+      <form class="row" id="send">
+        <input
+          id="message"
+          maxlength="200"
+          placeholder="Say something…"
+          required
+        /><button>Send</button>
+      </form>
+      <p>
+        Anyone with the code can join. Use trusted friends only. Voice is off
+        until you tap the mic. Direct connections may reveal your IP address.
+      </p>
+      <button id="mute">Mute incoming voice</button>
+    </div>
+    <div id="guide" hidden>
+      <h2>Sky post</h2>
+      <p>
+        Follow the gold sparks through rings to deliver letters. A pink ring is
+        waiting its turn. Tap the score for results, Windbell for the map and
+        the shirt to change your look. Your progress saves in this browser.
+      </p>
+      <p>
+        Steer with arrows, WASD or the thumbstick. Hold Space or Glide to climb.
+        Release to settle, or hold Shift to dive. Drag the sky to look around.
+      </p>
+      <p>
+        Invite up to three friends. The host must stay in the room. Tap the
+        music note for ambient chimes.
+      </p>
+      <button id="home">Return home</button>
+      <a style="color: inherit" href="https://soulnestlife.vercel.app/play"
+        >All games</a
+      >
+    </div>
+  </section>
+  <section id="book" role="dialog" aria-labelledby="chapter" hidden>
+    <button
+      class="round"
+      id="shutBook"
+      style="float: right"
+      aria-label="Close and fly"
+    >
+      ×
+    </button>
+    <small id="heading">SoulNest · Sky post</small>
+    <h2 id="chapter"></h2>
+    <p id="story"></p>
+    <div id="summary" hidden>
+      <div id="ribbon">
+        <svg viewBox="0 0 100 90" aria-hidden="true">
+          <path
+            d="M31 51 21 84 38 78 46 88 51 54 58 88 68 77 84 84 69 47"
+            fill="#ef94ae"
+            stroke="#ffd8d4"
+          />
+          <circle
+            cx="50"
+            cy="38"
+            r="33"
+            fill="#ffd784"
+            stroke="#fff1c0"
+            stroke-width="4"
+          />
+          <circle cx="50" cy="38" r="26" fill="#e7a356" stroke="#fff1c0" />
+          <rect
+            x="29"
+            y="25"
+            width="42"
+            height="27"
+            rx="4"
+            fill="#fff6df"
+            stroke="none"
+          />
+          <path d="M30 27 50 41 70 27" stroke="#cb8559" />
+          <path
+            fill="#ad3766"
+            stroke="none"
+            d="M50 37c-6-7-15 2 0 11 14-9 6-18 0-11Z"
+          />
+        </svg>
+        <div>
+          <small id="scope">Level score</small>
+          <div><strong id="total" aria-live="polite">0</strong> pts</div>
+          <span id="record"></span>
+        </div>
+      </div>
+      <div id="tally"></div>
+      <div id="tabs">
+        <button id="peopleTab">Couriers</button
+        ><button id="levelsTab">Levels</button
+        ><button id="noteTab">Letter</button>
+      </div>
+      <div id="tableBox">
+        <table>
+          <thead id="labels"></thead>
+          <tbody id="lines"></tbody>
+        </table>
+      </div>
+      <div id="noteBox" hidden>
+        <blockquote id="letter" hidden></blockquote>
+      </div>
+      <p id="scoring"></p>
+    </div>
+
+    <div id="routes"></div>
+    <button class="primary" id="next"></button
+    ><button id="journalLink">View scoreboard</button>
+  </section>
+  <section id="closet" hidden>
+    <button id="turnAround">Turn</button>
+    <small>SoulNest · Wardrobe</small>
+    <h2>Your courier</h2>
+    <label
+      >Character<select id="kind">
+        <option>Sky courier</option>
+        <option>Moon rabbit</option>
+        <option>Honey bear</option>
+        <option>Cloud cat</option>
+      </select></label
+    >
+    <label
+      >Gender<select id="gender">
+        <option>Female</option>
+        <option>Male</option>
+        <option>Nonbinary</option>
+        <option>Unspecified</option>
+      </select></label
+    >
+    <label
+      >Outfit<select id="outfit">
+        <option>Petal dress</option>
+        <option>Travel coat</option>
+        <option>Star tunic</option>
+        <option>Ball gown</option>
+      </select></label
+    >
+    <label
+      >Accessory<select id="hat">
+        <option>Flower crown</option>
+        <option>Post cap</option>
+        <option>Star halo</option>
+        <option>None</option>
+      </select></label
+    >
+    <label id="toneLabel"
+      >Skin tone<select id="tone">
+        <option>Warm beige</option>
+        <option>Honey</option>
+        <option>Chestnut</option>
+        <option>Deep umber</option>
+      </select></label
+    >
+    <div id="swatches"></div>
+    <button class="primary" id="done">Save &amp; fly</button>
+  </section>
+  <script src="game.js"></script>
+</html>

@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:windbell": "tsx scripts/build-windbell.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
@@ -18,13 +19,12 @@
     "nodemailer": "^10.6.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "resend": "^6.41.0",
     "tailwind-merge": "^3.7.0",
     "zod": "^4.6.7"
   },
   "overrides": {
-  "nodemailer": "^10.6.3"
-},
+    "nodemailer": "^10.6.3"
+  },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.4",
     "@tailwindcss/turbopack": "^4",
@@ -32,10 +32,14 @@
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
+    "peerjs": "^1.5.5",
     "postcss": "^8.5.34",
     "tailwindcss": "^4",
+    "three": "^0.187.0",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

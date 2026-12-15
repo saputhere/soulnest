@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Car, Flower2, Handshake, Puzzle, Sparkles, Star, type LucideIcon } from "lucide-react";
+import { Mail, Car, Flower2, Handshake, Puzzle, Sparkles, Star, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { GameInfo } from "@/lib/games/gameCatalog";
 import { containerVariants, itemVariants } from "./PlayKit";
@@ -33,6 +33,22 @@ export function GameTiles({ games, bests }: GameTilesProps) {
       animate="show"
       className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
     >
+      <motion.li variants={itemVariants} whileHover={{ y: -5 }} className="sm:col-span-2 lg:col-span-4">
+        {/* A full navigation loads the standalone HTML response and its game-only permission headers. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/play/windbell" className="group flex flex-wrap items-center gap-5 rounded-3xl border border-white/15 bg-gradient-to-r from-[#523b70] via-[#382d59] to-[#243d50] p-6 text-white shadow-xl hover:border-white/40">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/10 text-[#ffb8d6]">
+            <Mail aria-hidden="true" className="h-7 w-7" />
+          </span>
+          <div className="min-w-44 flex-1">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-[#ffccdf]">Sky post · Solo or 2–4 friends</p>
+            <h2 className="mt-1 font-serif text-3xl">Windbell</h2>
+            <p className="mt-1 text-sm text-white/75">Carry letters across five skies. Dress your courier and fly together with optional text and voice chat.</p>
+            <p className="mt-2 text-xs text-white/60">Journey saved on this device. Room progress is shared.</p>
+          </div>
+          <span className="rounded-full bg-[#b5f5da] px-5 py-3 text-sm font-semibold text-[#241a40]">Take flight →</span>
+        </a>
+      </motion.li>
       {games.map((game) => {
         const Icon = ICON[game.id] ?? Sparkles;
         const best = bests[game.id];
