@@ -912,6 +912,9 @@
       margin: 6px 0 10px;
       font-size: 13px;
     }
+    #wallet { margin: 8px 0 12px; padding: 12px; }
+    #wallet p { margin: 6px 0 10px; font-size: 13px; }
+    #wallet input { width: 90px; flex: 0 0 auto; height: 40px; }
   </style>
 </head>
 <body>
@@ -1104,6 +1107,14 @@
         <blockquote id="letter" hidden></blockquote>
       </div>
       <p id="scoring"></p>
+    </div>
+    <div id="wallet" class="glass" hidden>
+      <small>Your wallet</small>
+      <p id="walletText"></p>
+      <div class="row">
+        <input id="convertCoins" type="number" min="1" value="1" aria-label="Coins to convert" />
+        <button id="convertBtn" class="primary">Convert to coins</button>
+      </div>
     </div>
     <div id="daily" class="glass" hidden>
       <small>Today's delivery</small>

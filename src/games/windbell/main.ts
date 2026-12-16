@@ -703,10 +703,52 @@ async function submitLevelScore(points) {
 async function finishRun(points) {
   const wasDaily = dailyActive;
   await submitLevelScore(points);
+  refreshWallet();
   if (wasDaily) await submitDaily(points);
 }
+// Wallet: the member's points and coins, and converting points to coins from inside the game.
+const WALLET_URL = "/api/play/windbell/points";
+async function refreshWallet() {
+  if (location.protocol === "file:") return;
+  try {
+    const response = await fetch(WALLET_URL, { cache: "no-store" });
+    if (!response.ok) {
+      $("wallet").hidden = true;
+      return;
+    }
+    const w = await response.json();
+    $("wallet").hidden = false;
+    $("walletText").textContent =
+      "Points: " + w.points + " · Coins: " + w.coins + ". " + w.pointsPerCoin +
+      " points = 1 coin. Today: " + w.convertedToday + " of " + w.maxPerDay + " coins converted.";
+    $("convertCoins").max = Math.max(
+      1,
+      Math.min(Math.floor(w.points / w.pointsPerCoin), w.maxPerDay - w.convertedToday),
+    );
+  } catch {
+    $("wallet").hidden = true;
+  }
+}
+click("convertBtn", async () => {
+  const coins = Math.floor(Number($("convertCoins").value));
+  if (!(coins >= 1)) return toast("Enter a whole number of coins");
+  try {
+    const response = await fetch(WALLET_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ coins }),
+      cache: "no-store",
+    });
+    const data = await response.json();
+    toast(response.ok ? data.message : data.error);
+  } catch {
+    toast("Could not convert. Check your connection.");
+  }
+  refreshWallet();
+});
 function journal(map = false) {
   refreshDaily();
+  refreshWallet();
   if (editing) $("done").click();
   panel(false);
   clear();
@@ -962,6 +1004,7 @@ function commitArrival(a, remote = false) {
     best[level] = Math.max(best[level], scoreOf(receipts));
     historyRows[level] = receipts.slice();
     finishRun(scoreOf(receipts));
+    
     note(1046, 0.6);
     if (level === 4)
       [784, 988, 1175, 1568].forEach((f, i) => note(f, 1 + i * 0.18));
