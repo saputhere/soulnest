@@ -839,7 +839,24 @@
         }
       }
     }
-  </style>
+  
+    /* Layout fixes: score button below the logo, aligned chat form, Next level pinned in results */
+    #score { top: calc(4% + 74px) !important; }
+    #social form.row { width: 100%; align-items: stretch; margin: 8px 0; }
+    #social form.row input { height: 40px; box-sizing: border-box; }
+    #social form.row button { height: 40px; padding: 0 14px; flex: 0 0 auto; margin: 0; }
+    #social h2 { text-align: left; margin-right: 40px; }
+    #social #log { text-align: left; }
+    #social .lobby li button { height: 30px; padding: 0 10px; }
+    #book.results #next {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      width: 100%;
+      margin: 14px 0 0;
+      box-shadow: 0 -12px 18px #fff8fbf2;
+    }
+</style>
   <div id="climb" style="z-index: 1"></div>
   <div id="sky"></div>
   <canvas id="world"></canvas>

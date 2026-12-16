@@ -697,7 +697,7 @@ function journal(map = false) {
       ? "Continue flight"
       : level === 4
         ? "Fly again"
-        : "Next · " + chapters[level + 1][0];
+        : "Next level · " + chapters[level + 1][0];
   $("next").onclick = () => {
     if (guest || !done) $("book").hidden = true;
     else {

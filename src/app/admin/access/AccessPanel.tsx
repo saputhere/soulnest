@@ -57,6 +57,7 @@ const COLUMNS = [
   { value: "heart", label: "Heart+" },
   { value: "keepsake", label: "Keepsake+" },
   { value: "admin", label: "Admins only" },
+  { value: "coins", label: "Coins" },  
 ] as const;
 
 const TYPE_NAMES: Record<string, string> = {
