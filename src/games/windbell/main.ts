@@ -634,7 +634,59 @@ function loadLevel(n, found = [], session, restoring = false) {
   if (lit.size === c[5].length) journal();
   else toast(c[1]);
 }
+// Daily delivery: the same route for everyone each day. One scored completion per day.
+const DAILY_URL = "/api/play/windbell/daily";
+let dailyActive = false;
+let dailyInfo = null;
+async function refreshDaily() {
+  if (location.protocol === "file:") return;
+  try {
+    const response = await fetch(DAILY_URL, { cache: "no-store" });
+    if (!response.ok) {
+      $("daily").hidden = true;
+      return;
+    }
+    dailyInfo = await response.json();
+  } catch {
+    $("daily").hidden = true;
+    return;
+  }
+  $("daily").hidden = false;
+  $("dailyText").textContent = dailyInfo.attemptedToday
+    ? "Scored today: " + dailyInfo.todayScore + " points. Streak: " + dailyInfo.streak + " day(s)."
+    : "Today's route: " + chapters[dailyInfo.level][0] + ". Everyone flies it today. Streak: " +
+      dailyInfo.streak + " day(s). Reach " + dailyInfo.rewardDays + " days for a stamp.";
+  $("dailyStart").disabled = dailyInfo.attemptedToday || !!peer;
+  $("dailyStart").textContent = dailyInfo.attemptedToday ? "Scored today" : "Start today's delivery";
+}
+click("dailyStart", () => {
+  if (!dailyInfo || dailyInfo.attemptedToday || peer) return;
+  dailyActive = true;
+  loadLevel(dailyInfo.level);
+  persist();
+});
+async function submitDaily(points) {
+  dailyActive = false;
+  try {
+    const response = await fetch(DAILY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ level, score: points }),
+      cache: "no-store",
+    });
+    const data = await response.json();
+    if (!response.ok) return toast(data.error || "Daily delivery not saved.");
+    if (data.alreadyScored) return toast("Today's delivery was already scored.");
+    toast(
+      "Daily delivery saved: " + points + " points. Streak " + data.streak + "." +
+        (data.reward ? " Stamp earned!" : ""),
+    );
+  } catch {
+    toast("Could not save today's delivery. Check your connection.");
+  }
+}
 function journal(map = false) {
+  refreshDaily();
   if (editing) $("done").click();
   panel(false);
   clear();
@@ -685,6 +737,7 @@ function journal(map = false) {
     b.onclick = () => {
       if (i === level && !done) $("book").hidden = true;
       else {
+        dailyActive = false;
         loadLevel(i);
         persist();
       }
@@ -702,6 +755,7 @@ function journal(map = false) {
     if (guest || !done) $("book").hidden = true;
     else {
       if (level === 4) historyRows = [];
+      dailyActive = false;
       loadLevel((level + 1) % 5);
       persist();
     }
@@ -887,6 +941,7 @@ function commitArrival(a, remote = false) {
     completed.add(level);
     best[level] = Math.max(best[level], scoreOf(receipts));
     historyRows[level] = receipts.slice();
+    if (dailyActive) submitDaily(scoreOf(receipts));
     note(1046, 0.6);
     if (level === 4)
       [784, 988, 1175, 1568].forEach((f, i) => note(f, 1 + i * 0.18));

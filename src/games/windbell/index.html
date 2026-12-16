@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1,user-scalable=no"
-  /><title>Windbell | SoulNest Sky Post</title>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+  <title>Windbell | SoulNest Sky Post</title>
   <style>
+    /* ===== Base layout ===== */
     * {
       box-sizing: border-box;
     }
@@ -258,11 +259,36 @@
       text-shadow: 0 0 12px #975019;
       pointer-events: none;
     }
-  #back{display:inline-grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;text-decoration:none;color:inherit;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);font-size:1.4rem;line-height:1}
-#social .lobby{list-style:none;padding:0;margin:.3rem 0 .7rem;font-size:.85rem}
-#social .lobby li{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.25rem 0}
-</style>
-  <style>
+
+    /* ===== Back button and team lobby ===== */
+    #back {
+      display: inline-grid;
+      place-items: center;
+      width: 2.6rem;
+      height: 2.6rem;
+      border-radius: 50%;
+      text-decoration: none;
+      color: inherit;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 1.4rem;
+      line-height: 1;
+    }
+    #social .lobby {
+      list-style: none;
+      padding: 0;
+      margin: 0.3rem 0 0.7rem;
+      font-size: 0.85rem;
+    }
+    #social .lobby li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.25rem 0;
+    }
+
+    /* ===== Paper theme, wardrobe, journal ===== */
     :root {
       --ink: #4a3558;
       --rose: #b84a7a;
@@ -538,8 +564,8 @@
         bottom: 12%;
       }
     }
-  </style>
-  <style>
+
+    /* ===== Score, results, journal ===== */
     #score {
       gap: 8px;
       height: 46px;
@@ -839,15 +865,37 @@
         }
       }
     }
-  
-    /* Layout fixes: score button below the logo, aligned chat form, Next level pinned in results */
-    #score { top: calc(4% + 74px) !important; }
-    #social form.row { width: 100%; align-items: stretch; margin: 8px 0; }
-    #social form.row input { height: 40px; box-sizing: border-box; }
-    #social form.row button { height: 40px; padding: 0 14px; flex: 0 0 auto; margin: 0; }
-    #social h2 { text-align: left; margin-right: 40px; }
-    #social #log { text-align: left; }
-    #social .lobby li button { height: 30px; padding: 0 10px; }
+
+    /* ===== Layout fixes: score below the logo, chat form, Next level pinned, daily panel ===== */
+    #score {
+      top: calc(4% + 74px) !important;
+    }
+    #social form.row {
+      width: 100%;
+      align-items: stretch;
+      margin: 8px 0;
+    }
+    #social form.row input {
+      height: 40px;
+      box-sizing: border-box;
+    }
+    #social form.row button {
+      height: 40px;
+      padding: 0 14px;
+      flex: 0 0 auto;
+      margin: 0;
+    }
+    #social h2 {
+      text-align: left;
+      margin-right: 40px;
+    }
+    #social #log {
+      text-align: left;
+    }
+    #social .lobby li button {
+      height: 30px;
+      padding: 0 10px;
+    }
     #book.results #next {
       position: sticky;
       bottom: 0;
@@ -856,7 +904,17 @@
       margin: 14px 0 0;
       box-shadow: 0 -12px 18px #fff8fbf2;
     }
-</style>
+    #daily {
+      margin: 8px 0 12px;
+      padding: 12px;
+    }
+    #daily p {
+      margin: 6px 0 10px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
   <div id="climb" style="z-index: 1"></div>
   <div id="sky"></div>
   <canvas id="world"></canvas>
@@ -1047,7 +1105,11 @@
       </div>
       <p id="scoring"></p>
     </div>
-
+    <div id="daily" class="glass" hidden>
+      <small>Today's delivery</small>
+      <p id="dailyText"></p>
+      <button id="dailyStart" class="primary">Start today's delivery</button>
+    </div>
     <div id="routes"></div>
     <button class="primary" id="next"></button
     ><button id="journalLink">View scoreboard</button>
@@ -1100,4 +1162,5 @@
     <button class="primary" id="done">Save &amp; fly</button>
   </section>
   <script src="game.js"></script>
+</body>
 </html>
