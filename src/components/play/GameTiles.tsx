@@ -1,10 +1,12 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Mail, Car, Flower2, Handshake, Puzzle, Sparkles, Star, type LucideIcon } from "lucide-react";
+import { Car, Flower2, Handshake, Mail, Puzzle, ShoppingBag, Sparkles, Star, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { GameInfo } from "@/lib/games/gameCatalog";
 import { containerVariants, itemVariants } from "./PlayKit";
+
+const SHOP_DESCRIPTION = "Fly to earn coins. Spend them on stamps, papers, and profile pictures.";
 
 const ICON: Record<string, LucideIcon> = {
   "memory-garden": Flower2,
@@ -36,19 +38,25 @@ export function GameTiles({ games, bests }: GameTilesProps) {
       <motion.li variants={itemVariants} whileHover={{ y: -5 }} className="sm:col-span-2 lg:col-span-4">
         {/* A full navigation loads the standalone HTML response and its game-only permission headers. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a href="/play/windbell" className="group flex flex-wrap items-center gap-5 rounded-3xl border border-white/15 bg-gradient-to-r from-[#523b70] via-[#382d59] to-[#243d50] p-6 text-white shadow-xl hover:border-white/40">
+        <a
+          href="/play/windbell"
+          className="group flex flex-wrap items-center gap-5 rounded-3xl border border-white/15 bg-gradient-to-r from-[#523b70] via-[#382d59] to-[#243d50] p-6 text-white shadow-xl hover:border-white/40"
+        >
           <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/10 text-[#ffb8d6]">
             <Mail aria-hidden="true" className="h-7 w-7" />
           </span>
           <div className="min-w-44 flex-1">
             <p className="text-[11px] uppercase tracking-[0.2em] text-[#ffccdf]">Sky post · Solo or 2–4 friends</p>
             <h2 className="mt-1 font-serif text-3xl">Windbell</h2>
-            <p className="mt-1 text-sm text-white/75">Carry letters across five skies. Dress your courier and fly together with optional text and voice chat.</p>
+            <p className="mt-1 text-sm text-white/75">
+              Carry letters across five skies. Dress your courier and fly together with optional text and voice chat.
+            </p>
             <p className="mt-2 text-xs text-white/60">Journey saved on this device. Room progress is shared.</p>
           </div>
           <span className="rounded-full bg-[#b5f5da] px-5 py-3 text-sm font-semibold text-[#241a40]">Take flight →</span>
         </a>
       </motion.li>
+
       {games.map((game) => {
         const Icon = ICON[game.id] ?? Sparkles;
         const best = bests[game.id];
@@ -98,6 +106,27 @@ export function GameTiles({ games, bests }: GameTilesProps) {
           </div>
           <span className="rounded-full bg-white/10 px-4 py-2 text-sm text-white transition group-hover:bg-white/15">
             Open team room
+          </span>
+        </Link>
+      </motion.li>
+
+      <motion.li variants={itemVariants} whileHover={{ y: -6 }} className="h-full sm:col-span-2 lg:col-span-4">
+        <Link
+          href="/community/shop"
+          className="group flex flex-col items-start gap-4 overflow-hidden rounded-3xl border border-[#ffd29a]/25 bg-gradient-to-r from-[#ffd29a]/10 via-[#ffd1e5]/5 to-[#cfeaff]/10 p-6 shadow-xl transition hover:border-[#ffd29a]/45 sm:flex-row sm:items-center sm:justify-between sm:p-7"
+        >
+          <div className="flex items-center gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-[#ffd29a]">
+              <ShoppingBag className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.2em] text-white/45">Shop</p>
+              <h2 className="mt-1 font-serif text-2xl text-white">Coin shop</h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/60">{SHOP_DESCRIPTION}</p>
+            </div>
+          </div>
+          <span className="rounded-full bg-white/10 px-4 py-2 text-sm text-white transition group-hover:bg-white/15">
+            Open shop
           </span>
         </Link>
       </motion.li>

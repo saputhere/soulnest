@@ -10,16 +10,16 @@ export default function ShopPage() {
     <div className="dark min-h-dvh bg-canvas text-ink">
       <div className="mx-auto max-w-3xl px-5 pb-16 pt-6 sm:pt-8">
         <nav aria-label="Shop" className="flex items-center justify-between gap-2">
-          <Link href="/community" className={NAV_LINK}>
-            ‹ Community
+          <Link href="/play" className={NAV_LINK}>
+            ‹ Play
           </Link>
-          <Link href="/" className={NAV_LINK}>
-            Home
+          <Link href="/account" className={NAV_LINK}>
+            My account
           </Link>
         </nav>
 
-        <h1 className="mt-8 font-serif text-4xl text-white">Shop</h1>
-        <p className="mt-2 text-sm text-white/60">Spend coins on stamps, papers, and profile pictures.</p>
+        <h1 className="mt-8 font-serif text-4xl text-white">Coin shop</h1>
+        <p className="mt-2 text-sm text-white/60">Fly to earn coins. Spend them on stamps, papers, and profile pictures.</p>
 
         <Suspense fallback={<div className="mt-8 h-48 animate-pulse rounded-3xl bg-white/5" aria-busy="true" />}>
           <ShopContent />
