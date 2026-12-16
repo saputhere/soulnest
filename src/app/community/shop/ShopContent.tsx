@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { ConvertPoints } from "./ConvertPoints";
 import { ShopItems, type ShopItem } from "./ShopItems";
 import { getViewer } from "@/lib/community/viewer";
 import { getCoinPrices } from "@/lib/access/itemAccess";
@@ -6,6 +7,12 @@ import { listAdminCustomStamps, listAvatars } from "@/lib/library/libraryReposit
 import { STATIONERY, type Stationery } from "@/lib/penpal/slowMailRules";
 import { STAMPS } from "@/lib/stamps/stampCatalog";
 import { getBalance, purchasedKeys } from "@/lib/shop/coinRepository";
+import {
+  convertedCoinsToday,
+  getPointsBalance,
+  MAX_COINS_PER_DAY,
+  POINTS_PER_COIN,
+} from "@/lib/shop/pointsRepository";
 
 export async function ShopContent() {
   await connection();
@@ -19,10 +26,12 @@ export async function ShopContent() {
     );
   }
 
-  const [prices, bought, balance, avatars, customStamps] = await Promise.all([
+  const [prices, bought, balance, points, convertedToday, avatars, customStamps] = await Promise.all([
     getCoinPrices(),
     purchasedKeys(viewer.id),
     getBalance(viewer.id),
+    getPointsBalance(viewer.id),
+    convertedCoinsToday(viewer.id),
     listAvatars(),
     listAdminCustomStamps(),
   ]);
@@ -53,9 +62,25 @@ export async function ShopContent() {
 
   return (
     <div className="mt-8 space-y-6">
-      <p className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm text-white/80">
-        Your balance: <span className="font-semibold text-[#b5f5da]">{balance} coins</span>
-      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <p className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm text-white/80">
+          Coins: <span className="font-semibold text-[#b5f5da]">{balance}</span>
+        </p>
+        <p className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm text-white/80">
+          Points: <span className="font-semibold text-[#ffd29a]">{points}</span>
+          <span className="block text-xs text-white/45">
+            {POINTS_PER_COIN} points = 1 coin · {convertedToday} of {MAX_COINS_PER_DAY} coins converted today
+          </span>
+        </p>
+      </div>
+
+      <ConvertPoints
+        points={points}
+        convertedToday={convertedToday}
+        pointsPerCoin={POINTS_PER_COIN}
+        maxPerDay={MAX_COINS_PER_DAY}
+      />
+
       <ShopItems items={items} balance={balance} />
     </div>
   );

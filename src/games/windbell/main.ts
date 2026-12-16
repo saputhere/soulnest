@@ -685,6 +685,26 @@ async function submitDaily(points) {
     toast("Could not save today's delivery. Check your connection.");
   }
 }
+// Points: a finished solo level credits any improvement over its previous best.
+const SCORE_URL = "/api/play/windbell/score";
+async function submitLevelScore(points) {
+  if (location.protocol === "file:" || peer) return;
+  try {
+    const response = await fetch(SCORE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ level, score: points }),
+      cache: "no-store",
+    });
+    const data = await response.json();
+    if (response.ok && data.credited > 0) toast("+" + data.credited + " points");
+  } catch {}
+}
+async function finishRun(points) {
+  const wasDaily = dailyActive;
+  await submitLevelScore(points);
+  if (wasDaily) await submitDaily(points);
+}
 function journal(map = false) {
   refreshDaily();
   if (editing) $("done").click();
@@ -941,7 +961,7 @@ function commitArrival(a, remote = false) {
     completed.add(level);
     best[level] = Math.max(best[level], scoreOf(receipts));
     historyRows[level] = receipts.slice();
-    if (dailyActive) submitDaily(scoreOf(receipts));
+    finishRun(scoreOf(receipts));
     note(1046, 0.6);
     if (level === 4)
       [784, 988, 1175, 1568].forEach((f, i) => note(f, 1 + i * 0.18));
