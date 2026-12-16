@@ -1113,7 +1113,7 @@ function status(s) {
   $("count").textContent = room ? String(others.size + 1) : "Invite";
   $("leave").hidden = !peer;
   $("join").hidden = !!peer;
-  $("host").textContent = room ? "Copy invite" : "Create room";
+  $("host").textContent = room ? "Copy code" : "Create room";
   $("host").disabled = joining;
 }
 function send(data, except) {
@@ -1276,6 +1276,7 @@ function leave(s = "Solo flight") {
   if (wasGuest) resumeSolo();
   status(s);
   if (location.hash) location.hash = "";
+  heartbeat();
   toast(s);
 }
 click("leave", () => leave());
@@ -1297,6 +1298,7 @@ function start(code) {
   current.on("open", () => {
     if (peer !== current) return;
     room = key;
+    heartbeat();
     if (leader) {
       joining = false;
       status();
@@ -1338,19 +1340,70 @@ function start(code) {
 }
 click("host", async () => {
   if (!room) return start();
-  let url =
-    location.protocol === "file:"
-      ? room
-      : location.href.split("#")[0] + "#" + room;
   try {
-    await navigator.clipboard.writeText(url);
-    toast("Invite copied");
+    await navigator.clipboard.writeText(room);
+    toast("Team code copied");
   } catch {
     $("linkText").hidden = false;
     $("linkText").style.cssText = "user-select:text;overflow-wrap:anywhere";
-    $("linkText").textContent = url;
+    $("linkText").textContent = room;
   }
 });
+// Team lobby: the server keeps a list of teams and players. A team is removed after 5 minutes without a heartbeat.
+const LOBBY_URL = "/api/play/windbell/presence";
+const liveLobby = location.protocol !== "file:";
+async function heartbeat() {
+  if (!liveLobby) return;
+  try {
+    await fetch(LOBBY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roomCode: room || null, isHost: !!room && leader }),
+      cache: "no-store",
+    });
+  } catch {}
+}
+function lobbyLine(text) {
+  let li = document.createElement("li");
+  li.textContent = text;
+  return li;
+}
+async function refreshLobby() {
+  if (!liveLobby) return;
+  let data;
+  try {
+    let response = await fetch(LOBBY_URL, { cache: "no-store" });
+    if (!response.ok) return;
+    data = await response.json();
+  } catch {
+    return;
+  }
+  let teams = $("teams"),
+    players = $("players");
+  teams.replaceChildren();
+  for (let team of data.teams) {
+    let li = document.createElement("li"),
+      label = document.createElement("span"),
+      button = document.createElement("button");
+    label.textContent = team.host + " · " + team.seats + "/" + data.teamSize;
+    button.textContent = team.code === room ? "Yours" : "Join";
+    button.disabled = !!room || team.seats >= data.teamSize;
+    button.onclick = () => start(team.code);
+    li.append(label, button);
+    teams.append(li);
+  }
+  if (data.teams.length === 0) teams.append(lobbyLine("No teams right now. Create one."));
+  players.replaceChildren();
+  for (let p of data.players)
+    players.append(
+      lobbyLine(p.name + (p.isMe ? " (you)" : "") + (p.inTeam ? " · in a team" : " · solo")),
+    );
+  if (data.players.length === 0) players.append(lobbyLine("Nobody flying yet."));
+}
+heartbeat();
+refreshLobby();
+setInterval(heartbeat, 60000);
+setInterval(refreshLobby, 15000);
 $("join").onsubmit = (e) => {
   e.preventDefault();
   let k = $("code").value.toLowerCase().trim();

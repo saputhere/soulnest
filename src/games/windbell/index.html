@@ -258,7 +258,10 @@
       text-shadow: 0 0 12px #975019;
       pointer-events: none;
     }
-  </style>
+  #back{display:inline-grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;text-decoration:none;color:inherit;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);font-size:1.4rem;line-height:1}
+#social .lobby{list-style:none;padding:0;margin:.3rem 0 .7rem;font-size:.85rem}
+#social .lobby li{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.25rem 0}
+</style>
   <style>
     :root {
       --ink: #4a3558;
@@ -843,6 +846,7 @@
   <div id="arrow" hidden></div>
   <div id="tags"></div>
   <header>
+    <a id="back" href="/play" aria-label="Back to Play" title="Back to Play">‹</a>
     <button id="brand" aria-label="Open journey">
       <small>SOULNEST • SKY POST</small>
       <h1>Windbell</h1>
@@ -918,6 +922,10 @@
           maxlength="12"
         /><button>Join</button>
       </form>
+      <h3 style="font-size:.9rem;margin:.6rem 0 .2rem">Teams</h3>
+      <ul class="lobby" id="teams"></ul>
+      <h3 style="font-size:.9rem;margin:.6rem 0 .2rem">In the sky now</h3>
+      <ul class="lobby" id="players"></ul>
       <div id="log"></div>
       <form class="row" id="send">
         <input
@@ -928,7 +936,7 @@
         /><button>Send</button>
       </form>
       <p>
-        Anyone with the code can join. Use trusted friends only. Voice is off
+        Teams are listed for signed-in players, and anyone can join a listed team. Join only teams you trust. Voice is off
         until you tap the mic. Direct connections may reveal your IP address.
       </p>
       <button id="mute">Mute incoming voice</button>
