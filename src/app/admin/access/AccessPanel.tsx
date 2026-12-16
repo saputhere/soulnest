@@ -10,6 +10,7 @@ import {
   uploadStampAction,
 } from "@/app/admin/access/actions";
 import type { AdminResult } from "@/lib/access/accessRules";
+import { setCoinPriceAction } from "@/app/admin/access/coinPriceActions";
 
 export interface AvatarItem {
   readonly id: string;
@@ -31,6 +32,8 @@ export interface RuleItem {
   readonly rule: string | null;
   /** A small preview image, shown beside the label. */
   readonly thumb?: string;
+  /** The coin price, when the item is set to Coins. */
+  readonly coinPrice?: number | null;
 }
 
 interface AccessPanelProps {
@@ -317,18 +320,23 @@ function StampManager({ stamps }: { readonly stamps: readonly StampAdminItem[] }
   );
 }
 
-/** A grid: one row per item, one column per tier. Clicking a cell sets who may use the item. */
+/** A grid: one row per item, one column per tier. Choosing Coins shows a price box for that item. */
 function RuleGrid({ items }: { readonly items: readonly RuleItem[] }) {
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(items.map((item) => [item.key, item.rule ?? "default"])),
   );
+  const [prices, setPrices] = useState<Record<string, string>>(() =>
+    Object.fromEntries(items.map((item) => [item.key, item.coinPrice != null ? String(item.coinPrice) : ""])),
+  );
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   function choose(key: string, value: string): void {
     const previous = values[key] ?? "default";
     setValues((current) => ({ ...current, [key]: value }));
     setError(null);
+    setNotice(null);
 
     start(async () => {
       const formData = new FormData();
@@ -338,7 +346,19 @@ function RuleGrid({ items }: { readonly items: readonly RuleItem[] }) {
       if (result.status !== "ok") {
         setValues((current) => ({ ...current, [key]: previous }));
         setError(result.message);
+      } else if (value === "coins") {
+        setNotice("Set a coin price on the item. Until then, it stays locked for everyone.");
       }
+    });
+  }
+
+  function savePrice(key: string): void {
+    setError(null);
+    setNotice(null);
+    start(async () => {
+      const result = await setCoinPriceAction({ key, price: Number(prices[key] ?? "") });
+      if (result.status === "ok") setNotice(result.message);
+      else setError(result.message);
     });
   }
 
@@ -374,6 +394,31 @@ function RuleGrid({ items }: { readonly items: readonly RuleItem[] }) {
                       <span className="min-w-0">
                         <span className="block text-sm text-white">{item.label}</span>
                         <span className="block text-[11px] text-white/45">{item.note}</span>
+                        {current === "coins" ? (
+                          <span className="mt-2 flex flex-wrap items-center gap-2">
+                            <input
+                              aria-label={`Coin price for ${item.label}`}
+                              inputMode="numeric"
+                              value={prices[item.key] ?? ""}
+                              placeholder="Coins"
+                              onChange={(event) =>
+                                setPrices((previous) => ({
+                                  ...previous,
+                                  [item.key]: event.target.value.replace(/[^0-9]/g, ""),
+                                }))
+                              }
+                              className="w-24 rounded-lg border border-white/15 bg-[#1e1638]/80 px-2 py-1 text-xs text-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={pending}
+                              onClick={() => savePrice(item.key)}
+                              className="rounded-full border border-white/20 px-3 py-1 text-xs text-white transition hover:bg-white/10 disabled:opacity-40"
+                            >
+                              Save price
+                            </button>
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                   </th>
@@ -405,6 +450,11 @@ function RuleGrid({ items }: { readonly items: readonly RuleItem[] }) {
       {error ? (
         <p role="alert" className="text-xs text-rose-300">
           {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="text-xs text-[#b5f5da]">
+          {notice}
         </p>
       ) : null}
     </div>

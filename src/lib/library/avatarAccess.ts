@@ -2,6 +2,7 @@ import { ruleAllows, type AccessRule } from "@/lib/access/accessRules";
 import { getOverrides } from "@/lib/access/itemAccess";
 import { listAvatars, type LibraryAvatar } from "@/lib/library/libraryRepository";
 import { accessFor } from "@/lib/penpal/paperRepository";
+import { purchasedKeys } from "@/lib/shop/coinRepository";
 
 /** The key used in item_access for one library picture. */
 export function avatarKey(id: string): string {
@@ -11,21 +12,29 @@ export function avatarKey(id: string): string {
 export interface LibraryItem extends LibraryAvatar {
   /** The rule set in the admin permissions grid. Pictures default to Everyone. */
   readonly requiredRule: AccessRule;
-  /** True when this viewer's plan does not include the picture. */
+  /** True when this viewer can't use the picture yet. */
   readonly locked: boolean;
 }
 
-/** Every library picture, with a flag for whether this viewer's plan includes it. */
+/** Every library picture, with a flag for whether this viewer can use it. */
 export async function avatarLibraryFor(viewerId: string): Promise<LibraryItem[]> {
-  const [access, overrides, avatars] = await Promise.all([accessFor(viewerId), getOverrides(), listAvatars()]);
+  const [access, overrides, avatars, bought] = await Promise.all([
+    accessFor(viewerId),
+    getOverrides(),
+    listAvatars(),
+    purchasedKeys(viewerId),
+  ]);
 
   return avatars.map((avatar) => {
-    const requiredRule: AccessRule = overrides.get(avatarKey(avatar.id)) ?? "free";
-    return { ...avatar, requiredRule, locked: !ruleAllows(requiredRule, access) };
+    const key = avatarKey(avatar.id);
+    const requiredRule: AccessRule = overrides.get(key) ?? "free";
+    const allowed =
+      requiredRule === "coins" ? access.isAdmin || bought.has(key) : ruleAllows(requiredRule, access);
+    return { ...avatar, requiredRule, locked: !allowed };
   });
 }
 
-/** The pictures this viewer may choose. Used by the server check when a picture is saved. */
+/** The pictures this viewer may choose. */
 export async function avatarsFor(viewerId: string): Promise<LibraryAvatar[]> {
   const library = await avatarLibraryFor(viewerId);
   return library.filter((avatar) => !avatar.locked);

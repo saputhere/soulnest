@@ -1,8 +1,8 @@
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { AccessPanel } from "./AccessPanel";
+import { getCoinPrices, getOverrides } from "@/lib/access/itemAccess";
 import { EDIT_PUBLIC_LETTER_KEY } from "@/lib/access/letterEditAccess";
-import { getOverrides } from "@/lib/access/itemAccess";
 import { getAdminViewer } from "@/lib/admin/requireAdmin";
 import { avatarKey } from "@/lib/library/avatarAccess";
 import { listAdminCustomStamps, listAvatars } from "@/lib/library/libraryRepository";
@@ -10,15 +10,16 @@ import { paperHint, STATIONERY, STATIONERY_IDS } from "@/lib/penpal/slowMailRule
 import { customStampKey } from "@/lib/stamps/customStampIds";
 import { STAMPS } from "@/lib/stamps/stampCatalog";
 
-/** Loads the permissions and the library for an admin. Runs inside Suspense, so the page can prerender. */
+/** Loads the permissions, coin prices, and the library for an admin. Runs inside Suspense. */
 export async function AccessContent() {
   await connection();
 
   const admin = await getAdminViewer();
   if (!admin) notFound();
 
-  const [overrides, avatars, customStamps] = await Promise.all([
+  const [overrides, prices, avatars, customStamps] = await Promise.all([
     getOverrides(),
+    getCoinPrices(),
     listAvatars(),
     listAdminCustomStamps(),
   ]);
@@ -28,6 +29,7 @@ export async function AccessContent() {
     label: STATIONERY[id].label,
     note: paperHint(id) || "Everyone (Free and up)",
     rule: overrides.get(`paper:${id}`) ?? null,
+    coinPrice: prices.get(`paper:${id}`) ?? null,
   }));
 
   const stamps = [
@@ -36,12 +38,14 @@ export async function AccessContent() {
       label: stamp.label,
       note: stamp.earn.hint,
       rule: overrides.get(`stamp:${stamp.id}`) ?? null,
+      coinPrice: prices.get(`stamp:${stamp.id}`) ?? null,
     })),
     ...customStamps.map((stamp) => ({
       key: customStampKey(stamp.id),
       label: `${stamp.label} (uploaded)`,
       note: "Everyone (Free and up)",
       rule: overrides.get(customStampKey(stamp.id)) ?? null,
+      coinPrice: prices.get(customStampKey(stamp.id)) ?? null,
       thumb: stamp.imageData,
     })),
   ];
@@ -51,6 +55,7 @@ export async function AccessContent() {
     label: avatar.label,
     note: "Everyone (Free and up)",
     rule: overrides.get(avatarKey(avatar.id)) ?? null,
+    coinPrice: prices.get(avatarKey(avatar.id)) ?? null,
     thumb: avatar.imageData,
   }));
 

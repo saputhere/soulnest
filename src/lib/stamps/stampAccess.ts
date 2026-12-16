@@ -2,34 +2,43 @@ import { ruleAllows } from "@/lib/access/accessRules";
 import { getOverrides } from "@/lib/access/itemAccess";
 import { accessFor } from "@/lib/penpal/paperRepository";
 import { listActiveCustomStamps } from "@/lib/library/libraryRepository";
+import { purchasedKeys } from "@/lib/shop/coinRepository";
 import { customStampId, customStampKey } from "@/lib/stamps/customStampIds";
 import { STAMPS } from "@/lib/stamps/stampCatalog";
 import { ownedStampIds } from "@/lib/stamps/stampRepository";
 
 /**
- * Every stamp id the viewer may use: catalogue stamps (earned, or set in the admin panel) and
- * uploaded stamps (set in the admin panel, Everyone by default). Admins get everything.
+ * Every stamp id the viewer may use: built-in stamps (earned, or set in the admin panel) and
+ * uploaded stamps. Stamps set to Coins count only after the member has bought them. Admins get everything.
  */
 export async function ownedStampsFor(viewerId: string): Promise<string[]> {
   const access = await accessFor(viewerId);
-  const [overrides, earned, customs] = await Promise.all([
+  const [overrides, earned, customs, bought] = await Promise.all([
     getOverrides(),
     ownedStampIds(viewerId),
     listActiveCustomStamps(),
+    purchasedKeys(viewerId),
   ]);
 
   const earnedSet = new Set<string>(earned);
   const owned: string[] = [];
 
   for (const stamp of STAMPS) {
-    const rule = overrides.get(`stamp:${stamp.id}`);
-    const allowed = access.isAdmin || (rule ? ruleAllows(rule, access) : earnedSet.has(stamp.id));
+    const key = `stamp:${stamp.id}`;
+    const rule = overrides.get(key);
+    let allowed: boolean;
+    if (access.isAdmin) allowed = true;
+    else if (rule === "coins") allowed = bought.has(key);
+    else if (rule) allowed = ruleAllows(rule, access);
+    else allowed = earnedSet.has(stamp.id);
     if (allowed) owned.push(stamp.id);
   }
 
   for (const custom of customs) {
-    const rule = overrides.get(customStampKey(custom.id)) ?? "free";
-    if (ruleAllows(rule, access)) owned.push(customStampId(custom.id));
+    const key = customStampKey(custom.id);
+    const rule = overrides.get(key) ?? "free";
+    const allowed = rule === "coins" ? access.isAdmin || bought.has(key) : ruleAllows(rule, access);
+    if (allowed) owned.push(customStampId(custom.id));
   }
 
   return owned;

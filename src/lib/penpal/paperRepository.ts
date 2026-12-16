@@ -1,10 +1,11 @@
 import { getSql } from "@/lib/db";
 import { ruleAllows } from "@/lib/access/accessRules";
 import { getOverrides } from "@/lib/access/itemAccess";
+import { purchasedKeys } from "@/lib/shop/coinRepository";
 import { hasTier, tierForCents, type TierId } from "@/lib/membership/tiers";
 import { DEFAULT_PAPER_IDS, STATIONERY, STATIONERY_IDS, type Stationery } from "@/lib/penpal/slowMailRules";
 
-/** The value of users.patron_status for a current paying member. Check with: SELECT DISTINCT patron_status FROM users; */
+/** The value of users.patron_status for a current paying member. */
 const ACTIVE_MEMBER_STATUS = "active_patron";
 
 export interface Access {
@@ -36,7 +37,8 @@ export async function accessFor(userId: string): Promise<Access> {
 /**
  * Every paper this member may use:
  * - Admins: all papers.
- * - A paper with a rule set in the admin panel: the rule decides.
+ * - A paper set to Coins: only after the member has bought it.
+ * - A paper with another rule set in the admin panel: that rule decides.
  * - Otherwise: the built-in rule (default papers, activity unlocks, membership papers for Heart and up).
  */
 export async function ownedPaperIds(userId: string): Promise<Stationery[]> {
@@ -50,9 +52,11 @@ export async function ownedPaperIds(userId: string): Promise<Stationery[]> {
 
   const earned = new Set(rows.map((row) => row.paper_id));
   const overrides = await getOverrides();
+  const bought = await purchasedKeys(userId);
 
   return STATIONERY_IDS.filter((id) => {
     const rule = overrides.get(`paper:${id}`);
+    if (rule === "coins") return bought.has(`paper:${id}`);
     if (rule) return ruleAllows(rule, access);
     if (DEFAULT_PAPER_IDS.includes(id) || earned.has(id)) return true;
     return STATIONERY[id].member && access.canUseMemberPapers;
