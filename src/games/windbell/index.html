@@ -930,6 +930,9 @@
     #walletPanel .row { margin-top: 12px; }
     #walletPanel input { width: 90px; height: 40px; flex: 0 0 auto; }
     #walletClose { float: right; }
+    
+    .adventure { display: block; width: 100%; text-align: left; height: auto; border-radius: 14px; padding: 12px 14px; margin: 6px 0; font-size: 14px; }
+    #adventures small { display: block; margin: 12px 0 4px; }
   </style>
 </head>
 <body>
@@ -1123,8 +1126,10 @@
       <button id="dailyStart" class="primary">Start today's delivery</button>
     </div>
     <div id="routes"></div>
-    <button class="primary" id="next"></button
-    ><button id="journalLink">View scoreboard</button>
+    <div id="adventures"></div>
+    
+    <button class="primary" id="next"></button>
+    <button id="journalLink">View scoreboard</button>
   </section>
   <section id="closet" hidden>
     <button id="turnAround">Turn</button>

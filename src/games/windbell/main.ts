@@ -763,8 +763,153 @@ click("walletBtn", () => {
   refreshWallet();
 });
 click("walletClose", () => ($("walletPanel").hidden = true));
+// Adventures: Letter Rush (90 seconds) and Wind Race (six rings, fastest time). Solo only.
+const ADVENTURE_URL = "/api/play/windbell/adventure";
+const RUSH_SECONDS = 90;
+const RACE_RINGS = 6;
+const RACE_POSITIONS = chapters[3][5];
+let adventure = null;
+let adventureScore = 0;
+let adventureLetters = 0;
+let adventureEnd = 0;
+let adventureStart = 0;
+let raceIndex = 0;
+function setHud(progress, goal, points) {
+  if ($("progress").textContent !== progress) $("progress").textContent = progress;
+  if ($("goal").textContent !== goal) $("goal").textContent = goal;
+  const pts = formatPoints(points) + " pts";
+  if ($("points").textContent !== pts) $("points").textContent = pts;
+}
+function setRingActive(i, on) {
+  const g = rings[i];
+  g.userData.active = on;
+  g.children[0].material = on ? activeMat : inactiveMat;
+  g.children.at(-1).visible = on;
+}
+function placeRushRing(i) {
+  const a = yaw + (r() - 0.5) * 1.4;
+  const dist = 16 + r() * 14;
+  rings[i].position.set(
+    T.MathUtils.clamp(pos.x + sin(a) * dist, -58, 58),
+    T.MathUtils.clamp(pos.y + (r() - 0.5) * 8, 3, 18),
+    T.MathUtils.clamp(pos.z - cos(a) * dist, -80, 48),
+  );
+  rings[i].visible = true;
+  setRingActive(i, true);
+}
+function startAdventure(mode) {
+  if (peer) return toast("Adventures are solo only. Leave the room first.");
+  if (location.protocol === "file:") return toast("Play adventures on the SoulNest site.");
+  dailyActive = false;
+  adventure = mode;
+  adventureScore = 0;
+  adventureLetters = 0;
+  raceIndex = 0;
+  loadLevel(level, [], undefined, true);
+  rings.forEach((g) => (g.visible = false));
+  if (mode === "rush") {
+    adventureEnd = performance.now() + RUSH_SECONDS * 1000;
+    for (let i = 0; i < 5; i++) placeRushRing(i);
+    toast("Letter Rush: deliver as many letters as you can in 90 seconds");
+  } else {
+    adventureStart = performance.now();
+    for (let i = 0; i < RACE_RINGS; i++) {
+      rings[i].position.set(...RACE_POSITIONS[i]);
+      rings[i].visible = true;
+      setRingActive(i, i === 0);
+    }
+    toast("Wind Race: fly through the six rings as fast as you can");
+  }
+  tickAdventure(performance.now());
+}
+function tickAdventure(now) {
+  if (!adventure) return;
+  if (adventure === "rush") {
+    const left = Math.max(0, Math.ceil((adventureEnd - now) / 1000));
+    setHud(adventureLetters + " letters", "Letter Rush · " + left + "s left", adventureScore);
+    if (now >= adventureEnd) endAdventure();
+  } else {
+    const secs = Math.floor((now - adventureStart) / 1000);
+    setHud(raceIndex + " / " + RACE_RINGS, "Wind Race · " + secs + "s", 0);
+  }
+}
+function adventureCollect(i) {
+  if (!rings[i]?.visible || !rings[i].userData.active) return;
+  if (adventure === "rush") {
+    adventureLetters++;
+    adventureScore += 50;
+    note(880);
+    toast("Letter delivered · +50 pts");
+    placeRushRing(i);
+    return;
+  }
+  if (i !== raceIndex) return;
+  rings[i].visible = false;
+  setRingActive(i, false);
+  raceIndex++;
+  note(784);
+  if (raceIndex === RACE_RINGS) {
+    const seconds = (performance.now() - adventureStart) / 1000;
+    adventureScore = Math.round(Math.max(100, 1000 - 10 * seconds));
+    endAdventure();
+    return;
+  }
+  setRingActive(raceIndex, true);
+  toast(RACE_RINGS - raceIndex + " to go");
+}
+async function endAdventure() {
+  const mode = adventure;
+  const points = adventureScore;
+  adventure = null;
+  loadLevel(level, [], undefined, true);
+  journal();
+  if (points <= 0) return toast("No letters this round. Try again.");
+  try {
+    const response = await fetch(ADVENTURE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode, score: points }),
+      cache: "no-store",
+    });
+    const data = await response.json();
+    if (!response.ok) return toast(data.error || "Adventure not saved.");
+    toast("+" + data.credited + " points" + (data.firstTime ? " · first adventure bonus!" : ""));
+    refreshWallet();
+    renderAdventures();
+  } catch {
+    toast("Could not save the adventure. Check your connection.");
+  }
+}
+async function renderAdventures() {
+  const box = $("adventures");
+  if (!box || location.protocol === "file:") return;
+  let bests = {};
+  try {
+    const res = await fetch(ADVENTURE_URL, { cache: "no-store" });
+    if (res.ok) bests = (await res.json()).bests || {};
+  } catch {}
+  box.replaceChildren();
+  const title = document.createElement("small");
+  title.textContent = "Adventures";
+  box.append(title);
+  const items = [
+    ["rush", "Letter Rush", "90 seconds · 50 pts per letter"],
+    ["race", "Wind Race", "Six rings · fastest time wins"],
+  ];
+  for (const [mode, name, detail] of items) {
+    const b = document.createElement("button");
+    b.className = "adventure";
+    const best = bests[mode];
+    b.textContent = name + " · " + detail + (best != null ? " · best " + best : "");
+    b.disabled = !!peer;
+    b.onclick = () => startAdventure(mode);
+    box.append(b);
+  }
+}
 function journal(map = false) {
+  if (adventure) return toast("Finish the adventure first");
   refreshDaily();
+  renderAdventures();
   if (editing) $("done").click();
   panel(false);
   clear();
@@ -1020,7 +1165,6 @@ function commitArrival(a, remote = false) {
     best[level] = Math.max(best[level], scoreOf(receipts));
     historyRows[level] = receipts.slice();
     finishRun(scoreOf(receipts));
-    
     note(1046, 0.6);
     if (level === 4)
       [784, 988, 1175, 1568].forEach((f, i) => note(f, 1 + i * 0.18));
@@ -1040,6 +1184,7 @@ function commitArrival(a, remote = false) {
   if (!remote && leader && peers.size) send({ ...state(), id: peer.id });
 }
 function light(i, id = "home", who = name) {
+  if (adventure) return adventureCollect(i);
   if (lit.has(i) || !rings[i]?.visible || !rings[i].userData.active) return;
   if (peer && !leader) {
     if (epoch !== "waiting" && pending !== i && peers.size) {
@@ -1102,6 +1247,7 @@ click("done", () => {
 });
 click("shutBook", () => ($("book").hidden = true));
 click("score", () => {
+  if (adventure) return toast("Finish the adventure first");
   journal();
   tab = "people";
   displayResults();
@@ -1633,6 +1779,7 @@ function frame(now) {
   let dt = Math.min(0.08, (now - last) / 1000),
     t = now / 1000;
   last = now;
+  tickAdventure(now);
   specks.position.y = sin(t * 0.24) * 2;
   specks.rotation.y = 0.015 * t;
   const remaining = 1 - (now - lastDelivery) / 12000;
