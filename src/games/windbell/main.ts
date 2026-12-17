@@ -713,20 +713,25 @@ async function refreshWallet() {
   try {
     const response = await fetch(WALLET_URL, { cache: "no-store" });
     if (!response.ok) {
-      $("wallet").hidden = true;
+      $("walletHint").textContent = "Sign in to see your wallet.";
       return;
     }
     const w = await response.json();
-    $("wallet").hidden = false;
-    $("walletText").textContent =
-      "Points: " + w.points + " · Coins: " + w.coins + ". " + w.pointsPerCoin +
-      " points = 1 coin. Today: " + w.convertedToday + " of " + w.maxPerDay + " coins converted.";
-    $("convertCoins").max = Math.max(
-      1,
+    const max = Math.max(
+      0,
       Math.min(Math.floor(w.points / w.pointsPerCoin), w.maxPerDay - w.convertedToday),
     );
+    $("walletPoints").textContent = "Available points: " + w.points;
+    $("walletCoins").textContent = "Coins: " + w.coins;
+    $("walletHint").textContent =
+      max > 0
+        ? "You can convert up to " + max + " coin(s) now."
+        : w.convertedToday >= w.maxPerDay
+          ? "Daily coin limit reached. Come back tomorrow."
+          : "You need " + w.pointsPerCoin + " available points for one coin.";
+    $("convertCoins").max = Math.max(1, max);
   } catch {
-    $("wallet").hidden = true;
+    $("walletHint").textContent = "Could not load your wallet.";
   }
 }
 click("convertBtn", async () => {
@@ -746,9 +751,15 @@ click("convertBtn", async () => {
   }
   refreshWallet();
 });
+click("walletBtn", () => {
+  panel(false);
+  $("book").hidden = true;
+  $("walletPanel").hidden = false;
+  refreshWallet();
+});
+click("walletClose", () => ($("walletPanel").hidden = true));
 function journal(map = false) {
   refreshDaily();
-  refreshWallet();
   if (editing) $("done").click();
   panel(false);
   clear();

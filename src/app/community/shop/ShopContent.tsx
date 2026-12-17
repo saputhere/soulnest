@@ -62,15 +62,12 @@ export async function ShopContent() {
 
   return (
     <div className="mt-8 space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <p className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm text-white/80">
-          Coins: <span className="font-semibold text-[#b5f5da]">{balance}</span>
-        </p>
-        <p className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm text-white/80">
-          Points: <span className="font-semibold text-[#ffd29a]">{points}</span>
-          <span className="block text-xs text-white/45">
-            {POINTS_PER_COIN} points = 1 coin · {convertedToday} of {MAX_COINS_PER_DAY} coins converted today
-          </span>
+      <div className="rounded-3xl border border-white/10 bg-[#241a40]/75 p-6 shadow-xl">
+        <p className="text-[11px] uppercase tracking-[0.2em] text-white/45">Available points</p>
+        <p className="mt-1 font-serif text-4xl text-[#ffd29a]">{points}</p>
+        <p className="mt-3 text-sm text-white/60">
+          Coins: <span className="font-semibold text-[#b5f5da]">{balance}</span> · {POINTS_PER_COIN} points = 1 coin ·{" "}
+          {convertedToday} of {MAX_COINS_PER_DAY} coins converted today
         </p>
       </div>
 

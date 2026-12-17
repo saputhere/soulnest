@@ -915,6 +915,21 @@
     #wallet { margin: 8px 0 12px; padding: 12px; }
     #wallet p { margin: 6px 0 10px; font-size: 13px; }
     #wallet input { width: 90px; flex: 0 0 auto; height: 40px; }
+    #walletPanel {
+      position: fixed;
+      z-index: 6;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(360px, 94%);
+      padding: 22px;
+      max-height: 85dvh;
+      overflow: auto;
+    }
+    #walletPanel p { margin: 6px 0; font-size: 14px; }
+    #walletPanel .row { margin-top: 12px; }
+    #walletPanel input { width: 90px; height: 40px; flex: 0 0 auto; }
+    #walletClose { float: right; }
   </style>
 </head>
 <body>
@@ -1108,14 +1123,7 @@
       </div>
       <p id="scoring"></p>
     </div>
-    <div id="wallet" class="glass" hidden>
-      <small>Your wallet</small>
-      <p id="walletText"></p>
-      <div class="row">
-        <input id="convertCoins" type="number" min="1" value="1" aria-label="Coins to convert" />
-        <button id="convertBtn" class="primary">Convert to coins</button>
-      </div>
-    </div>
+
     <div id="daily" class="glass" hidden>
       <small>Today's delivery</small>
       <p id="dailyText"></p>
@@ -1172,6 +1180,18 @@
     <div id="swatches"></div>
     <button class="primary" id="done">Save &amp; fly</button>
   </section>
+  <section id="walletPanel" class="glass" hidden role="dialog" aria-labelledby="walletTitle">
+  <button class="round" id="walletClose" aria-label="Close wallet">×</button>
+  <small>SoulNest · Wallet</small>
+  <h2 id="walletTitle">Your wallet</h2>
+  <p id="walletPoints"></p>
+  <p id="walletCoins"></p>
+  <p id="walletHint"></p>
+  <div class="row">
+    <input id="convertCoins" type="number" min="1" value="1" aria-label="Coins to convert" />
+    <button id="convertBtn" class="primary">Convert to coins</button>
+  </div>
+</section>
   <script src="game.js"></script>
 </body>
 </html>
