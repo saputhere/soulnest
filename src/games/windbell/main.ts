@@ -4,7 +4,11 @@
 import * as T from "three";
 import { Peer } from "peerjs";
 const $ = (id) => document.getElementById(id),
-  click = (id, f) => ($(id).onclick = f);
+  click = (id, f) => {
+    const el = $(id);
+    if (el) el.onclick = f;
+    else console.error("Missing element: #" + id);
+  };
 const paths = {
   people:
     "M15 21v-2a6 6 0 00-12 0v2 M9 11a4 4 0 100-8 4 4 0 000 8 M16 5q6 3 0 6 M18 14q4 1 4 6",
