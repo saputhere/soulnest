@@ -72,6 +72,7 @@ export async function ShopContent() {
       </div>
 
       <ConvertPoints
+        coins={balance}
         points={points}
         convertedToday={convertedToday}
         pointsPerCoin={POINTS_PER_COIN}

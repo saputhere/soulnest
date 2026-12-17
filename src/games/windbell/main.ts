@@ -701,7 +701,8 @@ async function submitLevelScore(points) {
       cache: "no-store",
     });
     const data = await response.json();
-    if (response.ok && data.credited > 0) toast("+" + data.credited + " points");
+    if (response.ok && data.credited > 0)
+      toast("+" + data.credited + " points" + (data.firstTime ? " · first delivery bonus!" : ""));
   } catch {}
 }
 async function finishRun(points) {
@@ -728,11 +729,11 @@ async function refreshWallet() {
     $("walletPoints").textContent = "Available points: " + w.points;
     $("walletCoins").textContent = "Coins: " + w.coins;
     $("walletHint").textContent =
-      max > 0
-        ? "You can convert up to " + max + " coin(s) now."
-        : w.convertedToday >= w.maxPerDay
-          ? "Daily coin limit reached. Come back tomorrow."
-          : "You need " + w.pointsPerCoin + " available points for one coin.";
+      w.convertedToday >= w.maxPerDay
+        ? "Daily limit reached. Coin balance: " + w.coins + ". Play to earn more points."
+        : max > 0
+          ? "You can convert up to " + max + " coin(s) now."
+          : "You need " + w.pointsPerCoin + " points for one coin.";
     $("convertCoins").max = Math.max(1, max);
   } catch {
     $("walletHint").textContent = "Could not load your wallet.";
