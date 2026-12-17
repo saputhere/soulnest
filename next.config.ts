@@ -32,7 +32,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  outputFileTracingIncludes: { "/play/windbell": ["./src/games/windbell/Windbell.html"] },
+  outputFileTracingIncludes: {
+    "/play/windbell": ["./src/games/windbell/Windbell.html"],
+    "/play/arcade/[game]": ["./src/games/arcade/*.html"],
+  },
   cacheComponents: true,
   poweredByHeader: false,
   experimental: {
