@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Car, Flower2, Gamepad2, Handshake, Mail, Package, Puzzle, ShoppingBag, Sparkles, Star, type LucideIcon } from "lucide-react";
+import { Car, Flower2, Handshake, Mail, Puzzle, ShoppingBag, Sparkles, Star, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { GameInfo } from "@/lib/games/gameCatalog";
 import { containerVariants, itemVariants } from "./PlayKit";
@@ -118,7 +118,6 @@ export function GameTiles({ games, bests }: GameTilesProps) {
           className="group flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-[#ffd29a]/25 to-[#ffb8d6]/5 bg-[#241a40]/80 p-6 shadow-xl transition hover:border-white/25"
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-[#ffd29a]">
-            <Gamepad2 className="h-6 w-6" aria-hidden="true" />
           </span>
           <p className="mt-4 text-[11px] uppercase tracking-[0.2em] text-white/45">Arcade · 60 seconds</p>
           <h2 className="mt-1 font-serif text-2xl text-white">Lantern Catch</h2>
@@ -136,7 +135,6 @@ export function GameTiles({ games, bests }: GameTilesProps) {
           className="group flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-[#cfeaff]/25 to-[#e3d7ff]/5 bg-[#241a40]/80 p-6 shadow-xl transition hover:border-white/25"
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-[#cfeaff]">
-            <Package className="h-6 w-6" aria-hidden="true" />
           </span>
           <p className="mt-4 text-[11px] uppercase tracking-[0.2em] text-white/45">Arcade · 45 seconds</p>
           <h2 className="mt-1 font-serif text-2xl text-white">Postal Sort</h2>
