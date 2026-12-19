@@ -1013,6 +1013,18 @@ body.editing :is(#flightTools,#tour),body:has(:is(#panel,#book,#walletPanel):not
  #games #journey{margin-top:3px}
 }
 @media(max-height:500px) and (min-width:741px){#games{padding:10px}#games h2{font-size:26px}#games>small{display:none}#games .vista{max-height:96px}#games .vista svg{transform:translateY(-18%)}#games .choice::after{display:none}#games .choice span{padding:8px;font-size:20px}#games #journey{margin-top:9px;height:34px}#games #availability{margin-bottom:6px}}
+    #adventures { margin: 14px 0 6px; }
+    #adventures > small { display: block; margin: 4px 0 8px; }
+    .adventure-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .adventure-card { background: #f4eaf3; border-radius: 16px; padding: 14px; }
+    .adventure-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .adventure-head strong { font: 600 18px Georgia; color: var(--ink); }
+    .adventure-best { font-size: 12px; color: #806c85; white-space: nowrap; }
+    .adventure-card p { margin: 6px 0 10px; font-size: 13px; }
+    .adventure-card button { width: 100%; height: 40px; }
+    #book.results #adventures { display: none; }
+    #score { display: none !important; }
+    body.show-score #score { display: flex !important; }
 </style></head>
 <body>
   <div id="climb" style="z-index: 1"></div>
@@ -1266,6 +1278,7 @@ body.editing :is(#flightTools,#tour),body:has(:is(#panel,#book,#walletPanel):not
     <div id="routes"></div>
 
     
+    <div id="adventures"></div>
     <button class="primary" id="next"></button>
     <button id="journalLink">View scoreboard</button>
   </section>

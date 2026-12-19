@@ -1926,6 +1926,7 @@ function startAdventure(mode) {
 
   dailyActive = false;
   adventure = mode;
+  document.body.classList.add("show-score");
   adventureScore = 0;
   adventureLetters = 0;
   raceIndex = 0;
@@ -2002,6 +2003,7 @@ function showResult(title, points, detail) {
 click("dismissResult", () => $("result").close());
 function restoreJourney() {
   adventure = null;
+  document.body.classList.remove("show-score");
   home();
   clear();
   burst = cool = 0;
@@ -2103,10 +2105,52 @@ click("journey", () => {
   journal(true);
 });
 click("advance", () => $("next").click());
+// Adventures list, shown expanded in the journal (like the team lobby).
+async function renderAdventures() {
+  const box = $("adventures");
+  if (!box || location.protocol === "file:") return;
+  let bests = {};
+  try {
+    const res = await fetch(ADVENTURE_URL, { cache: "no-store" });
+    if (res.ok) bests = (await res.json()).bests || {};
+  } catch {}
+  box.replaceChildren();
+  const heading = document.createElement("small");
+  heading.textContent = "Adventures";
+  box.append(heading);
+  const list = document.createElement("ul");
+  list.className = "adventure-list";
+  const items = [
+    ["rush", "Letter Rush", "Deliver as many letters as you can in 90 seconds. 50 points per letter."],
+    ["race", "Wind Race", "Fly through six rings in order. A faster time earns more points."],
+  ];
+  for (const [mode, name, detail] of items) {
+    const li = document.createElement("li");
+    li.className = "adventure-card";
+    const head = document.createElement("div");
+    head.className = "adventure-head";
+    const title = document.createElement("strong");
+    title.textContent = name;
+    const best = document.createElement("span");
+    best.className = "adventure-best";
+    best.textContent = bests[mode] != null ? "Best " + bests[mode] : "Not played yet";
+    head.append(title, best);
+    const text = document.createElement("p");
+    text.textContent = detail;
+    const play = document.createElement("button");
+    play.textContent = "Play " + name;
+    play.disabled = !!peer;
+    play.onclick = () => startAdventure(mode);
+    li.append(head, text, play);
+    list.append(li);
+  }
+  box.append(list);
+}
 function journal(map = false) {
   if (trailActive) return openTrail();
   if (adventure) return toast("Finish the adventure first");
   refreshDaily();
+  renderAdventures();
 
   if (editing) $("done").click();
   panel(false);
@@ -2324,7 +2368,11 @@ function summarize(done) {
 function displayResults() {
   const done = lit.size === chapters[level][5].length;
   $("book").classList.add("results");
-  $("next").hidden = $("journalLink").hidden = true;
+  $("journalLink").hidden = false;
+  $("next").hidden = !done || !!(peer && !leader);
+  if (!$("next").hidden)
+    $("next").textContent =
+      level === 4 ? "Fly again" : "Next level · " + chapters[level + 1][0];
   $("summary").hidden = false;
   $("routes").hidden = true;
 
